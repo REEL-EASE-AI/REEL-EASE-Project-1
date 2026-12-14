@@ -12,9 +12,9 @@ import { checkListName } from '../../lib/validation'
 import type { TaskList } from '../../types'
 
 const SKINS = [
-  { bg: '#2c64f2', shadow: '0 14px 26px -14px rgba(44,100,242,0.7)', track: 'rgba(255,255,255,0.35)' },
-  { bg: '#0b0b0e', shadow: '0 14px 26px -14px rgba(0,0,0,0.6)', track: 'rgba(255,255,255,0.25)' },
-  { bg: '#ff5a36', shadow: '0 14px 26px -14px rgba(255,90,54,0.7)', track: 'rgba(255,255,255,0.4)' },
+  { bg: '#2c64f2', track: 'rgba(255,255,255,0.35)' },
+  { bg: '#0b0b0e', track: 'rgba(255,255,255,0.25)' },
+  { bg: '#ff5a36', track: 'rgba(255,255,255,0.4)' },
 ]
 
 export function ProjectCards() {
@@ -60,7 +60,7 @@ export function ProjectCards() {
               <li key={l.id} className="relative min-w-0">
                 <Link to={`/app/tasks/${l.id}`} aria-label={`${l.name}, ${pct}% done`}
                   className="relative block h-[172px] overflow-hidden rounded-card p-5 text-white transition-transform duration-150 ease-calm active:scale-[0.98]"
-                  style={{ background: skin.bg, boxShadow: skin.shadow }}>
+                  style={{ background: skin.bg }}>
                   <svg aria-hidden="true" viewBox="0 0 232 172" className="pointer-events-none absolute inset-0 h-full w-full" preserveAspectRatio="none">
                     <path d="M0 62 C70 20 120 120 232 52 L232 0 L0 0 Z" fill="#fff" fillOpacity="0.07" />
                     <path d="M0 120 C80 80 140 170 232 110 L232 172 L0 172 Z" fill="#fff" fillOpacity="0.05" />

@@ -8,10 +8,10 @@ import { formatDMY, isOverdue } from '../../lib/dates'
 
 type Status = 'Active' | 'Overdue' | 'Done' | 'Empty'
 const BADGE: Record<Status, string> = {
-  Active: 'bg-[#2fbf71]/15 text-[#1f9d57] dark:text-[#4ed88d]',
-  Overdue: 'bg-danger/10 text-danger',
-  Done: 'bg-raised text-ink2',
-  Empty: 'bg-raised text-ink3',
+  Active: 'text-[#1f9d57] dark:text-[#4ed88d]',
+  Overdue: 'text-danger',
+  Done: 'text-ink2',
+  Empty: 'text-ink3',
 }
 const SHOWN = 8
 
@@ -62,23 +62,21 @@ export function MyLists() {
           <table className="w-full min-w-[420px] text-left text-[13px]">
             <thead className="text-ink3">
               <tr className="border-b border-line">
-                <th scope="col" className="w-8 py-2.5 pr-2 font-medium">#</th>
                 <th scope="col" className="py-2.5 pr-3 font-medium">List</th>
                 <th scope="col" className="hidden py-2.5 pr-3 font-medium sm:table-cell">Created</th>
                 <th scope="col" className="hidden py-2.5 pr-3 font-medium sm:table-cell">Next due</th>
-                <th scope="col" className="py-2.5 pr-3 text-right font-medium">Open</th>
-                <th scope="col" className="py-2.5 text-right font-medium">Status</th>
+                <th scope="col" className="py-2.5 pr-3 font-medium">Open</th>
+                <th scope="col" className="py-2.5 font-medium">Status</th>
               </tr>
             </thead>
             <tbody>
-              {shown.map(({ l, open, next, status }, i) => (
+              {shown.map(({ l, open, next, status }) => (
                 <tr key={l.id} onClick={() => nav(`/app/tasks/${l.id}`)} className="cursor-pointer border-b border-line transition-colors duration-150 ease-calm last:border-0 hover:bg-raised/60">
-                  <td className="tnum py-3 pr-2 text-ink3">{i + 1}</td>
                   <td className="max-w-[220px] py-3 pr-3"><Link to={`/app/tasks/${l.id}`} onClick={(e) => e.stopPropagation()} className="block truncate text-[14px] font-medium text-ink hover:underline">{l.name}</Link></td>
                   <td className="tnum hidden py-3 pr-3 text-ink2 sm:table-cell">{formatDMY(l.created_at)}</td>
                   <td className="tnum hidden py-3 pr-3 text-ink2 sm:table-cell">{next ? formatDMY(next) : 'None'}</td>
-                  <td className="tnum py-3 pr-3 text-right">{open}</td>
-                  <td className="py-3 text-right"><span className={cn('inline-block rounded-md px-2 py-0.5 text-[12px] font-medium', BADGE[status])}>{status}</span></td>
+                  <td className="tnum py-3 pr-3">{open}</td>
+                  <td className="py-3"><span className={cn('text-[13px] font-medium', BADGE[status])}>{status}</span></td>
                 </tr>
               ))}
             </tbody>

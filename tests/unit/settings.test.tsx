@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { AuthProvider } from '../../src/app/AuthProvider'
@@ -7,7 +7,19 @@ import { SettingsPage } from '../../src/features/settings/SettingsPage'
 import { DEMO_EMAIL, DEMO_PASSWORD } from '../../src/services/demoService'
 import { backend } from '../../src/services'
 
+// jsdom cannot decode pictures, so the browser-only resize step is replaced by a fixed result here.
+const PICTURE = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBD'
+let fail = false
+vi.mock('../../src/lib/avatarImage', () => ({
+  AVATAR_ACCEPT: 'image/png,image/jpeg,image/webp,image/gif',
+  fileToAvatar: async () => {
+    if (fail) throw new Error('Choose a PNG, JPG, WebP or GIF picture')
+    return PICTURE
+  },
+}))
+
 async function setup() {
+  fail = false
   localStorage.clear()
   const me = await backend.auth.login(DEMO_EMAIL, DEMO_PASSWORD)
   render(
@@ -83,20 +95,69 @@ describe('profile and settings (demo backend)', () => {
     await expect(backend.auth.login(DEMO_EMAIL, 'Another-pass-2')).resolves.toBeTruthy()
   })
 
-  it('saves the working day only when it makes sense', async () => {
+  it('has no working-hours form, and notifications and appearance share one card', async () => {
+    await setup()
+    expect(screen.queryByText('Your day')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('From')).not.toBeInTheDocument()
+    const card = screen.getByRole('region', { name: 'Notifications and appearance' })
+    expect(within(card).getByRole('heading', { name: 'Notifications' })).toBeInTheDocument()
+    expect(within(card).getByRole('switch', { name: 'Browser notifications' })).toBeInTheDocument()
+    expect(within(card).getByRole('heading', { name: 'Appearance' })).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: /dark/i })).toBeInTheDocument()
+  })
+
+  it('keeps a profile picture until the user picks another one', async () => {
     const user = userEvent.setup()
     const me = await setup()
-    const save = screen.getByRole('button', { name: 'Save' })
-    expect(save).toBeDisabled()
-    const to = screen.getByLabelText('To')
-    await user.clear(to)
-    await user.type(to, '08:00') // before the 09:00 start
-    await user.click(save)
-    expect(await screen.findByText('Your day must end after it starts')).toBeInTheDocument()
-    await user.clear(to)
-    await user.type(to, '18:00')
-    await user.click(save)
-    expect(await screen.findByText('Saved')).toBeInTheDocument()
-    expect((await backend.data(me.id).load()).settings.day_end).toBe('18:00')
+    expect(screen.getByRole('button', { name: 'Add profile picture' })).toBeInTheDocument()
+
+    await user.upload(screen.getByLabelText('Choose a profile picture'), new File(['x'], 'me.png', { type: 'image/png' }))
+    expect(await screen.findByRole('button', { name: 'Change profile picture' })).toBeInTheDocument()
+    expect((await backend.data(me.id).load()).settings.avatar_url).toBe(PICTURE)
+    expect(document.querySelector('img[src="' + PICTURE + '"]')).not.toBeNull()
+
+    // A later session (reload, or logging in again) loads it from storage.
+    cleanup()
+    render(
+      <MemoryRouter initialEntries={['/app/settings']}>
+        <AuthProvider><DataProvider><SettingsPage /></DataProvider></AuthProvider>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole('button', { name: 'Change profile picture' }, { timeout: 4000 })).toBeInTheDocument()
+
+    // The edit dialog is for the name only; the picture is changed from the camera button.
+    await user.click(screen.getByRole('button', { name: 'Edit profile' }))
+    expect(screen.queryByText('Profile picture')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Upload photo' })).not.toBeInTheDocument()
+  })
+
+  it('lets the user choose one of seven covers and keeps the choice', async () => {
+    const user = userEvent.setup()
+    const me = await setup()
+    await user.click(screen.getByRole('button', { name: 'Change cover' }))
+    const dialog = screen.getByRole('dialog', { name: 'Choose a cover' })
+    const covers = within(dialog).getAllByRole('button', { name: /cover$/ })
+    expect(covers).toHaveLength(7)
+    expect(within(within(dialog).getByRole('group', { name: 'Gradients' })).getAllByRole('button')).toHaveLength(4)
+    expect(within(within(dialog).getByRole('group', { name: 'Solid colours' })).getAllByRole('button')).toHaveLength(3)
+    expect(within(dialog).getByRole('button', { name: 'Dawn cover' })).toHaveAttribute('aria-pressed', 'true')
+
+    await user.click(within(dialog).getByRole('button', { name: 'Forest cover' }))
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Forest cover' })).toHaveAttribute('aria-pressed', 'true'))
+    expect(within(dialog).getByRole('button', { name: 'Dawn cover' })).toHaveAttribute('aria-pressed', 'false')
+    expect((await backend.data(me.id).load()).settings.cover_style).toBe('forest')
+  })
+
+  it('shows why a picture was refused and leaves the saved one alone', async () => {
+    const user = userEvent.setup({ applyAccept: false })
+    const me = await setup()
+    await user.upload(screen.getByLabelText('Choose a profile picture'), new File(['x'], 'bad.png', { type: 'image/png' }))
+    await screen.findByRole('button', { name: 'Change profile picture' })
+    const keep = (await backend.data(me.id).load()).settings.avatar_url
+
+    fail = true
+    await user.upload(screen.getByLabelText('Choose a profile picture'), new File(['x'], 'bad.txt', { type: 'text/plain' }))
+    expect(await screen.findByText('Choose a PNG, JPG, WebP or GIF picture')).toBeInTheDocument()
+    expect((await backend.data(me.id).load()).settings.avatar_url).toBe(keep)
   })
 })

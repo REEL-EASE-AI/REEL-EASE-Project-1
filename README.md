@@ -4,8 +4,6 @@ A personal to-do app with an AI assistant. Lists, tasks, schedule and reminders,
 
 Stack: React, TypeScript, Vite, Tailwind CSS, React Router, Supabase (Auth, PostgreSQL, Row Level Security, Edge Functions), Vitest, React Testing Library, Playwright. Hosting target: Cloudflare Pages.
 
-The visual design follows the [unslop](https://heydamir.design/unslop) method by Damir Sokolovsky (CC BY 4.0): one tinted neutral ramp, one green accent, quiet chrome, and the richness kept in two places, the daily briefing and the productivity chart.
-
 ## Two ways to run it
 
 | Mode | When | What you get |
@@ -23,7 +21,7 @@ Demo test account (demo mode only): `demo@taskflow.test` / `TaskFlow-demo-1`, wi
 ## Full setup with Supabase
 
 1. Create a project at supabase.com.
-2. Apply the schema: paste `supabase/migrations/0001_init.sql` into the SQL editor, or run `supabase db push` with the CLI.
+2. Apply the schema: paste each file in `supabase/migrations/` into the SQL editor in order (`0001`, `0002`, `0003`), or run `supabase db push` with the CLI (it applies them in order).
 3. Copy `.env.example` to `.env` and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (Project settings, API). The anon key is public by design; RLS protects the data.
 4. Authentication, Providers, Email: for a quick test, turn off "Confirm email", or keep it on and confirm via the inbox.
 5. Create the test account:
@@ -104,5 +102,3 @@ tests/          unit/ and e2e/
 - Production URL: _add after deploying to Cloudflare Pages_
 - GitHub repository: _add after pushing_
 - Test account: see above (create with `npm run seed`)
-
-Design method: unslop by Damir Sokolovsky, CC BY 4.0.

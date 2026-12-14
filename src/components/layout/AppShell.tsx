@@ -35,7 +35,7 @@ function Profile({ onSignOut }: { onSignOut: () => void }) {
     <div className="relative flex h-[84px] items-center px-5">
       <button onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu"
         className="flex w-full items-center gap-3 rounded-control text-left">
-        <Avatar name={name} size={44} />
+        <Avatar name={name} size={44} src={settings.avatar_url} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[14px] font-semibold leading-5">{name}</span>
           <span className="meta block truncate">{h < 12 ? 'Morning' : h < 18 ? 'Afternoon' : 'Evening'}, {name.split(' ')[0]}</span>
@@ -107,7 +107,7 @@ function Body() {
           <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-card/95 px-4 backdrop-blur lg:hidden">
             <Logo size={16} />
             <div className="flex items-center gap-1">
-              <NavLink to="/app/settings" aria-label="My profile" className="grid h-10 w-10 place-items-center rounded-full"><Avatar name={myName} size={32} /></NavLink>
+              <NavLink to="/app/settings" aria-label="My profile" className="grid h-10 w-10 place-items-center rounded-full"><Avatar name={myName} size={32} src={settings.avatar_url} /></NavLink>
               <button onClick={() => void signOut()} aria-label="Log out" className="grid h-10 w-10 place-items-center rounded-control text-ink2 hover:bg-raised"><LogOut size={18} strokeWidth={1.5} /></button>
             </div>
           </header>

@@ -1,6 +1,4 @@
 import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { LogOut } from 'lucide-react'
 import { useAuth } from '../../app/AuthProvider'
 import { Button } from '../../components/ui/Button'
 import { Field } from '../../components/ui/Field'
@@ -8,10 +6,9 @@ import { Notice } from '../../components/ui/Notice'
 import { useAction } from '../../hooks/useAction'
 import { checkPassword } from '../../lib/validation'
 
-/** Email, password and sign out. */
+/** Email and password. */
 export function AccountSecurity() {
-  const { user, logout, changePassword } = useAuth()
-  const nav = useNavigate()
+  const { user, changePassword } = useAuth()
   const [open, setOpen] = useState(false)
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
@@ -19,7 +16,6 @@ export function AccountSecurity() {
   const [errors, setErrors] = useState<{ current?: string; next?: string; again?: string }>({})
   const [saved, setSaved] = useState(false)
   const password = useAction()
-  const signOut = useAction()
 
   const close = () => { setOpen(false); setCurrent(''); setNext(''); setAgain(''); setErrors({}); password.clear() }
 
@@ -38,11 +34,6 @@ export function AccountSecurity() {
     if (ok) { close(); setSaved(true) }
   }
 
-  const leave = async () => {
-    const ok = await signOut.run(async () => { await logout(); return true })
-    if (ok) nav('/login', { replace: true })
-  }
-
   return (
     <section aria-label="Account and security" className="card p-5 sm:p-6">
       <h2 className="text-[15px] font-semibold">Account and security</h2>
@@ -54,7 +45,7 @@ export function AccountSecurity() {
         </div>
       </div>
 
-      <div className="border-b border-line py-4">
+      <div className="pt-4">
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="text-[14px]">Password</p>
@@ -75,15 +66,6 @@ export function AccountSecurity() {
           </form>
         )}
       </div>
-
-      <div className="flex items-center justify-between gap-3 pt-4">
-        <div>
-          <p className="text-[14px]">Sign out</p>
-          <p className="meta">Ends your session on this device</p>
-        </div>
-        <Button variant="secondary" size="sm" onClick={() => void leave()} disabled={signOut.busy}><LogOut size={14} strokeWidth={1.5} aria-hidden="true" />Log out</Button>
-      </div>
-      {signOut.error && <div className="mt-3"><Notice tone="error">{signOut.error}</Notice></div>}
     </section>
   )
 }
