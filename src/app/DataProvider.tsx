@@ -1,0 +1,158 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { backend } from '../services'
+import type { DataService } from '../services/types'
+import type {
+  NewScheduleInput, NewTaskInput, Reminder, ScheduleItem, Snapshot, Task, TaskList, TaskPatch, UserSettings,
+} from '../types'
+import { useAuth } from './AuthProvider'
+
+const EMPTY: Snapshot = {
+  lists: [], tasks: [], schedule: [], reminders: [], actions: [],
+  settings: { display_name: null, browser_notifications: false, day_start: '09:00', day_end: '17:00' },
+}
+
+interface Store extends Snapshot {
+  loading: boolean
+  loadError: string | null
+  reload(): Promise<void>
+  /** Re-reads data without showing the loading screen. */
+  refresh(): Promise<void>
+  openCount(listId: string): number
+  createList(name: string): Promise<TaskList>
+  renameList(id: string, name: string): Promise<void>
+  deleteList(id: string): Promise<void>
+  createTask(input: NewTaskInput): Promise<Task>
+  updateTask(id: string, patch: TaskPatch): Promise<void>
+  deleteTask(id: string): Promise<void>
+  createScheduleItem(input: NewScheduleInput): Promise<ScheduleItem>
+  deleteScheduleItem(id: string): Promise<void>
+  createReminder(input: { title: string; remind_at: string; task_id?: string | null }): Promise<Reminder>
+  updateReminder(id: string, patch: Partial<Pick<Reminder, 'remind_at' | 'status' | 'title'>>): Promise<void>
+  deleteReminder(id: string): Promise<void>
+  saveSettings(patch: Partial<UserSettings>): Promise<void>
+}
+
+const Ctx = createContext<Store | null>(null)
+
+/**
+ * State only changes after the service confirms the write. A failed save throws,
+ * the screen shows the error, and nothing in the list pretends it worked.
+ */
+export function DataProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth()
+  const [snap, setSnap] = useState<Snapshot>(EMPTY)
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const svc = useRef<DataService | null>(null)
+
+  const load = useCallback(async (silent: boolean) => {
+    if (!user) return
+    svc.current = backend.data(user.id)
+    if (!silent) setLoading(true)
+    try {
+      setSnap(await svc.current.load())
+      setLoadError(null)
+    } catch (e) {
+      setLoadError(e instanceof Error ? e.message : 'Could not load your data')
+    } finally {
+      setLoading(false)
+    }
+  }, [user])
+  const reload = useCallback(() => load(false), [load])
+  const refresh = useCallback(() => load(true), [load])
+
+  useEffect(() => {
+    if (!user) {
+      setSnap(EMPTY)
+      return
+    }
+    void reload()
+  }, [user, reload])
+
+  const s = () => {
+    if (!svc.current) throw new Error('Not signed in')
+    return svc.current
+  }
+
+  const store = useMemo<Store>(() => ({
+    ...snap,
+    loading,
+    loadError,
+    reload,
+    refresh,
+    openCount: (listId) => snap.tasks.filter((t) => t.list_id === listId && !t.is_completed).length,
+    async createList(name) {
+      const l = await s().createList(name)
+      setSnap((p) => ({ ...p, lists: [...p.lists, l] }))
+      return l
+    },
+    async renameList(id, name) {
+      const l = await s().renameList(id, name)
+      setSnap((p) => ({ ...p, lists: p.lists.map((x) => (x.id === id ? l : x)) }))
+    },
+    async deleteList(id) {
+      await s().deleteList(id)
+      setSnap((p) => {
+        const gone = new Set(p.tasks.filter((t) => t.list_id === id).map((t) => t.id))
+        return {
+          ...p,
+          lists: p.lists.filter((l) => l.id !== id),
+          tasks: p.tasks.filter((t) => t.list_id !== id),
+          reminders: p.reminders.filter((r) => !r.task_id || !gone.has(r.task_id)),
+        }
+      })
+    },
+    async createTask(input) {
+      const t = await s().createTask(input)
+      setSnap((p) => ({ ...p, tasks: [...p.tasks, t] }))
+      return t
+    },
+    async updateTask(id, patch) {
+      const t = await s().updateTask(id, patch)
+      setSnap((p) => ({ ...p, tasks: p.tasks.map((x) => (x.id === id ? t : x)) }))
+    },
+    async deleteTask(id) {
+      await s().deleteTask(id)
+      setSnap((p) => ({
+        ...p,
+        tasks: p.tasks.filter((t) => t.id !== id),
+        reminders: p.reminders.filter((r) => r.task_id !== id),
+      }))
+    },
+    async createScheduleItem(input) {
+      const i = await s().createScheduleItem(input)
+      setSnap((p) => ({ ...p, schedule: [...p.schedule, i].sort((a, b) => a.starts_at.localeCompare(b.starts_at)) }))
+      return i
+    },
+    async deleteScheduleItem(id) {
+      await s().deleteScheduleItem(id)
+      setSnap((p) => ({ ...p, schedule: p.schedule.filter((x) => x.id !== id) }))
+    },
+    async createReminder(input) {
+      const r = await s().createReminder(input)
+      setSnap((p) => ({ ...p, reminders: [...p.reminders, r] }))
+      return r
+    },
+    async updateReminder(id, patch) {
+      const r = await s().updateReminder(id, patch)
+      setSnap((p) => ({ ...p, reminders: p.reminders.map((x) => (x.id === id ? r : x)) }))
+    },
+    async deleteReminder(id) {
+      await s().deleteReminder(id)
+      setSnap((p) => ({ ...p, reminders: p.reminders.filter((x) => x.id !== id) }))
+    },
+    async saveSettings(patch) {
+      const settings = await s().saveSettings(patch)
+      setSnap((p) => ({ ...p, settings }))
+    },
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [snap, loading, loadError, reload, refresh])
+
+  return <Ctx.Provider value={store}>{children}</Ctx.Provider>
+}
+
+export function useStore(): Store {
+  const v = useContext(Ctx)
+  if (!v) throw new Error('useStore must be used inside DataProvider')
+  return v
+}

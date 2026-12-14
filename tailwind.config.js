@@ -1,0 +1,39 @@
+/** @type {import('tailwindcss').Config} */
+const v = (name) => `rgb(var(--${name}) / <alpha-value>)`
+export default {
+  darkMode: 'class',
+  content: ['./index.html', './src/**/*.{ts,tsx}'],
+  theme: {
+    extend: {
+      colors: {
+        backdrop: v('backdrop'),
+        page: v('page'),
+        card: v('card'),
+        raised: v('raised'),
+        ink: v('ink'),
+        ink2: v('ink2'),
+        ink3: v('ink3'),
+        line: 'rgb(var(--ink) / 0.09)',
+        accent: { DEFAULT: v('accent'), hover: v('accent-hover'), soft: 'rgb(var(--accent) / 0.12)' },
+        danger: '#e5484d',
+      },
+      fontFamily: {
+        sans: ['"Plus Jakarta Sans Variable"', 'system-ui', 'sans-serif'],
+        serif: ['"Plus Jakarta Sans Variable"', 'system-ui', 'sans-serif'],
+        mono: ['"JetBrains Mono Variable"', 'ui-monospace', 'monospace'],
+      },
+      borderRadius: { control: '12px', card: '18px', panel: '24px', frame: '28px' },
+      boxShadow: {
+        small: '0 1px 2px rgba(16,24,40,0.04)',
+        float: '0 12px 32px rgba(16,24,40,0.10)',
+        glow: '0 14px 28px -12px rgb(var(--accent) / 0.55)',
+      },
+      transitionTimingFunction: { calm: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+      keyframes: {
+        rise: { from: { opacity: '0', transform: 'translateY(8px)' }, to: { opacity: '1', transform: 'none' } },
+      },
+      animation: { rise: 'rise 400ms cubic-bezier(0.22,1,0.36,1) both' },
+    },
+  },
+  plugins: [],
+}

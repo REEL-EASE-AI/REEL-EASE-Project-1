@@ -1,0 +1,109 @@
+export type Priority = 'low' | 'medium' | 'high'
+
+export interface User {
+  id: string
+  email: string
+  /** When the account was created, if the backend knows. */
+  created_at?: string
+}
+
+export interface TaskList {
+  id: string
+  name: string
+  created_at: string
+}
+
+export interface Task {
+  id: string
+  list_id: string
+  text: string
+  is_completed: boolean
+  completed_at: string | null
+  due_at: string | null
+  priority: Priority | null
+  created_at: string
+}
+
+export interface ScheduleItem {
+  id: string
+  title: string
+  kind: 'appointment' | 'block'
+  starts_at: string
+  ends_at: string
+  task_id: string | null
+  source: 'user' | 'ai'
+}
+
+export interface Reminder {
+  id: string
+  task_id: string | null
+  title: string
+  remind_at: string
+  status: 'pending' | 'sent' | 'cancelled'
+}
+
+export interface UserSettings {
+  display_name: string | null
+  browser_notifications: boolean
+  day_start: string // HH:MM
+  day_end: string // HH:MM
+}
+
+export type ActionKind =
+  | 'create_tasks'
+  | 'update_task'
+  | 'complete_task'
+  | 'reopen_task'
+  | 'delete_task'
+  | 'create_reminder'
+  | 'accept_plan'
+
+export interface AiAction {
+  id: string
+  kind: ActionKind
+  summary: string
+  payload: Record<string, unknown>
+  status: 'proposed' | 'applied' | 'rejected' | 'failed'
+  error: string | null
+  created_at: string
+}
+
+export interface ChatMessage {
+  id: string
+  role: 'user' | 'assistant'
+  content: string
+  proposals?: AiAction[]
+}
+
+export interface NewTaskInput {
+  list_id: string
+  text: string
+  due_at?: string | null
+  priority?: Priority | null
+}
+
+export interface TaskPatch {
+  text?: string
+  is_completed?: boolean
+  due_at?: string | null
+  priority?: Priority | null
+  list_id?: string
+}
+
+export interface NewScheduleInput {
+  title: string
+  kind: 'appointment' | 'block'
+  starts_at: string
+  ends_at: string
+  task_id?: string | null
+  source?: 'user' | 'ai'
+}
+
+export interface Snapshot {
+  lists: TaskList[]
+  tasks: Task[]
+  schedule: ScheduleItem[]
+  reminders: Reminder[]
+  settings: UserSettings
+  actions: AiAction[]
+}

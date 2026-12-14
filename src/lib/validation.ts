@@ -1,0 +1,37 @@
+export const LIST_NAME_MAX = 80
+export const TASK_TEXT_MAX = 500
+
+export interface Checked {
+  ok: boolean
+  value: string
+  error?: string
+}
+
+export function checkListName(raw: string): Checked {
+  const value = raw.trim()
+  if (!value) return { ok: false, value, error: 'Enter a list name' }
+  if (value.length > LIST_NAME_MAX) return { ok: false, value, error: `List names can be up to ${LIST_NAME_MAX} characters` }
+  return { ok: true, value }
+}
+
+export function checkTaskText(raw: string): Checked {
+  const value = raw.trim()
+  if (!value) return { ok: false, value, error: 'Enter what needs doing' }
+  if (value.length > TASK_TEXT_MAX) return { ok: false, value, error: `Tasks can be up to ${TASK_TEXT_MAX} characters` }
+  return { ok: true, value }
+}
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+
+export function checkEmail(raw: string): Checked {
+  const value = raw.trim()
+  if (!value) return { ok: false, value, error: 'Enter your email' }
+  if (!EMAIL.test(value)) return { ok: false, value, error: 'Enter a valid email address' }
+  return { ok: true, value }
+}
+
+export function checkPassword(raw: string, forRegistration: boolean): Checked {
+  if (!raw) return { ok: false, value: raw, error: 'Enter your password' }
+  if (forRegistration && raw.length < 8) return { ok: false, value: raw, error: 'Use at least 8 characters' }
+  return { ok: true, value: raw }
+}

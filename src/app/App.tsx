@@ -1,0 +1,47 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { AuthProvider } from './AuthProvider'
+import { DataProvider } from './DataProvider'
+import { AssistantProvider } from '../features/ai-assistant/AssistantProvider'
+import { ProtectedRoute, PublicOnlyRoute } from './ProtectedRoute'
+import { AppShell } from '../components/layout/AppShell'
+import { LandingPage } from '../features/landing/LandingPage'
+import { LoginPage } from '../features/auth/LoginPage'
+import { RegisterPage } from '../features/auth/RegisterPage'
+import { DashboardPage } from '../features/dashboard/DashboardPage'
+import { TasksPage } from '../features/tasks/TasksPage'
+import { SchedulePage } from '../features/schedule/SchedulePage'
+import { ProductivityPage } from '../features/productivity/ProductivityPage'
+import { SettingsPage } from '../features/settings/SettingsPage'
+
+export function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <DataProvider>
+        <AssistantProvider>
+        <Routes>
+          <Route path="/" element={<LandingPage />} />
+          <Route element={<PublicOnlyRoute />}>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+          </Route>
+          <Route element={<ProtectedRoute />}>
+            <Route path="/app" element={<AppShell />}>
+              <Route index element={<DashboardPage />} />
+              <Route path="tasks" element={<TasksPage />} />
+              <Route path="tasks/:listId" element={<TasksPage />} />
+              <Route path="schedule" element={<SchedulePage />} />
+              <Route path="assistant" element={<Navigate to="/app" replace />} />
+              <Route path="productivity" element={<ProductivityPage />} />
+              <Route path="profile" element={<Navigate to="/app/settings" replace />} />
+              <Route path="settings" element={<SettingsPage />} />
+            </Route>
+          </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+        </AssistantProvider>
+        </DataProvider>
+      </AuthProvider>
+    </BrowserRouter>
+  )
+}

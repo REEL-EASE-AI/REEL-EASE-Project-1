@@ -1,0 +1,4 @@
+project_id = "taskflow-ai"
+
+[functions.ai-assistant]
+verify_jwt = true

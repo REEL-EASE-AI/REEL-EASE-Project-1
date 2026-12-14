@@ -1,0 +1,62 @@
+import { useState, type FormEvent } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useAuth } from '../../app/AuthProvider'
+import { Button } from '../../components/ui/Button'
+import { Field } from '../../components/ui/Field'
+import { Notice } from '../../components/ui/Notice'
+import { checkEmail, checkPassword } from '../../lib/validation'
+import { DEMO_EMAIL, DEMO_PASSWORD } from '../../services/demoService'
+import { AuthLayout } from './AuthLayout'
+
+export function LoginPage() {
+  const { login, mode } = useAuth()
+  const nav = useNavigate()
+  const loc = useLocation()
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [errors, setErrors] = useState<{ email?: string; password?: string }>({})
+  const [formError, setFormError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const go = (path?: string) => nav((loc.state as { from?: string } | null)?.from ?? path ?? '/app', { replace: true })
+
+  const submit = async (e: FormEvent, creds?: { email: string; password: string }) => {
+    e.preventDefault()
+    const em = checkEmail(creds?.email ?? email)
+    const pw = checkPassword(creds?.password ?? password, false)
+    setErrors({ email: em.error, password: pw.error })
+    setFormError(null)
+    if (!em.ok || !pw.ok) return
+    setBusy(true)
+    try {
+      await login(em.value, pw.value)
+      go()
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Could not sign in')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <AuthLayout title="Log in" sub="Pick up where you left off"
+      footer={<>New here? <Link to="/register" className="font-medium text-accent hover:underline">Create an account</Link></>}>
+      <form onSubmit={submit} noValidate className="space-y-4">
+        {formError && <Notice tone="error">{formError}</Notice>}
+        <Field label="Email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email} />
+        <Field label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} error={errors.password} />
+        <Button type="submit" size="lg" className="w-full" disabled={busy}>{busy ? 'Signing in' : 'Log in'}</Button>
+      </form>
+      {mode === 'demo' && (
+        <div className="mt-6 border-t border-line pt-6">
+          <p className="label">Demo mode test account</p>
+          <p className="meta mt-1 break-all">{DEMO_EMAIL} / {DEMO_PASSWORD}</p>
+          <Button variant="secondary" className="mt-3 w-full" disabled={busy}
+            onClick={(e) => void submit(e as unknown as FormEvent, { email: DEMO_EMAIL, password: DEMO_PASSWORD })}>
+            Use the demo account
+          </Button>
+        </div>
+      )}
+    </AuthLayout>
+  )
+}
