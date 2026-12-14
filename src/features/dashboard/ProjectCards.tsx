@@ -7,14 +7,16 @@ import { ConfirmDialog, Dialog } from '../../components/ui/Dialog'
 import { Field } from '../../components/ui/Field'
 import { Notice } from '../../components/ui/Notice'
 import { useAction } from '../../hooks/useAction'
+import { cn } from '../../lib/cn'
 import { formatDay } from '../../lib/dates'
 import { checkListName } from '../../lib/validation'
 import type { TaskList } from '../../types'
 
+// `bg` is a class so a skin can change with the theme: the black card turns a soft ash in dark mode, where black would vanish into the page.
 const SKINS = [
-  { bg: '#2c64f2', track: 'rgba(255,255,255,0.35)' },
-  { bg: '#0b0b0e', track: 'rgba(255,255,255,0.25)' },
-  { bg: '#ff5a36', track: 'rgba(255,255,255,0.4)' },
+  { bg: 'bg-[#2c64f2]', track: 'rgba(255,255,255,0.35)' },
+  { bg: 'bg-[#0b0b0e] dark:bg-[#4a505d]', track: 'rgba(255,255,255,0.25)' },
+  { bg: 'bg-[#ff5a36]', track: 'rgba(255,255,255,0.4)' },
 ]
 
 export function ProjectCards() {
@@ -59,8 +61,7 @@ export function ProjectCards() {
             return (
               <li key={l.id} className="relative min-w-0">
                 <Link to={`/app/tasks/${l.id}`} aria-label={`${l.name}, ${pct}% done`}
-                  className="relative block h-[172px] overflow-hidden rounded-card p-5 text-white transition-transform duration-150 ease-calm active:scale-[0.98]"
-                  style={{ background: skin.bg }}>
+                  className={cn('relative block h-[172px] overflow-hidden rounded-card p-5 text-white transition-transform duration-150 ease-calm active:scale-[0.98]', skin.bg)}>
                   <svg aria-hidden="true" viewBox="0 0 232 172" className="pointer-events-none absolute inset-0 h-full w-full" preserveAspectRatio="none">
                     <path d="M0 62 C70 20 120 120 232 52 L232 0 L0 0 Z" fill="#fff" fillOpacity="0.07" />
                     <path d="M0 120 C80 80 140 170 232 110 L232 172 L0 172 Z" fill="#fff" fillOpacity="0.05" />
