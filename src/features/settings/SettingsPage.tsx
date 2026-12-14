@@ -58,8 +58,6 @@ export function SettingsPage() {
             <div className="mt-4 flex items-start justify-between gap-4">
               <div className="min-w-0">
                 <p className="text-[14px]">Browser notifications</p>
-                <p className="meta mt-0.5">Reminders pop up while TaskFlow is open in a tab on this device. There is no email or phone push yet.</p>
-                <p className="meta mt-1">Browser permission: {perm}</p>
               </div>
               <Switch label="Browser notifications" checked={settings.browser_notifications} disabled={notif.busy || perm === 'unsupported'} onChange={(on) => void setNotifications(on)} />
             </div>
