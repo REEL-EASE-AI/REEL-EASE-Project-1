@@ -26,7 +26,11 @@ function ok<T>(res: { data: T | null; error: PostgrestError | null }, fallback: 
   return res.data
 }
 
-const toUser = (u: { id: string; email?: string | null; created_at?: string }): User => ({ id: u.id, email: u.email ?? '', created_at: u.created_at })
+// An account that has a password counts as 'email' even if it was first made with a provider, because it can change that password.
+const toUser = (u: { id: string; email?: string | null; created_at?: string; app_metadata?: { provider?: string; providers?: string[] } }): User => ({
+  id: u.id, email: u.email ?? '', created_at: u.created_at,
+  provider: u.app_metadata?.providers?.includes('email') ? 'email' : u.app_metadata?.provider,
+})
 
 const auth: AuthService = {
   async getUser() {
@@ -51,6 +55,11 @@ const auth: AuthService = {
     const { data, error } = await client().auth.signInWithPassword({ email, password })
     if (error || !data.user) throw new ServiceError('Email or password is incorrect')
     return toUser(data.user)
+  },
+  async signInWithProvider(provider) {
+    // The provider sends the person back to the log-in page, where the session is picked up and they are let in.
+    const { error } = await client().auth.signInWithOAuth({ provider, options: { redirectTo: `${window.location.origin}/login` } })
+    if (error) throw new ServiceError('Could not start the sign-in. Try again, or use your email and password')
   },
   async logout() {
     const { error } = await client().auth.signOut()
@@ -77,11 +86,11 @@ const auth: AuthService = {
 const TASK_COLS = 'id,list_id,text,is_completed,completed_at,due_at,priority,created_at'
 const SCHED_COLS = 'id,title,kind,starts_at,ends_at,task_id,source'
 const REM_COLS = 'id,task_id,title,remind_at,status'
-const SET_COLS = 'display_name,avatar_url,cover_style,browser_notifications,day_start,day_end'
+const SET_COLS = 'display_name,avatar_url,cover_style,twin_name,twin_avatar_url,browser_notifications,day_start,day_end'
 const ACT_COLS = 'id,kind,summary,payload,status,error,created_at'
 
 const DEFAULT_SETTINGS: UserSettings = {
-  display_name: null, avatar_url: null, cover_style: null, browser_notifications: false, day_start: '09:00', day_end: '17:00',
+  display_name: null, avatar_url: null, cover_style: null, twin_name: null, twin_avatar_url: null, browser_notifications: false, day_start: '09:00', day_end: '17:00',
 }
 const hhmm = (t: string) => t.slice(0, 5)
 

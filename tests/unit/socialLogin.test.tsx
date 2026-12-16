@@ -1,0 +1,67 @@
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import { AuthProvider } from '../../src/app/AuthProvider'
+import { LoginPage } from '../../src/features/auth/LoginPage'
+import { RegisterPage } from '../../src/features/auth/RegisterPage'
+
+function show(page: React.ReactNode, path: string) {
+  localStorage.clear()
+  return render(<MemoryRouter initialEntries={[path]}><AuthProvider>{page}</AuthProvider></MemoryRouter>)
+}
+
+afterEach(() => cleanup())
+
+describe('signing in with an outside account', () => {
+  it('shows Google, GitHub and Discord as icon buttons on the log-in page', async () => {
+    show(<LoginPage />, '/login')
+    for (const name of ['Google', 'GitHub', 'Discord']) {
+      const button = await screen.findByRole('button', { name: `Continue with ${name}` })
+      expect(button).toBeEnabled()
+      // Just the logo: no visible name and no box of text next to it.
+      expect(button).toHaveTextContent('')
+      expect(button.querySelector('svg')).not.toBeNull()
+    }
+  })
+
+  it('does not offer them on the sign-up page', async () => {
+    show(<RegisterPage />, '/register')
+    await screen.findByRole('button', { name: /create account/i })
+    expect(screen.queryByRole('button', { name: /Continue with/ })).not.toBeInTheDocument()
+  })
+
+  it('says plainly that it needs the online version in demo mode, and signs nobody in', async () => {
+    const user = userEvent.setup()
+    show(<LoginPage />, '/login')
+    await user.click(await screen.findByRole('button', { name: 'Continue with GitHub' }))
+    await waitFor(() => expect(screen.getByText(/Signing in with GitHub needs the online version/)).toBeInTheDocument())
+    expect(localStorage.getItem('taskflow.demo.session')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Continue with GitHub' })).toBeEnabled()
+  })
+})
+
+describe('account page for someone who signs in through a provider', () => {
+  it('shows the provider instead of a password to change', async () => {
+    vi.resetModules()
+    vi.doMock('../../src/app/AuthProvider', () => ({
+      useAuth: () => ({ user: { id: 'u1', email: 'sam@example.com', provider: 'github' }, changePassword: async () => {} }),
+    }))
+    const { AccountSecurity } = await import('../../src/features/settings/AccountSecurity')
+    render(<AccountSecurity />)
+    expect(screen.getByText('Through your GitHub account')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Change' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Password')).not.toBeInTheDocument()
+    vi.doUnmock('../../src/app/AuthProvider')
+  })
+
+  it('still offers the password change to email accounts', async () => {
+    vi.resetModules()
+    vi.doMock('../../src/app/AuthProvider', () => ({
+      useAuth: () => ({ user: { id: 'u2', email: 'sam@example.com', provider: 'email' }, changePassword: async () => {} }),
+    }))
+    const { AccountSecurity } = await import('../../src/features/settings/AccountSecurity')
+    render(<AccountSecurity />)
+    expect(screen.getByRole('button', { name: 'Change' })).toBeInTheDocument()
+    vi.doUnmock('../../src/app/AuthProvider')
+  })
+})

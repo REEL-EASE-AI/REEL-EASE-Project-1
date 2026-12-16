@@ -129,6 +129,11 @@ const auth: AuthService = {
     emit(pub)
     return pub
   },
+  async signInWithProvider(provider) {
+    // There is no server here to talk to Google, GitHub or Discord, and pretending would be a lie.
+    const name = { google: 'Google', github: 'GitHub', discord: 'Discord' }[provider]
+    throw new ServiceError(`Signing in with ${name} needs the online version of TaskFlow (Supabase). In demo mode, use your email and password or the demo account.`)
+  },
   async logout() {
     localStorage.removeItem(SESSION_KEY)
     emit(null)

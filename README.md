@@ -21,9 +21,10 @@ Demo test account (demo mode only): `demo@taskflow.test` / `TaskFlow-demo-1`, wi
 ## Full setup with Supabase
 
 1. Create a project at supabase.com.
-2. Apply the schema: paste each file in `supabase/migrations/` into the SQL editor in order (`0001`, `0002`, `0003`), or run `supabase db push` with the CLI (it applies them in order).
+2. Apply the schema: paste each file in `supabase/migrations/` into the SQL editor in order (`0001` to `0004`), or run `supabase db push` with the CLI (it applies them in order).
 3. Copy `.env.example` to `.env` and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (Project settings, API). The anon key is public by design; RLS protects the data.
 4. Authentication, Providers, Email: for a quick test, turn off "Confirm email", or keep it on and confirm via the inbox.
+   - **Google, GitHub and Discord sign-in** (the icons on the log-in page): in Authentication, Providers, enable each one and paste the client ID and secret from its developer console. In each console, set the callback URL to the one Supabase shows on that provider's page. In Authentication, URL configuration, add `http://localhost:5173/login` and your deployed `https://<site>/login` to the redirect URLs. Until a provider is enabled, its button returns an error from Supabase and signs nobody in. In demo mode the buttons say they need the online version.
 5. Create the test account:
    ```bash
    SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... npm run seed
@@ -59,6 +60,7 @@ Demo test account (demo mode only): `demo@taskflow.test` / `TaskFlow-demo-1`, wi
 | Feature | Status |
 | --- | --- |
 | Register, log in, log out, session across refresh, protected routes | Works |
+| Sign in with Google, GitHub or Discord | Built, not verified end to end: needs each provider enabled in Supabase (step 4). Demo mode says it needs the online version |
 | Lists (create, rename, delete with confirmation), tasks (create, edit, complete, reopen, delete), accurate open counts | Works |
 | Daily briefing | Works. Built from your real tasks and schedule. With no dates or priorities it says there is not enough information instead of inventing a plan |
 | Schedule (day and week), appointments, conflict flags | Works |

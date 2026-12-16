@@ -40,7 +40,7 @@ export function ProjectCards() {
       <div className="flex items-end justify-between gap-3">
         <div>
           <h2 className="text-[20px] font-semibold leading-7">Lists</h2>
-          <p className="text-[13px] text-ink2">You have <span className="font-semibold text-accent">{lists.length}</span> {lists.length === 1 ? 'list' : 'lists'}</p>
+          <p className="text-[13px] text-ink">You have <span className="font-semibold">{lists.length}</span> {lists.length === 1 ? 'list' : 'lists'}</p>
         </div>
         <button onClick={() => { setAdding(true); act.clear() }}
           className="inline-flex h-10 items-center gap-2 rounded-control bg-accent/12 px-4 text-[14px] font-semibold text-accent transition-colors duration-150 ease-calm hover:bg-accent/20">

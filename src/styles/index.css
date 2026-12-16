@@ -37,6 +37,9 @@
   }
   h1, h2, h3 { font-weight: 600; }
   :focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; border-radius: 8px; }
+  /* A field being filled in gets a thin, soft outline hugging its edge. Buttons and links keep the stronger ring above.
+     :where() keeps this rule as light as the one above, so a field that sets its own outline (the top search) still wins. */
+  :where(input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='range']), textarea, select):focus-visible { outline: 1px solid rgb(var(--accent) / 0.45); outline-offset: 0; }
   ::selection { background: rgb(var(--accent) / 0.25); }
   .tnum { font-variant-numeric: tabular-nums; }
   input, select, textarea { color: rgb(var(--ink)); }
@@ -78,4 +81,18 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .nuzzle { animation: nuzzle 0.8s ease-in-out infinite; }
+}
+
+/* A live gradient ring around the assistant button while its chat is open. It is a 5px band cut out of a
+   spinning conic gradient. Under reduced motion it stays still (the global rule above would otherwise
+   turn an endless animation into a flicker, so the spin is only declared for no-preference). */
+@keyframes ring-spin { to { transform: rotate(360deg); } }
+@keyframes ring-in { from { opacity: 0; } to { opacity: 1; } }
+.assistant-ring {
+  background: conic-gradient(#ffd54a, #ff5d8f, #b14bf4, #5b4df0, #22d3ee, #a5f3fc, #ffd54a);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .assistant-ring { animation: ring-in 0.3s ease-out, ring-spin 3.2s linear infinite; }
 }

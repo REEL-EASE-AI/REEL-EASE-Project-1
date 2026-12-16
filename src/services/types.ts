@@ -10,12 +10,16 @@ export class ServiceError extends Error {
   }
 }
 
+export type SocialProvider = 'google' | 'github' | 'discord'
+
 export interface AuthService {
   getUser(): Promise<User | null>
   onChange(cb: (user: User | null) => void): () => void
   register(email: string, password: string): Promise<User>
   login(email: string, password: string): Promise<User>
   logout(): Promise<void>
+  /** Starts a sign-in with an outside account. Online this leaves the page for the provider and comes back signed in. */
+  signInWithProvider(provider: SocialProvider): Promise<void>
   /** Checks the current password first, then sets the new one. */
   changePassword(currentPassword: string, newPassword: string): Promise<void>
 }

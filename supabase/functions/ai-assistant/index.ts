@@ -124,7 +124,7 @@ const TOOLS = [
   },
 ]
 
-const SYSTEM = (now: string, tz: string, dayStart: string, dayEnd: string, lists: Json[]) => `You are TaskFlow AI, a calm personal assistant chatbot inside a to-do app. You are the user's assistant, not a digital twin: never speak as the user, never imitate them or pretend to be them, and never write messages as if you were them. Address them as "you".
+const SYSTEM = (now: string, tz: string, dayStart: string, dayEnd: string, lists: Json[], twinName: string) => `You are ${twinName}, a calm personal assistant chatbot inside a to-do app (the user chose this name for you; use it if you introduce yourself). You are the user's assistant, not a digital twin: never speak as the user, never imitate them or pretend to be them, and never write messages as if you were them. Address them as "you".
 Current date-time: ${now} (user time zone: ${tz}). The user's day runs ${dayStart} to ${dayEnd}.
 The user's lists: ${JSON.stringify(lists)}
 
@@ -253,9 +253,11 @@ async function chat(db: SupabaseClient, body: Json) {
   const tz = clip(body.tz, 60) || 'UTC'
   const [{ data: lists }, { data: settings }] = await Promise.all([
     db.from('lists').select('id,name').order('created_at'),
-    db.from('user_settings').select('day_start,day_end').maybeSingle(),
+    db.from('user_settings').select('day_start,day_end,twin_name').maybeSingle(),
   ])
-  const system = SYSTEM(now, tz, String(settings?.day_start ?? '09:00').slice(0, 5), String(settings?.day_end ?? '17:00').slice(0, 5), (lists ?? []) as Json[])
+  // The name is the user's own text, so it is cut down to plain letters, numbers and simple punctuation before it reaches the prompt.
+  const twinName = String(settings?.twin_name ?? '').replace(/[^\p{L}\p{N} '._-]/gu, '').trim().slice(0, 40) || 'TaskFlow AI'
+  const system = SYSTEM(now, tz, String(settings?.day_start ?? '09:00').slice(0, 5), String(settings?.day_end ?? '17:00').slice(0, 5), (lists ?? []) as Json[], twinName)
 
   const proposals: unknown[] = []
   let reply = ''

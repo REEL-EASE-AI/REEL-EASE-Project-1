@@ -4,6 +4,7 @@ import { AlarmClock, Bell, CalendarDays, CircleAlert, Clock, Sparkles, type Luci
 import { useAuth } from '../../app/AuthProvider'
 import { useStore } from '../../app/DataProvider'
 import { useAssistantUi } from '../../features/ai-assistant/AssistantProvider'
+import { useTwin } from '../../features/ai-assistant/twin'
 import { useNow } from '../../hooks/useNow'
 import { listNameOf } from '../../lib/briefing'
 import { cn } from '../../lib/cn'
@@ -32,6 +33,7 @@ export function NotificationsBell() {
   const { user } = useAuth()
   const { tasks, lists, reminders, schedule, actions } = useStore()
   const chat = useAssistantUi()
+  const twin = useTwin()
   const nav = useNavigate()
   const now = useNow(30_000)
   const [open, setOpen] = useState(false)
@@ -42,7 +44,7 @@ export function NotificationsBell() {
   const items = useMemo(() => {
     const out: Item[] = []
     for (const a of actions.filter((x) => x.status === 'proposed')) {
-      out.push({ key: `a-${a.id}`, icon: Sparkles, tone: 'accent', title: a.summary, sub: 'TaskFlow AI is waiting for your approval', to: 'chat' })
+      out.push({ key: `a-${a.id}`, icon: Sparkles, tone: 'accent', title: a.summary, sub: `${twin.name} is waiting for your approval`, to: 'chat' })
     }
     const dueReminders = reminders.filter((x) => x.status === 'pending' && new Date(x.remind_at).getTime() <= now + DAY)
     // A task that already has a reminder card in the list is not listed a second time.
@@ -62,7 +64,7 @@ export function NotificationsBell() {
       out.push({ key: `e-${e.id}`, icon: CalendarDays, tone: 'accent', title: e.title, sub: `${e.kind === 'block' ? 'Time block' : 'Appointment'} · ${formatDue(e.starts_at)}`, to: '/app/schedule' })
     }
     return out
-  }, [actions, reminders, tasks, schedule, lists, now])
+  }, [actions, reminders, tasks, schedule, lists, now, twin.name])
 
   const signature = items.map((i) => i.key).join('|')
   const unseen = items.length > 0 && signature !== seen

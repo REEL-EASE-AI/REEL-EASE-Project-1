@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { backend } from '../services'
 import type { User } from '../types'
+import type { SocialProvider } from '../services/types'
 
 interface AuthState {
   user: User | null
@@ -9,6 +10,7 @@ interface AuthState {
   login(email: string, password: string): Promise<void>
   register(email: string, password: string): Promise<void>
   logout(): Promise<void>
+  signInWithProvider(provider: SocialProvider): Promise<void>
   changePassword(currentPassword: string, newPassword: string): Promise<void>
 }
 
@@ -40,6 +42,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async login(email, password) { setUser(await backend.auth.login(email, password)) },
     async register(email, password) { setUser(await backend.auth.register(email, password)) },
     async logout() { await backend.auth.logout(); setUser(null) },
+    signInWithProvider: (provider) => backend.auth.signInWithProvider(provider),
     changePassword: (current, next) => backend.auth.changePassword(current, next),
   }), [user, loading])
 

@@ -8,6 +8,7 @@ import { useAction } from '../../hooks/useAction'
 import { AccountSecurity } from './AccountSecurity'
 import { MyLists } from './MyLists'
 import { ProfileHeader } from './ProfileHeader'
+import { YourTwin } from './YourTwin'
 
 /** Profile and settings on one page: who you are, how you work, and how the app reaches you. */
 export function SettingsPage() {
@@ -32,6 +33,8 @@ export function SettingsPage() {
       <ProfileHeader />
 
       <MyLists />
+
+      <YourTwin />
 
       <div className="grid items-start gap-6 md:grid-cols-2 lg:grid-cols-3">
         <section aria-label="Notifications and appearance" className="card p-5 sm:p-6">

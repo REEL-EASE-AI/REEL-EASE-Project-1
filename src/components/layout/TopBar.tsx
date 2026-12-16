@@ -27,7 +27,7 @@ function SearchBox() {
       <input id="global-search" value={q} autoComplete="off" placeholder="Find your task or list"
         onChange={(e) => { setQ(e.target.value); setOpen(true) }} onFocus={() => setOpen(true)} onBlur={() => window.setTimeout(() => setOpen(false), 120)}
         onKeyDown={(e) => { if (e.key === 'Escape') setOpen(false); if (e.key === 'Enter' && hits[0]) go(hits[0].to) }}
-        className="h-12 w-full rounded-full border border-line bg-card pl-12 pr-4 text-[14px] placeholder:text-ink3 transition-colors duration-150 ease-calm hover:border-ink/25" />
+        className="h-12 w-full rounded-full border border-line bg-card pl-12 pr-4 text-[14px] placeholder:text-ink3 outline-none focus:outline-none focus-visible:outline-none" />
       {open && needle && (
         <ul role="listbox" className="absolute inset-x-0 top-14 z-40 overflow-hidden rounded-card border border-line bg-card p-1.5 shadow-float">
           {hits.length === 0 && <li className="px-3 py-3 text-[13px] text-ink2">No matches</li>}

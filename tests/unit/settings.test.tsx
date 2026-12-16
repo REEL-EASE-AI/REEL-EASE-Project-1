@@ -160,4 +160,34 @@ describe('profile and settings (demo backend)', () => {
     expect(await screen.findByText('Choose a PNG, JPG, WebP or GIF picture')).toBeInTheDocument()
     expect((await backend.data(me.id).load()).settings.avatar_url).toBe(keep)
   })
+
+  it('lets the user name their twin and give it a picture, and puts both back to default on request', async () => {
+    const user = userEvent.setup()
+    const me = await setup()
+    const twin = screen.getByRole('region', { name: 'Your Twin' })
+    const name = within(twin).getByLabelText('Name')
+    const save = within(twin).getByRole('button', { name: 'Save' })
+    expect(name).toHaveValue('')
+    expect(name).toHaveAttribute('placeholder', 'TaskFlow AI')
+    expect(save).toBeDisabled()
+
+    await user.type(name, '  Nova  ')
+    await user.click(save)
+    expect(await within(twin).findByText('Name saved')).toBeInTheDocument()
+    expect((await backend.data(me.id).load()).settings.twin_name).toBe('Nova')
+
+    await user.upload(within(twin).getByLabelText('Choose a picture for your twin'), new File(['x'], 'nova.png', { type: 'image/png' }))
+    expect(await within(twin).findByRole('button', { name: 'Remove picture' })).toBeInTheDocument()
+    expect((await backend.data(me.id).load()).settings.twin_avatar_url).toBe(PICTURE)
+    expect(twin.querySelector('img')).not.toBeNull()
+
+    await user.click(within(twin).getByRole('button', { name: 'Remove picture' }))
+    await waitFor(() => expect(within(twin).queryByRole('button', { name: 'Remove picture' })).not.toBeInTheDocument())
+    expect((await backend.data(me.id).load()).settings.twin_avatar_url).toBeNull()
+
+    await user.clear(name)
+    await user.click(save)
+    expect(await within(twin).findByText('Back to TaskFlow AI')).toBeInTheDocument()
+    expect((await backend.data(me.id).load()).settings.twin_name).toBeNull()
+  })
 })

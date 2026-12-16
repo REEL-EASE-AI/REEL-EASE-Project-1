@@ -7,6 +7,17 @@ import { Notice } from '../../components/ui/Notice'
 import { checkEmail, checkPassword } from '../../lib/validation'
 import { DEMO_EMAIL, DEMO_PASSWORD } from '../../services/demoService'
 import { AuthLayout } from './AuthLayout'
+import { SocialButtons } from './SocialButtons'
+
+/** When a provider sends the person back without signing them in, it says why in the address. */
+function providerErrorFromUrl(): string | null {
+  const params = new URLSearchParams(window.location.search)
+  const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+  const text = params.get('error_description') ?? hash.get('error_description')
+  const code = params.get('error') ?? hash.get('error')
+  if (!text && !code) return null
+  return /denied|cancel/i.test(`${code} ${text}`) ? 'The sign-in was cancelled, so you are not signed in' : 'The sign-in did not work. Try again, or use your email and password'
+}
 
 export function LoginPage() {
   const { login, mode } = useAuth()
@@ -15,7 +26,7 @@ export function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({})
-  const [formError, setFormError] = useState<string | null>(null)
+  const [formError, setFormError] = useState<string | null>(providerErrorFromUrl)
   const [busy, setBusy] = useState(false)
 
   const go = (path?: string) => nav((loc.state as { from?: string } | null)?.from ?? path ?? '/app', { replace: true })
@@ -47,6 +58,7 @@ export function LoginPage() {
         <Field label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} error={errors.password} />
         <Button type="submit" size="lg" className="w-full" disabled={busy}>{busy ? 'Signing in' : 'Log in'}</Button>
       </form>
+      <SocialButtons disabled={busy} />
       {mode === 'demo' && (
         <div className="mt-6 border-t border-line pt-6">
           <p className="label">Demo mode test account</p>
