@@ -7,6 +7,7 @@ import { AppShell } from '../components/layout/AppShell'
 import { LandingPage } from '../features/landing/LandingPage'
 import { LoginPage } from '../features/auth/LoginPage'
 import { RegisterPage } from '../features/auth/RegisterPage'
+import { TermsPage } from '../features/legal/TermsPage'
 import { DashboardPage } from '../features/dashboard/DashboardPage'
 import { TasksPage } from '../features/tasks/TasksPage'
 import { SchedulePage } from '../features/schedule/SchedulePage'
@@ -21,6 +22,7 @@ export function App() {
         <AssistantProvider>
         <Routes>
           <Route path="/" element={<LandingPage />} />
+          <Route path="/terms" element={<TermsPage />} />
           <Route element={<PublicOnlyRoute />}>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />

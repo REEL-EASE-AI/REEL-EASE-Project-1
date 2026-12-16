@@ -4,22 +4,41 @@ import type {
 } from '../types'
 
 export class ServiceError extends Error {
-  constructor(message: string) {
+  /** Set when the caller must react in a particular way, for example 'email_not_confirmed'. */
+  readonly code?: string
+  constructor(message: string, code?: string) {
     super(message)
     this.name = 'ServiceError'
+    this.code = code
   }
 }
+
+/** How many digits the code that is emailed at sign-up has. */
+export const CODE_LENGTH = 6
 
 export type SocialProvider = 'google' | 'github' | 'discord'
 
 export interface AuthService {
   getUser(): Promise<User | null>
   onChange(cb: (user: User | null) => void): () => void
-  register(email: string, password: string): Promise<User>
+  /**
+   * Refuses unless the person has agreed to the Terms of Service (the agreement is saved with the account).
+   * Creates the account and emails a 6-digit code, but does NOT sign anyone in: that happens in confirmEmail.
+   */
+  register(email: string, password: string, acceptedTerms: boolean): Promise<void>
+  /**
+   * Needs both the 6-digit code from the email and a token from the robot check. Only when the check passes and the code is right
+   * is the account confirmed and the person signed in. Rejects with code 'human_check_failed' or 'invalid_code' so the screen can say which.
+   */
+  confirmEmail(email: string, code: string, humanToken: string): Promise<User>
+  /** Emails a fresh code for an account that is waiting to be confirmed. */
+  resendCode(email: string): Promise<void>
   login(email: string, password: string): Promise<User>
   logout(): Promise<void>
   /** Starts a sign-in with an outside account. Online this leaves the page for the provider and comes back signed in. */
   signInWithProvider(provider: SocialProvider): Promise<void>
+  /** Saves that the signed-in person agreed to the current Terms of Service. */
+  acceptTerms(): Promise<User>
   /** Checks the current password first, then sets the new one. */
   changePassword(currentPassword: string, newPassword: string): Promise<void>
 }

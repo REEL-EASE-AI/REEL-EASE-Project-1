@@ -1,11 +1,13 @@
-import { useState, type FormEvent } from 'react'
+import { useCallback, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../app/AuthProvider'
 import { Button } from '../../components/ui/Button'
+import { Checkbox } from '../../components/ui/Checkbox'
 import { Field } from '../../components/ui/Field'
 import { Notice } from '../../components/ui/Notice'
 import { checkEmail, checkPassword } from '../../lib/validation'
 import { AuthLayout } from './AuthLayout'
+import { ConfirmEmailDialog } from './ConfirmEmailDialog'
 
 export function RegisterPage() {
   const { register } = useAuth()
@@ -14,7 +16,10 @@ export function RegisterPage() {
   const [password, setPassword] = useState('')
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({})
   const [formError, setFormError] = useState<string | null>(null)
+  const [agreed, setAgreed] = useState(false)
+  const [confirming, setConfirming] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const closeConfirm = useCallback(() => setConfirming(null), [])
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -23,10 +28,12 @@ export function RegisterPage() {
     setErrors({ email: em.error, password: pw.error })
     setFormError(null)
     if (!em.ok || !pw.ok) return
+    if (!agreed) { setFormError('Accept the Terms of Service to create your account'); return }
     setBusy(true)
     try {
-      await register(em.value, pw.value)
-      nav('/app', { replace: true })
+      // This creates the account and emails a code. Nobody is signed in until the code and the robot check are done.
+      await register(em.value, pw.value, agreed)
+      setConfirming(em.value)
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Could not create the account')
     } finally {
@@ -41,8 +48,16 @@ export function RegisterPage() {
         {formError && <Notice tone="error">{formError}</Notice>}
         <Field label="Email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email} />
         <Field label="Password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} error={errors.password} hint="At least 8 characters" />
-        <Button type="submit" size="lg" className="w-full" disabled={busy}>{busy ? 'Creating account' : 'Create account'}</Button>
+        <div className="flex items-center justify-center gap-1">
+          <Checkbox checked={agreed} onChange={setAgreed} label="I agree to the Terms of Service" />
+          <p className="text-[14px] leading-6 text-ink2">
+            I agree to the{' '}
+            <Link to="/terms" target="_blank" rel="noreferrer" className="font-medium text-accent hover:underline">Terms of Service<span className="sr-only"> (opens in a new tab)</span></Link>
+          </p>
+        </div>
+        <Button type="submit" size="lg" className="w-full" disabled={busy || !agreed}>{busy ? 'Creating account' : 'Create account'}</Button>
       </form>
+      {confirming && <ConfirmEmailDialog email={confirming} onClose={closeConfirm} onDone={() => nav('/app', { replace: true })} />}
     </AuthLayout>
   )
 }

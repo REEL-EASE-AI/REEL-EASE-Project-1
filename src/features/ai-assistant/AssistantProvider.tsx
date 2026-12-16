@@ -158,7 +158,7 @@ function useDraggableSpot(button: RefObject<HTMLButtonElement>) {
 }
 
 function Bubble({ pendingPrompt, clearPrompt }: { pendingPrompt: string | null; clearPrompt: () => void }) {
-  const { user, loading } = useAuth()
+  const { user, loading, needsTerms } = useAuth()
   const { isOpen, close, open } = useAssistantUi()
   const { pathname } = useLocation()
   const inApp = pathname.startsWith('/app')
@@ -183,9 +183,10 @@ function Bubble({ pendingPrompt, clearPrompt }: { pendingPrompt: string | null; 
 
   // The assistant works from the signed-in user's own data, so a signed-out visitor sees no button and no chat.
   // If the user signs out with the chat open, it must not still be open the next time someone signs in.
-  useEffect(() => { if (!user && !loading) close() }, [user, loading, close])
+  useEffect(() => { if ((!user && !loading) || needsTerms) close() }, [user, loading, needsTerms, close])
 
-  if (loading || !user) return null
+  // Nor before they have agreed to the Terms of Service: the accept screen is all they see.
+  if (loading || !user || needsTerms) return null
 
   // Until the user moves it, the button sits bottom right (above the mobile tab bar inside the app).
   const fabPos = inApp ? 'bottom-[72px] lg:bottom-6' : 'bottom-5'

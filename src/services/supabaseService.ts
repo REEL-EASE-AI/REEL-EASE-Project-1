@@ -5,6 +5,7 @@ import type {
 } from '../types'
 import type { AuthService, Backend, DataService } from './types'
 import { ServiceError } from './types'
+import { TERMS_VERSION } from '../lib/terms'
 import { remoteAssistant } from './assistantRemote'
 
 function client() {
@@ -27,10 +28,18 @@ function ok<T>(res: { data: T | null; error: PostgrestError | null }, fallback: 
 }
 
 // An account that has a password counts as 'email' even if it was first made with a provider, because it can change that password.
-const toUser = (u: { id: string; email?: string | null; created_at?: string; app_metadata?: { provider?: string; providers?: string[] } }): User => ({
+const toUser = (u: {
+  id: string; email?: string | null; created_at?: string
+  app_metadata?: { provider?: string; providers?: string[] }
+  user_metadata?: { terms_version?: string; terms_accepted_at?: string }
+}): User => ({
   id: u.id, email: u.email ?? '', created_at: u.created_at,
   provider: u.app_metadata?.providers?.includes('email') ? 'email' : u.app_metadata?.provider,
+  terms_version: u.user_metadata?.terms_version, terms_accepted_at: u.user_metadata?.terms_accepted_at,
 })
+
+// Agreement to the Terms is kept with the account itself, so it exists even before an email is confirmed.
+const termsData = () => ({ terms_version: TERMS_VERSION, terms_accepted_at: new Date().toISOString() })
 
 const auth: AuthService = {
   async getUser() {
@@ -41,18 +50,45 @@ const auth: AuthService = {
     const { data } = client().auth.onAuthStateChange((_e, session) => cb(session ? toUser(session.user) : null))
     return () => data.subscription.unsubscribe()
   },
-  async register(email, password) {
-    const { data, error } = await client().auth.signUp({ email, password })
+  async register(email, password, acceptedTerms) {
+    if (!acceptedTerms) throw new ServiceError('Accept the Terms of Service to create an account')
+    const { data, error } = await client().auth.signUp({ email, password, options: { data: termsData() } })
     if (error) {
       if (/registered|exists/i.test(error.message)) throw new ServiceError('An account with this email already exists')
-      throw new ServiceError(error.message)
+      if (/rate|too many|seconds/i.test(error.message)) throw new ServiceError('Too many attempts. Wait a minute and try again')
+      throw new ServiceError('Could not create the account. Check your details and try again')
     }
-    // With email confirmation on, Supabase returns a user without a session.
-    if (!data.session || !data.user) throw new ServiceError('Check your inbox to confirm your email, then sign in')
+    // For an email that already has a confirmed account, Supabase answers with a user that has no identities (and sends nothing).
+    if (data.user && data.user.identities?.length === 0) throw new ServiceError('An account with this email already exists')
+    if (data.session) {
+      // "Confirm email" is off in this project, so there is no code to ask for. Letting the person straight in would skip the check.
+      await client().auth.signOut()
+      throw new ServiceError('Email confirmation is switched off for this project, so no code can be sent. Turn on "Confirm email" in Supabase (Authentication, Providers, Email)')
+    }
+  },
+  async confirmEmail(email, code, humanToken) {
+    // The robot check comes first: Cloudflare confirms the token, using a secret that only the server has.
+    const check = await client().functions.invoke('verify-human', { body: { token: humanToken } })
+    if (check.error || check.data?.ok !== true) throw new ServiceError('The robot check did not pass. Try again', 'human_check_failed')
+    const { data, error } = await client().auth.verifyOtp({ email, token: code, type: 'signup' })
+    if (error || !data.user) {
+      if (/expired|invalid/i.test(error?.message ?? '')) throw new ServiceError('That code is not right or has expired. Check it, or ask for a new one', 'invalid_code')
+      throw new ServiceError('Could not check the code. Try again')
+    }
     return toUser(data.user)
+  },
+  async resendCode(email) {
+    const { error } = await client().auth.resend({ type: 'signup', email })
+    if (error) {
+      if (/rate|seconds|too many/i.test(error.message)) throw new ServiceError('Wait a minute before asking for another code')
+      throw new ServiceError('Could not send a new code. Try again')
+    }
   },
   async login(email, password) {
     const { data, error } = await client().auth.signInWithPassword({ email, password })
+    if (error?.code === 'email_not_confirmed' || /not confirmed/i.test(error?.message ?? '')) {
+      throw new ServiceError('Confirm your email to log in', 'email_not_confirmed')
+    }
     if (error || !data.user) throw new ServiceError('Email or password is incorrect')
     return toUser(data.user)
   },
@@ -60,6 +96,11 @@ const auth: AuthService = {
     // The provider sends the person back to the log-in page, where the session is picked up and they are let in.
     const { error } = await client().auth.signInWithOAuth({ provider, options: { redirectTo: `${window.location.origin}/login` } })
     if (error) throw new ServiceError('Could not start the sign-in. Try again, or use your email and password')
+  },
+  async acceptTerms() {
+    const { data, error } = await client().auth.updateUser({ data: termsData() })
+    if (error || !data.user) throw new ServiceError('Could not save your agreement. Check your connection and try again')
+    return toUser(data.user)
   },
   async logout() {
     const { error } = await client().auth.signOut()

@@ -7,6 +7,9 @@ export interface User {
   created_at?: string
   /** How they sign in: 'email' for a password, or 'google', 'github', 'discord'. Absent means a password (demo mode). */
   provider?: string
+  /** The version of the Terms of Service they agreed to, and when. Absent until they have agreed. */
+  terms_version?: string
+  terms_accepted_at?: string
 }
 
 export interface TaskList {

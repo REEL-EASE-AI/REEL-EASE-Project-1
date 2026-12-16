@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { backend } from '../services'
+import { TERMS_VERSION } from '../lib/terms'
 import type { User } from '../types'
 import type { SocialProvider } from '../services/types'
 
@@ -7,9 +8,15 @@ interface AuthState {
   user: User | null
   loading: boolean
   mode: 'supabase' | 'demo'
+  /** Signed in, but has not yet agreed to the current Terms of Service. */
+  needsTerms: boolean
   login(email: string, password: string): Promise<void>
-  register(email: string, password: string): Promise<void>
+  /** Creates the account and emails a code. Nobody is signed in until confirmEmail succeeds. */
+  register(email: string, password: string, acceptedTerms: boolean): Promise<void>
+  confirmEmail(email: string, code: string, humanToken: string): Promise<void>
+  resendCode(email: string): Promise<void>
   logout(): Promise<void>
+  acceptTerms(): Promise<void>
   signInWithProvider(provider: SocialProvider): Promise<void>
   changePassword(currentPassword: string, newPassword: string): Promise<void>
 }
@@ -39,9 +46,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     user,
     loading,
     mode: backend.mode,
+    needsTerms: Boolean(user) && user?.terms_version !== TERMS_VERSION,
     async login(email, password) { setUser(await backend.auth.login(email, password)) },
-    async register(email, password) { setUser(await backend.auth.register(email, password)) },
+    register: (email, password, acceptedTerms) => backend.auth.register(email, password, acceptedTerms),
+    async confirmEmail(email, code, humanToken) { setUser(await backend.auth.confirmEmail(email, code, humanToken)) },
+    resendCode: (email) => backend.auth.resendCode(email),
     async logout() { await backend.auth.logout(); setUser(null) },
+    async acceptTerms() { setUser(await backend.auth.acceptTerms()) },
     signInWithProvider: (provider) => backend.auth.signInWithProvider(provider),
     changePassword: (current, next) => backend.auth.changePassword(current, next),
   }), [user, loading])

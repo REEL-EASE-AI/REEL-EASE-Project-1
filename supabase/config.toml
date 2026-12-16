@@ -2,3 +2,7 @@ project_id = "taskflow-ai"
 
 [functions.ai-assistant]
 verify_jwt = true
+
+[functions.verify-human]
+# Called before anyone is signed in, with the public anon key. The check itself is the protection.
+verify_jwt = true
