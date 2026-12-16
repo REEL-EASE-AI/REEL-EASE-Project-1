@@ -31,9 +31,9 @@ if (listErr) throw listErr
 
 const at = (d, h) => { const x = new Date(); x.setDate(x.getDate() + d); x.setHours(h, 0, 0, 0); return x.toISOString() }
 const { error: taskErr } = await admin.from('tasks').insert([
-  { user_id: userId, list_id: list.id, text: 'Finish the pricing page copy', due_at: at(0, 15), priority: 'high' },
-  { user_id: userId, list_id: list.id, text: 'Send the invoice to Marlow Studio', due_at: at(-1, 12), priority: 'medium' },
-  { user_id: userId, list_id: list.id, text: 'Review analytics setup', due_at: at(2, 11), priority: 'low' },
+  { user_id: userId, list_id: list.id, text: 'Finish the pricing page copy', is_completed: false, due_at: at(0, 15), priority: 'high' },
+  { user_id: userId, list_id: list.id, text: 'Send the invoice to Marlow Studio', is_completed: false, due_at: at(-1, 12), priority: 'medium' },
+  { user_id: userId, list_id: list.id, text: 'Review analytics setup', is_completed: false, due_at: at(2, 11), priority: 'low' },
   { user_id: userId, list_id: list.id, text: 'Write the launch announcement', is_completed: true },
   { user_id: userId, list_id: list.id, text: 'Choose the final logo', is_completed: true },
 ])
