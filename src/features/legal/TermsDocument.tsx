@@ -23,7 +23,7 @@ function BlockView({ block }: { block: Block }) {
   )
 }
 
-/** The full Terms of Service. Used on the public Terms page and inside the accept screen. */
+/** The full Terms of Service. Used on the public Terms page. */
 export function TermsDocument() {
   return (
     <div className="space-y-8">

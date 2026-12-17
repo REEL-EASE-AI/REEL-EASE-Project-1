@@ -54,9 +54,7 @@ export interface UserSettings {
   /** Id of the chosen profile cover (see features/settings/covers.ts). Absent or null means the default. */
   cover_style?: string | null
   /** What the user calls their assistant. Absent or null means "TaskFlow AI". */
-  twin_name?: string | null
   /** The assistant's picture as a small data URL. Absent or null means initials. */
-  twin_avatar_url?: string | null
   browser_notifications: boolean
   day_start: string // HH:MM
   day_end: string // HH:MM

@@ -8,7 +8,7 @@ import { Notice } from '../../components/ui/Notice'
 import { backend } from '../../services'
 import type { AiAction, ChatMessage } from '../../types'
 import { ProposalCard } from './ProposalCard'
-import { TwinAvatar, useTwin } from './twin'
+import { TWIN, TwinAvatar } from './twin'
 import { RecordingBar } from './RecordingBar'
 import { formatDay, formatTime } from '../../lib/dates'
 import { cn } from '../../lib/cn'
@@ -44,7 +44,7 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt }: {
 }) {
   const { user } = useAuth()
   const store = useStore()
-  const twin = useTwin()
+  const twin = TWIN
   const assistant = useMemo(() => backend.assistant(user!.id), [user])
   const [messages, setMessages] = useState<ChatMessage[]>(() => readChat(user!.id))
   const [input, setInput] = useState('')

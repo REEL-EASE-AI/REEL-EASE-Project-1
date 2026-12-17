@@ -162,34 +162,17 @@ describe('profile and settings (demo backend)', () => {
     expect((await backend.data(me.id).load()).settings.avatar_url).toBe(keep)
   })
 
-  it('lets the user name their twin and give it a picture, and puts both back to default on request', async () => {
-    const user = userEvent.setup()
-    const me = await setup()
+  it('shows the twin as ORA, fixed: there is no way to rename it or change its picture', async () => {
+    await setup()
     const twin = screen.getByRole('region', { name: 'Your Twin' })
-    const name = within(twin).getByLabelText('Name')
-    const save = within(twin).getByRole('button', { name: 'Save' })
-    expect(name).toHaveValue('')
-    expect(name).toHaveAttribute('placeholder', 'TaskFlow AI')
-    expect(save).toBeDisabled()
-
-    await user.type(name, '  Nova  ')
-    await user.click(save)
-    expect(await within(twin).findByText('Name saved')).toBeInTheDocument()
-    expect((await backend.data(me.id).load()).settings.twin_name).toBe('Nova')
-
-    await user.upload(within(twin).getByLabelText('Choose a picture for your twin'), new File(['x'], 'nova.png', { type: 'image/png' }))
-    expect(await within(twin).findByRole('button', { name: 'Remove picture' })).toBeInTheDocument()
-    expect((await backend.data(me.id).load()).settings.twin_avatar_url).toBe(PICTURE)
-    expect(twin.querySelector('img')).not.toBeNull()
-
-    await user.click(within(twin).getByRole('button', { name: 'Remove picture' }))
-    await waitFor(() => expect(within(twin).queryByRole('button', { name: 'Remove picture' })).not.toBeInTheDocument())
-    expect((await backend.data(me.id).load()).settings.twin_avatar_url).toBeNull()
-
-    await user.clear(name)
-    await user.click(save)
-    expect(await within(twin).findByText('Back to TaskFlow AI')).toBeInTheDocument()
-    expect((await backend.data(me.id).load()).settings.twin_name).toBeNull()
+    expect(within(twin).getByText('ORA', { selector: 'dd' })).toBeInTheDocument()
+    expect(within(twin).getByText('Name', { selector: 'dt' })).toBeInTheDocument()
+    expect(within(twin).queryByRole('textbox')).not.toBeInTheDocument() // no name field
+    expect(within(twin).queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
+    expect(within(twin).queryByRole('button', { name: /picture/i })).not.toBeInTheDocument() // no upload, change or remove
+    expect(twin.querySelector('input[type=file]')).toBeNull()
+    expect(twin.querySelector('img')).toBeNull() // its picture is its name in letters, the same for everyone
+    expect(twin).toHaveTextContent('ORA')
   })
 
   it('answering to the twin\'s name is off until the user turns it on, per device', async () => {
@@ -198,7 +181,7 @@ describe('profile and settings (demo backend)', () => {
     ;(window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition = Rec
     const me = await setup()
     const panel = screen.getByRole('region', { name: 'Your Twin' })
-    const sw = within(panel).getByRole('switch', { name: 'Respond when I say TaskFlow AI' })
+    const sw = within(panel).getByRole('switch', { name: 'Respond when I say ORA' })
     expect(sw).toHaveAttribute('aria-checked', 'false')
     expect(localStorage.getItem(`taskflow.wake.${me.id}`)).toBeNull()
     expect(within(panel).getByText(/Listens only while TaskFlow is open/)).toBeInTheDocument()
@@ -215,7 +198,7 @@ describe('profile and settings (demo backend)', () => {
     delete (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition
     await setup()
     const panel = screen.getByRole('region', { name: 'Your Twin' })
-    expect(within(panel).getByRole('switch', { name: 'Respond when I say TaskFlow AI' })).toBeDisabled()
+    expect(within(panel).getByRole('switch', { name: 'Respond when I say ORA' })).toBeDisabled()
     expect(within(panel).getByText(/cannot listen for speech/)).toBeInTheDocument()
   })
 

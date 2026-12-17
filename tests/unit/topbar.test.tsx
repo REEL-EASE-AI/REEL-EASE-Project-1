@@ -1,0 +1,136 @@
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, useLocation } from 'react-router-dom'
+import { AuthProvider } from '../../src/app/AuthProvider'
+import { DataProvider } from '../../src/app/DataProvider'
+import { AppHeader, TopBar } from '../../src/components/layout/TopBar'
+import { backend } from '../../src/services'
+import { DEMO_EMAIL, DEMO_PASSWORD } from '../../src/services/demoService'
+
+const assistant = vi.hoisted(() => ({ open: vi.fn(), close: vi.fn(), isOpen: false }))
+vi.mock('../../src/features/ai-assistant/AssistantProvider', () => ({ useAssistantUi: () => assistant }))
+
+/** A screen this wide counts as a desktop; anything else is a phone or tablet. */
+function screenIs(desktop: boolean) {
+  window.matchMedia = ((query: string) => ({
+    media: query,
+    matches: desktop && query.includes('min-width: 1024px'),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  })) as unknown as typeof window.matchMedia
+}
+
+function Where() { return <p data-testid="where">{useLocation().pathname}</p> }
+
+async function show(path = '/app') {
+  localStorage.clear()
+  const me = await backend.auth.login(DEMO_EMAIL, DEMO_PASSWORD)
+  const lists = (await backend.data(me.id).load()).lists
+  const target = path === 'LIST' ? `/app/tasks/${lists.find((l) => l.name === 'Website launch')!.id}` : path
+  render(
+    <MemoryRouter initialEntries={[target]}>
+      <AuthProvider><DataProvider><AppHeader /><TopBar /><Where /></DataProvider></AuthProvider>
+    </MemoryRouter>,
+  )
+  return me
+}
+
+beforeEach(() => { assistant.open.mockClear(); screenIs(true) })
+afterEach(() => cleanup())
+
+describe('the top bar on a desktop screen', () => {
+  it('has the logo and the page you are on on the left, and search, help, notifications and your account on the right', async () => {
+    await show('/app')
+    expect(await screen.findByRole('link', { name: 'TaskFlow AI home' })).toBeInTheDocument()
+    const crumbs = screen.getByRole('navigation', { name: 'You are here' })
+    expect(within(crumbs).getByText('Dashboard')).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('textbox', { name: 'Search tasks and lists' })).toHaveAttribute('placeholder', 'Search...')
+    expect(screen.getByText('Ctrl K')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ask ORA for help' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Notifications/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Your account' })).toBeInTheDocument()
+  })
+
+  it('names the page, and goes one level deeper inside a list', async () => {
+    await show('LIST')
+    const crumbs = await screen.findByRole('navigation', { name: 'You are here' })
+    await waitFor(() => expect(within(crumbs).getByText('Website launch')).toHaveAttribute('aria-current', 'page'))
+    expect(within(crumbs).getByRole('link', { name: 'My Tasks' })).toHaveAttribute('href', '/app/tasks')
+    cleanup()
+    await show('/app/settings')
+    expect(within(await screen.findByRole('navigation', { name: 'You are here' })).getByText('Settings')).toBeInTheDocument()
+  })
+
+  it('jumps to the search with Ctrl+K from anywhere, finds a list, and opens it with Enter', async () => {
+    const user = userEvent.setup()
+    await show('/app')
+    const box = await screen.findByRole('textbox', { name: 'Search tasks and lists' })
+    expect(box).not.toHaveFocus()
+    await user.keyboard('{Control>}k{/Control}')
+    expect(box).toHaveFocus()
+    expect(screen.queryByText('Ctrl K')).not.toBeInTheDocument() // the hint makes way while you type
+    await user.keyboard('website')
+    expect(await screen.findByRole('option', { name: /Website launch/ })).toBeInTheDocument()
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(screen.getByTestId('where').textContent).toMatch(/^\/app\/tasks\//))
+    expect(box).toHaveValue('')
+    expect(box).not.toHaveFocus()
+  })
+
+  it('says so when nothing matches', async () => {
+    const user = userEvent.setup()
+    await show('/app')
+    await user.type(await screen.findByRole('textbox', { name: 'Search tasks and lists' }), 'zzzzqq')
+    expect(await screen.findByText('No matches')).toBeInTheDocument()
+  })
+
+  it('the help button opens the assistant', async () => {
+    const user = userEvent.setup()
+    await show('/app')
+    await user.click(await screen.findByRole('button', { name: 'Ask ORA for help' }))
+    expect(assistant.open).toHaveBeenCalledTimes(1)
+  })
+
+  it('the picture opens a menu with My profile and Log out, and never shows the email', async () => {
+    const user = userEvent.setup()
+    await show('/app')
+    await user.click(await screen.findByRole('button', { name: 'Your account' }))
+    const menu = screen.getByRole('menu')
+    expect(within(menu).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['My profile', 'Log out'])
+    expect(menu.textContent).not.toContain('@')
+    await user.click(within(menu).getByRole('menuitem', { name: 'My profile' }))
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/app/settings'))
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  })
+
+  it('Log out ends the session and goes to the log-in page; Escape just closes the menu', async () => {
+    const user = userEvent.setup()
+    await show('/app')
+    await user.click(await screen.findByRole('button', { name: 'Your account' }))
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Your account' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Log out' }))
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/login'))
+    expect(await backend.auth.getUser()).toBeNull()
+  })
+
+  it('builds one search and one bell, not a hidden second set for phones', async () => {
+    await show('/app')
+    await screen.findByRole('textbox', { name: 'Search tasks and lists' })
+    expect(screen.getAllByRole('textbox')).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: /^Notifications/ })).toHaveLength(1)
+  })
+})
+
+describe('the top bar on a phone or tablet', () => {
+  it('keeps the wide search and the bell, and has no desktop bar', async () => {
+    screenIs(false)
+    await show('/app')
+    const search = await screen.findByRole('textbox', { name: 'Search tasks and lists' })
+    expect(search).toHaveAttribute('placeholder', 'Find your task or list')
+    expect(screen.getAllByRole('button', { name: /^Notifications/ })).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: 'Your account' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'You are here' })).not.toBeInTheDocument()
+  })
+})

@@ -6,6 +6,8 @@ export interface Recognizer {
   start(): void
   stop(): void
   abort(): void
+  /** Fires when the microphone is really on: after any permission prompt has been answered. */
+  onaudiostart: (() => void) | null
   onresult: ((e: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null
   onend: (() => void) | null
   onerror: ((e: { error?: string }) => void) | null

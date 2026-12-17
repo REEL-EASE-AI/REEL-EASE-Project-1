@@ -1,13 +1,18 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { recognizerCtor, type Recognizer } from '../../lib/speech'
-import { heardName } from '../../lib/wakeWord'
+import { heardAnyName } from '../../lib/wakeWord'
 
 /**
  * Listening for the twin's name while nobody has opened it. It is OFF until the person turns it on in Settings, one device
  * at a time, because it uses the microphone (and the browser's own speech service, which may be online). Nothing that is
  * heard is kept or sent anywhere by TaskFlow: each piece of speech is only compared with the name and thrown away.
  */
-export type WakeStatus = 'off' | 'listening' | 'blocked' | 'trouble'
+/**
+ * `starting` is the time between asking the browser to listen and it saying the microphone is on (a permission prompt may be
+ * waiting). `listening` is only said once the browser confirms audio is being captured. `paused` is switched on but not
+ * listening for now (the chat is open, or this tab is in the background).
+ */
+export type WakeStatus = 'off' | 'starting' | 'listening' | 'paused' | 'blocked' | 'trouble'
 
 const keyFor = (userId: string) => `taskflow.wake.${userId}`
 const listeners = new Set<() => void>()
@@ -22,6 +27,22 @@ function setStatus(next: WakeStatus) {
 }
 
 export const wakeSupported = () => recognizerCtor() !== null
+
+// What was last heard, kept only while something on screen (the Settings switch) is showing it, so that nothing the
+// microphone picks up is held in memory when nobody is looking at it.
+let heardText = ''
+let watchers = 0
+/** The last words picked up, for the Settings switch to show, so a recognition problem can be seen. Empty when nothing is watching. */
+export function useWakeHeard(): string {
+  useEffect(() => {
+    watchers += 1
+    return () => {
+      watchers -= 1
+      if (watchers === 0 && heardText) { heardText = ''; emit() }
+    }
+  }, [])
+  return useSyncExternalStore(subscribe, () => heardText)
+}
 
 export function readWakeOn(userId: string | undefined): boolean {
   try {
@@ -57,14 +78,15 @@ const MAX_TROUBLES = 5
  * While `active`, listens through the microphone and calls `onHeard` when the name is said. Stops when not active.
  * `onBlocked` is called if the microphone is refused, so the switch can go back off instead of pretending.
  */
-export function useWakeWord({ active, name, onHeard, onBlocked }: {
+export function useWakeWord({ active, names, onHeard, onBlocked }: {
   active: boolean
-  name: string
+  /** Every way the name may be written down, for example ORA and Aura. */
+  names: readonly string[]
   onHeard: () => void
   onBlocked: () => void
 }) {
-  const latest = useRef({ name, onHeard, onBlocked })
-  latest.current = { name, onHeard, onBlocked }
+  const latest = useRef({ names, onHeard, onBlocked })
+  latest.current = { names, onHeard, onBlocked }
 
   useEffect(() => {
     if (!active) return
@@ -88,10 +110,12 @@ export function useWakeWord({ active, name, onHeard, onBlocked }: {
         troubles = 0
         let said = ''
         for (let i = e.resultIndex; i < e.results.length; i++) said += ` ${e.results[i][0].transcript}`
-        if (Date.now() - lastHeard < COOLDOWN_MS || !heardName(said, latest.current.name)) return
+        if (watchers > 0 && said.trim()) { heardText = said.trim().slice(-120); emit() }
+        if (Date.now() - lastHeard < COOLDOWN_MS || !heardAnyName(said, latest.current.names)) return
         lastHeard = Date.now()
         latest.current.onHeard()
       }
+      rec.onaudiostart = () => setStatus('listening')
       rec.onerror = (e) => {
         if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
           stopped = true
@@ -108,13 +132,13 @@ export function useWakeWord({ active, name, onHeard, onBlocked }: {
       }
       try {
         rec.start()
-        setStatus('listening')
       } catch {
         troubles += 1
         if (troubles >= MAX_TROUBLES) { stopped = true; setStatus('trouble') } else later(2000)
       }
     }
 
+    setStatus('starting') // until the browser says the microphone is on
     begin()
     return () => {
       stopped = true
@@ -123,8 +147,10 @@ export function useWakeWord({ active, name, onHeard, onBlocked }: {
         rec.onresult = null
         rec.onerror = null
         rec.onend = null
+        rec.onaudiostart = null
         try { rec.abort() } catch { /* already stopped */ }
       }
+      if (status === 'listening' || status === 'starting') setStatus('paused')
     }
   }, [active])
 }

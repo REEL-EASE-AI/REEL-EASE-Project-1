@@ -1,27 +1,54 @@
 /** Letters and numbers only, lower case, accents gone: "TaskFlow AI", "task flow A.I." and "Täsk-Flow ai" all look alike. */
 const plain = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '')
 const wordsOf = (s: string) => plain(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
-const squash = (s: string) => wordsOf(s).join('')
-
-/** Too short a name would fire on ordinary speech ("Al", "Bo"), so listening is not offered for it. */
-export const MIN_WAKE_LENGTH = 3
 
 /**
- * Did the speech contain the name, said as a whole? Speech recognition decides for itself where the spaces go in a
- * name (it may hear "TaskFlow AI" as "task flow A I"), so a run of up to six words counts if, joined up, it spells the
- * name. Whole words only: the name "Max" is not heard in "maximum".
+ * What speech recognition writes down when it hears the twin's name, ORA. It has no way to know a name, so it writes the
+ * nearest words it knows. "Aura" sounds exactly like ORA and is the usual one; the others are common misspellings.
+ */
+export const WAKE_NAMES = ['ORA', 'Aura', 'Orah', 'Ohra', 'Oura', 'Orra']
+
+/** Too short a name would fire on ordinary speech ("Al", "Bo"), so such a name is never matched. */
+export const MIN_WAKE_LENGTH = 3
+/** A name said without its tail ("TaskFlow" for "TaskFlow AI") must still be this long, or it is too common a word to react to. */
+const MIN_CORE_LENGTH = 5
+/** Only a name this long may be spread over several words ("task flow ai"). A short one must be one word: "or a" must never wake "ORA". */
+const MIN_JOINED_LENGTH = 6
+
+/**
+ * What counts as the name being said. The whole name, and also the name without a trailing one or two letter word:
+ * speech recognition often mangles a tail like "AI" (it may hear "ay", "eye" or "I"), and people shorten it anyway.
+ */
+function spellings(name: string): string[] {
+  const words = wordsOf(name)
+  const full = words.join('')
+  const spelled = [full]
+  const head = [...words]
+  while (head.length > 1 && head[head.length - 1].length <= 2) head.pop()
+  const core = head.join('')
+  if (core !== full && core.length >= MIN_CORE_LENGTH) spelled.push(core)
+  return spelled
+}
+
+/**
+ * Did the speech contain the name, said as a whole word? A long name may be run together from several words, because
+ * speech recognition decides for itself where the spaces go (it may hear "TaskFlow AI" as "task flow A I"). Whole words
+ * only: the name "Max" is not heard in "maximum".
  */
 export function heardName(transcript: string, name: string): boolean {
-  const target = squash(name)
-  if (target.length < MIN_WAKE_LENGTH) return false
+  const targets = spellings(name)
+  if (targets[0].length < MIN_WAKE_LENGTH) return false
   const heard = wordsOf(transcript)
   for (let start = 0; start < heard.length; start++) {
     let joined = ''
     for (let end = start; end < heard.length && end < start + 6; end++) {
       joined += heard[end]
-      if (joined === target) return true
-      if (joined.length >= target.length) break
+      if (targets.some((t) => t === joined && (end === start || t.length >= MIN_JOINED_LENGTH))) return true
+      if (joined.length >= Math.max(...targets.map((t) => t.length))) break
     }
   }
   return false
 }
+
+/** True if the speech contains any of these ways of writing the name. */
+export const heardAnyName = (transcript: string, names: readonly string[]) => names.some((n) => heardName(transcript, n))

@@ -1,6 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { backend } from '../services'
-import { TERMS_VERSION } from '../lib/terms'
 import type { User } from '../types'
 import type { SocialProvider } from '../services/types'
 
@@ -8,8 +7,6 @@ interface AuthState {
   user: User | null
   loading: boolean
   mode: 'supabase' | 'demo'
-  /** Signed in, but has not yet agreed to the current Terms of Service. */
-  needsTerms: boolean
   /** True while the sign-up panel is still playing its finishing animation: the person is signed in but not yet moved on. */
   holding: boolean
   holdRedirect(on: boolean): void
@@ -22,7 +19,6 @@ interface AuthState {
   resetPassword(newPassword: string, token: string | null): Promise<void>
   resendCode(email: string): Promise<void>
   logout(): Promise<void>
-  acceptTerms(): Promise<void>
   signInWithProvider(provider: SocialProvider): Promise<void>
   changePassword(currentPassword: string, newPassword: string): Promise<void>
 }
@@ -53,7 +49,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     user,
     loading,
     mode: backend.mode,
-    needsTerms: Boolean(user) && user?.terms_version !== TERMS_VERSION,
     holding,
     holdRedirect: setHolding,
     async login(email, password) { setUser(await backend.auth.login(email, password)) },
@@ -64,7 +59,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     checkResetLink: (token) => backend.auth.checkResetLink(token),
     resetPassword: (newPassword, token) => backend.auth.resetPassword(newPassword, token),
     async logout() { await backend.auth.logout(); setUser(null) },
-    async acceptTerms() { setUser(await backend.auth.acceptTerms()) },
     signInWithProvider: (provider) => backend.auth.signInWithProvider(provider),
     changePassword: (current, next) => backend.auth.changePassword(current, next),
   }), [user, loading, holding])

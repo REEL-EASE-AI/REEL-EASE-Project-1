@@ -21,7 +21,7 @@ Demo test account (demo mode only): `demo@taskflow.test` / `TaskFlow-demo-1`, wi
 ## Full setup with Supabase
 
 1. Create a project at supabase.com.
-2. Apply the schema: paste each file in `supabase/migrations/` into the SQL editor in order (`0001` to `0004`), or run `supabase db push` with the CLI (it applies them in order).
+2. Apply the schema: paste each file in `supabase/migrations/` into the SQL editor in order (`0001` to `0003`), or run `supabase db push` with the CLI (it applies them in order).
 3. Copy `.env.example` to `.env` and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (Project settings, API). The anon key is public by design; RLS protects the data.
 4. Authentication, Providers, Email: keep **Confirm email** switched on, and set **Email OTP length** to 6. Sign-up depends on it: nobody is let in until they enter the 6-digit code from their email. Then, in Authentication, Email Templates, open **Confirm signup** and put the code in the message with `{{ .Token }}` (the default template only has a link). For example: `Your TaskFlow AI code is {{ .Token }}`. If "Confirm email" is off, sign-up refuses with a message instead of letting people in unchecked. "Forgot password?" on the log-in page sends the default **Reset Password** email, which carries a link, so that template needs no change. Do add `<your site>/reset-password` (and `http://localhost:5173/reset-password` for local testing) to Authentication, URL configuration, Redirect URLs: the link only comes back to a page that is on that list.
    - **Google, GitHub and Discord sign-in** (the icons on the log-in page): in Authentication, Providers, enable each one and paste the client ID and secret from its developer console. In each console, set the callback URL to the one Supabase shows on that provider's page. In Authentication, URL configuration, add `http://localhost:5173/login` and your deployed `https://<site>/login` to the redirect URLs. Until a provider is enabled, its button returns an error from Supabase and signs nobody in. In demo mode the buttons say they need the online version.
@@ -62,9 +62,9 @@ Creating an account goes through three gates, in this order:
 2. **Email code.** Creating the account emails a 6-digit code, and a panel asks for it. Nobody is signed in yet, and logging in before confirming opens the same panel again (with a fresh code). The code is single-use and expires; Supabase sets the lifetime.
 3. **Robot check (online version only).** After the code is entered, a "not a robot" test must pass. The code and the check result are then sent together. Only then is the person signed in. Demo mode has no server to run such a test, so it has none: the sixth digit goes straight to checking the code.
 
-Anyone who ends up with an account without ticking the box (for example through Google, GitHub or Discord, or an account that existed before the Terms) sees an **Accept the Terms of Service** screen instead of the app, once. Declining logs them out. The seeded test account is already email-confirmed, so it only meets this one screen, the first time.
+The Terms are part of the **sign-up form only**. Logging in never shows them, so accounts that were not made with the form (the seeded test account, the demo account) go straight into the app. That includes accounts first created through Google, GitHub or Discord, which skip the form: if you want the Terms to apply to them too, add a line or a step to that button, because nothing asks them now.
 
-**Changing the Terms:** edit `termsContent.ts`, then change `TERMS_VERSION` and `TERMS_UPDATED` in `src/lib/terms.ts`. Everyone is asked to accept again.
+**Changing the Terms:** edit `termsContent.ts`, then change `TERMS_VERSION` and `TERMS_UPDATED` in `src/lib/terms.ts`. New sign-ups record the new version. Nobody who already has an account is asked again.
 
 **Keep the Terms true to the build.** They name the providers the prototype uses (Supabase for sign-in and storage, OpenAI and Google Gemini for AI, Render and Vercel for hosting, Google Calendar as an optional integration). If the real stack differs, update the Terms and the version rather than leaving them wrong.
 
@@ -83,14 +83,14 @@ On the **log-in page only**, "Forgot password?" opens a panel: enter the email a
 - Being logged in is not enough to change a password on that page: only arriving from the emailed link is. (Changing a password while logged in is in Settings, and asks for the current one.)
 - The reset does not log anyone in. When it is done the link's own short session is ended and the person logs in with the new password.
 
-### Calling the twin by name
+### The twin, ORA, and calling it by name
 
-In Settings, Your Twin, **Respond when I say its name** lets the floating assistant button react to its own name, whatever the user called it. When it hears the name, the gradient ring comes out round the button for a few seconds. **It never opens the chat**: that only happens when the button is pressed.
+The assistant is called **ORA**. Its name and its picture (the name in letters) are fixed: users cannot rename it or change its picture, so Settings, Your Twin only shows them. What a user can choose there is **Respond when I say its name**, which lets the floating assistant button react when it is called. It needs no server, so it works in demo mode too. When it hears the name, the gradient ring comes out round the button for a few seconds. **It never opens the chat**: that only happens when the button is pressed.
 
 - **Off until the user turns it on**, one device at a time (the choice is kept in that browser). It needs microphone permission. If the browser refuses, the switch goes back off and says why.
 - It uses the browser's own speech recognition (Web Speech API), which exists in Chrome and Edge. In those browsers the speech is processed by the browser maker's online service, not by TaskFlow. TaskFlow keeps and sends nothing: each piece of speech is compared with the name and dropped. The switch says so.
-- It listens only while the TaskFlow tab is in view, and pauses while the chat is open (the chat's own dictation needs the microphone). A name shorter than three letters cannot be used, because it would fire on ordinary words.
-- The name can be said however the recogniser spaces it ("TaskFlow AI", "task flow A I"), as a whole word: "Max" is not heard in "maximum".
+- It listens only while the TaskFlow tab is in view, and pauses while the chat is open (the chat's own dictation needs the microphone).
+- A recogniser has no way to know the word ORA, so it writes down whatever it sounds like. "Aura" is exactly how it sounds, and is what you will usually get, so ORA, Aura, Orah, Ohra, Oura and Orra all count (`WAKE_NAMES` in `src/lib/wakeWord.ts`). They must be a whole word on their own: "tea or a coffee" never wakes it. While Settings is open, the switch shows what the browser just heard, so a word that is being written some other way is easy to see and add.
 
 
 ## How security works

@@ -43,9 +43,8 @@ test('visitor is redirected, then registers, creates a list and a task, and keep
 test('no horizontal scroll on the main screens', async ({ page }) => {
   await page.goto('/login')
   await page.getByRole('button', { name: 'Use the demo account' }).click()
-  // The demo account has not agreed to the Terms yet, so the first thing it sees is the accept screen.
-  await page.getByRole('checkbox', { name: /read and agree/ }).click()
-  await page.getByRole('button', { name: 'Agree and continue' }).click()
+  // Logging in goes straight to the app: the Terms are only part of the sign-up form.
+  await expect(page.getByRole('heading', { name: 'Accept the Terms of Service' })).toHaveCount(0)
   await expect(page.locator('main')).toBeVisible()
   for (const path of ['/app', '/app/tasks', '/app/schedule', '/app/productivity', '/app/settings']) {
     await page.goto(path)

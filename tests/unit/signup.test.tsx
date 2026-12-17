@@ -138,30 +138,20 @@ describe('Terms of Service at sign-up', () => {
     expect(within(within(table).getByRole('rowheader', { name: 'Supabase' }).closest('tr')!).getByText(/User authentication/)).toBeInTheDocument()
   })
 
-  it('stops a signed-in person who has not agreed, until they agree, and remembers it', async () => {
-    const user = userEvent.setup()
-    await backend.auth.login(DEMO_EMAIL, DEMO_PASSWORD) // the demo account has never agreed
-    screens('/app')
-    expect(await screen.findByRole('heading', { name: 'Accept the Terms of Service' })).toBeInTheDocument()
-    expect(screen.queryByText('Inside the app')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Agree and continue' })).toBeDisabled()
-    await user.click(screen.getByRole('checkbox', { name: /read and agree/ }))
-    await user.click(screen.getByRole('button', { name: 'Agree and continue' }))
-    expect(await screen.findByText('Inside the app')).toBeInTheDocument()
-
-    cleanup() // a fresh visit: no second time
+  it('never shows the Terms again to someone who logs in: they are for the sign-up form only', async () => {
+    await backend.auth.login(DEMO_EMAIL, DEMO_PASSWORD) // the demo account never ticked the box, and is not asked to
     screens('/app')
     expect(await screen.findByText('Inside the app')).toBeInTheDocument()
-    expect((await backend.auth.getUser())?.terms_version).toBe(TERMS_VERSION)
+    expect(screen.queryByRole('heading', { name: 'Accept the Terms of Service' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Agree and continue' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Decline and log out' })).not.toBeInTheDocument()
   })
 
-  it('logs out when the person declines', async () => {
-    const user = userEvent.setup()
-    await backend.auth.login(DEMO_EMAIL, DEMO_PASSWORD)
-    screens('/app')
-    await user.click(await screen.findByRole('button', { name: 'Decline and log out' }))
-    expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument()
-    expect(await backend.auth.getUser()).toBeNull()
+  it('still records the agreement on an account made with the sign-up form', async () => {
+    await backend.auth.register(EMAIL, PASSWORD, true)
+    const me = await backend.auth.confirmEmail(EMAIL, peekDemoCode(EMAIL)!, '')
+    expect(me.terms_version).toBe(TERMS_VERSION)
+    expect(me.terms_accepted_at).toBeTruthy()
   })
 })
 

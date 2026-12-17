@@ -3,9 +3,11 @@ import { useLocation } from 'react-router-dom'
 import { useAuth } from '../../app/AuthProvider'
 import { useStore } from '../../app/DataProvider'
 import { AssistantMark, type Mood } from '../../components/ui/AssistantMark'
+import { useMedia } from '../../hooks/useMedia'
 import { cn } from '../../lib/cn'
 import { ChatPanel } from './ChatPanel'
-import { useTwin } from './twin'
+import { TWIN } from './twin'
+import { WAKE_NAMES } from '../../lib/wakeWord'
 import { setWakeOn, useWakeOn, useWakeWord } from './wake'
 
 interface AssistantUi {
@@ -59,19 +61,6 @@ function readSpot(): Spot | null {
   }
 }
 
-function useMedia(query: string): boolean {
-  const supported = typeof window.matchMedia === 'function'
-  const [on, setOn] = useState(() => supported && window.matchMedia(query).matches)
-  useEffect(() => {
-    if (!supported) return
-    const m = window.matchMedia(query)
-    const f = () => setOn(m.matches)
-    f()
-    m.addEventListener('change', f)
-    return () => m.removeEventListener('change', f)
-  }, [query, supported])
-  return on
-}
 
 /** Where the chat window goes so it opens next to the button wherever the user has put it. */
 function panelBox(left: number, top: number) {
@@ -159,7 +148,7 @@ function useDraggableSpot(button: RefObject<HTMLButtonElement>) {
 }
 
 function Bubble({ pendingPrompt, clearPrompt }: { pendingPrompt: string | null; clearPrompt: () => void }) {
-  const { user, loading, needsTerms, holding } = useAuth()
+  const { user, loading, holding } = useAuth()
   const { isOpen, close, open } = useAssistantUi()
   const { pathname } = useLocation()
   const inApp = pathname.startsWith('/app')
@@ -168,7 +157,7 @@ function Bubble({ pendingPrompt, clearPrompt }: { pendingPrompt: string | null; 
   const { spot, dragging, handlers, swallowClick } = useDraggableSpot(fab)
   const wide = useMedia('(min-width: 640px)') // from here the chat is a window; below it fills the screen
   const panel = useRef<HTMLElement>(null)
-  const twin = useTwin()
+  const twin = TWIN
 
   // Calling the twin by name. If the person turned this on (in Settings), it listens while the page is open and the chat is
   // not, and when it hears its name the gradient ring comes out round the button for a few seconds. It never opens the chat:
@@ -178,8 +167,8 @@ function Bubble({ pendingPrompt, clearPrompt }: { pendingPrompt: string | null; 
   const [called, setCalled] = useState(false)
   const callTimer = useRef<ReturnType<typeof setTimeout>>()
   useWakeWord({
-    active: wakeOn && Boolean(user) && !needsTerms && !holding && !isOpen && visible,
-    name: twin.name,
+    active: wakeOn && Boolean(user) && !holding && !isOpen && visible,
+    names: WAKE_NAMES,
     onHeard: () => {
       setCalled(true)
       clearTimeout(callTimer.current)
@@ -204,10 +193,9 @@ function Bubble({ pendingPrompt, clearPrompt }: { pendingPrompt: string | null; 
 
   // The assistant works from the signed-in user's own data, so a signed-out visitor sees no button and no chat.
   // If the user signs out with the chat open, it must not still be open the next time someone signs in.
-  useEffect(() => { if ((!user && !loading) || needsTerms) close() }, [user, loading, needsTerms, close])
+  useEffect(() => { if (!user && !loading) close() }, [user, loading, close])
 
-  // Nor before they have agreed to the Terms of Service: the accept screen is all they see.
-  if (loading || !user || needsTerms || holding) return null
+  if (loading || !user || holding) return null
 
   // Until the user moves it, the button sits bottom right (above the mobile tab bar inside the app).
   const fabPos = inApp ? 'bottom-[72px] lg:bottom-6' : 'bottom-5'

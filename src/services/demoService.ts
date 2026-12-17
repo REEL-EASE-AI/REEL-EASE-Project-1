@@ -249,17 +249,6 @@ const auth: AuthService = {
     delete all[token]
     writeResets(all) // the link is spent
   },
-  async acceptTerms() {
-    const users = readUsers()
-    const me = users.find((x) => x.id === localStorage.getItem(SESSION_KEY))
-    if (!me) throw new ServiceError('Sign in again to continue')
-    me.terms_version = TERMS_VERSION
-    me.terms_accepted_at = nowIso()
-    localStorage.setItem(USERS_KEY, JSON.stringify(users))
-    const pub = publicUser(me)
-    emit(pub)
-    return pub
-  },
   async signInWithProvider(provider) {
     // There is no server here to talk to Google, GitHub or Discord, and pretending would be a lie.
     const name = { google: 'Google', github: 'GitHub', discord: 'Discord' }[provider]

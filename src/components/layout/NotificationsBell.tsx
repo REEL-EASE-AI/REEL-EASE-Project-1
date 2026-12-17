@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { AlarmClock, Bell, CalendarDays, CircleAlert, Clock, Sparkles, type LucideIcon } from 'lucide-react'
 import { useStore } from '../../app/DataProvider'
 import { useAssistantUi } from '../../features/ai-assistant/AssistantProvider'
-import { useTwin } from '../../features/ai-assistant/twin'
+import { TWIN } from '../../features/ai-assistant/twin'
 import { useNow } from '../../hooks/useNow'
 import { listNameOf } from '../../lib/briefing'
 import { cn } from '../../lib/cn'
@@ -22,7 +22,7 @@ interface Item {
   to: string
 }
 
-const circle = 'relative grid h-12 w-12 shrink-0 place-items-center rounded-full border border-line bg-card text-ink transition-colors duration-150 ease-calm hover:bg-raised'
+const circle = 'relative grid h-9 w-9 shrink-0 place-items-center rounded-full border border-line bg-card text-ink transition-colors duration-150 ease-calm hover:bg-raised'
 
 /**
  * The bell in the top bar. Opens a card listing what needs the user's attention, built only from their own data:
@@ -31,7 +31,7 @@ const circle = 'relative grid h-12 w-12 shrink-0 place-items-center rounded-full
 export function NotificationsBell() {
   const { tasks, lists, reminders, schedule, actions } = useStore()
   const chat = useAssistantUi()
-  const twin = useTwin()
+  const twin = TWIN
   const nav = useNavigate()
   const now = useNow(30_000)
   const [open, setOpen] = useState(false)
@@ -86,9 +86,9 @@ export function NotificationsBell() {
     <div ref={box} className="relative shrink-0">
       <button onClick={() => setOpen((o) => !o)} aria-haspopup="dialog" aria-expanded={open}
         aria-label={count > 0 ? `Notifications, ${count} to look at` : 'Notifications'} className={circle}>
-        <Bell size={18} strokeWidth={1.5} />
+        <Bell size={16} strokeWidth={1.5} />
         {count > 0 && (
-          <span aria-hidden="true" className="tnum absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-danger px-1 text-[11px] font-semibold leading-none text-white">
+          <span aria-hidden="true" className="tnum absolute -right-1.5 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-danger px-1 text-[10px] font-semibold leading-none text-white">
             {count > 9 ? '9+' : count}
           </span>
         )}
@@ -96,7 +96,7 @@ export function NotificationsBell() {
 
       {open && (
         <div role="dialog" aria-label="Notifications"
-          className="absolute right-0 top-14 z-40 w-[min(380px,calc(100vw-2rem))] animate-rise overflow-hidden rounded-card border border-line bg-card shadow-float">
+          className="absolute right-0 top-12 z-40 w-[min(380px,calc(100vw-2rem))] animate-rise overflow-hidden rounded-card border border-line bg-card shadow-float">
           <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3.5">
             <h2 className="text-[15px] font-semibold leading-5">Notifications</h2>
             {items.length > 0 && <span className="tnum rounded-full bg-accent px-2 text-[11px] font-semibold leading-5 text-white">{items.length}</span>}

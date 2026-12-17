@@ -128,11 +128,6 @@ const auth: AuthService = {
     recoveryUsed = true
     await client().auth.signOut()
   },
-  async acceptTerms() {
-    const { data, error } = await client().auth.updateUser({ data: termsData() })
-    if (error || !data.user) throw new ServiceError('Could not save your agreement. Check your connection and try again')
-    return toUser(data.user)
-  },
   async logout() {
     const { error } = await client().auth.signOut()
     if (error) throw new ServiceError('Could not sign out. Try again')
@@ -158,11 +153,11 @@ const auth: AuthService = {
 const TASK_COLS = 'id,list_id,text,is_completed,completed_at,due_at,priority,created_at'
 const SCHED_COLS = 'id,title,kind,starts_at,ends_at,task_id,source'
 const REM_COLS = 'id,task_id,title,remind_at,status'
-const SET_COLS = 'display_name,avatar_url,cover_style,twin_name,twin_avatar_url,browser_notifications,day_start,day_end'
+const SET_COLS = 'display_name,avatar_url,cover_style,browser_notifications,day_start,day_end'
 const ACT_COLS = 'id,kind,summary,payload,status,error,created_at'
 
 const DEFAULT_SETTINGS: UserSettings = {
-  display_name: null, avatar_url: null, cover_style: null, twin_name: null, twin_avatar_url: null, browser_notifications: false, day_start: '09:00', day_end: '17:00',
+  display_name: null, avatar_url: null, cover_style: null, browser_notifications: false, day_start: '09:00', day_end: '17:00',
 }
 const hhmm = (t: string) => t.slice(0, 5)
 

@@ -38,8 +38,6 @@ export interface AuthService {
   logout(): Promise<void>
   /** Starts a sign-in with an outside account. Online this leaves the page for the provider and comes back signed in. */
   signInWithProvider(provider: SocialProvider): Promise<void>
-  /** Saves that the signed-in person agreed to the current Terms of Service. */
-  acceptTerms(): Promise<User>
   /** Emails a link for choosing a new password. It answers the same whether or not the email has an account, so it cannot be used to find out who does. */
   requestPasswordReset(email: string): Promise<void>
   /** Whether the page was opened from a reset link that is still good. Online the link itself signs the person in for a moment and needs no token; in demo mode the link carries one. */
