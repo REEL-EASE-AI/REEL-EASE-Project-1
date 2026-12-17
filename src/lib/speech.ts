@@ -3,6 +3,8 @@ export interface Recognizer {
   lang: string
   interimResults: boolean
   continuous: boolean
+  /** How many guesses at each phrase to report, best first. */
+  maxAlternatives: number
   start(): void
   stop(): void
   abort(): void

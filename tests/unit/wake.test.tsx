@@ -1,5 +1,5 @@
 import { act, cleanup, render, screen } from '@testing-library/react'
-import { useWakeHeard, useWakeStatus, useWakeWord } from '../../src/features/ai-assistant/wake'
+import { useWakeStatus, useWakeWord } from '../../src/features/ai-assistant/wake'
 import { WAKE_NAMES } from '../../src/lib/wakeWord'
 
 /** A stand-in for the browser's speech recogniser that the test can speak into. */
@@ -7,6 +7,7 @@ class FakeRec {
   static all: FakeRec[] = []
   continuous = false
   interimResults = false
+  maxAlternatives = 1
   lang = ''
   started = 0
   aborted = false
@@ -19,14 +20,15 @@ class FakeRec {
   stop() { /* not used */ }
   abort() { this.aborted = true }
   audio() { this.onaudiostart?.() }
-  say(text: string) { this.onresult?.({ resultIndex: 0, results: [Object.assign([{ transcript: text }], { isFinal: false })] }) }
+  /** What it heard, best guess first, then any other guesses at the same words. */
+  say(text: string, ...otherGuesses: string[]) { this.onresult?.({ resultIndex: 0, results: [Object.assign([text, ...otherGuesses].map((transcript) => ({ transcript })), { isFinal: false })] }) }
   fail(error: string) { this.onerror?.({ error }) }
   finish() { this.onend?.() }
 }
 const last = () => FakeRec.all[FakeRec.all.length - 1]
 
-function Harness({ active, names = WAKE_NAMES, onHeard, onBlocked = () => {} }: { active: boolean; names?: readonly string[]; onHeard: () => void; onBlocked?: () => void }) {
-  useWakeWord({ active, names, onHeard, onBlocked })
+function Harness({ active, names = WAKE_NAMES, onHeard, onSpeech, onBlocked = () => {} }: { active: boolean; names?: readonly string[]; onHeard: () => void; onSpeech?: () => void; onBlocked?: () => void }) {
+  useWakeWord({ active, names, onHeard, onSpeech, onBlocked })
   return <p data-testid="status">{useWakeStatus()}</p>
 }
 
@@ -69,21 +71,6 @@ describe('listening for the twin\'s name', () => {
     expect(screen.getByTestId('status')).toHaveTextContent('starting')
   })
 
-  it('keeps what it heard only while something on screen is showing it', () => {
-    function Heard() { return <p data-testid="heard">{useWakeHeard()}</p> }
-    const view = render(<Harness active onHeard={() => {}} />)
-    act(() => last().say('some words said before anyone was looking'))
-    const watching = render(<Heard />)
-    expect(screen.getByTestId('heard')).toHaveTextContent('') // not kept
-    act(() => last().say('what is on my calendar'))
-    expect(screen.getByTestId('heard')).toHaveTextContent('what is on my calendar')
-    watching.unmount()
-    const again = render(<Heard />)
-    expect(screen.getByTestId('heard')).toHaveTextContent('') // forgotten when the display went away
-    again.unmount()
-    view.unmount()
-  })
-
   it('reacts when its name is said, and only once for the same call', () => {
     const heard = vi.fn()
     render(<Harness active onHeard={heard} />)
@@ -96,6 +83,31 @@ describe('listening for the twin\'s name', () => {
     vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 5000)
     act(() => last().say('ora'))
     expect(heard).toHaveBeenCalledTimes(2) // a new call, a few seconds on
+  })
+
+  it('says when it picks up any words at all, whatever they are, but not when it picks up nothing', () => {
+    const speech = vi.fn()
+    render(<Harness active onHeard={() => {}} onSpeech={speech} />)
+    act(() => last().say('   '))
+    expect(speech).not.toHaveBeenCalled()
+    act(() => last().say('what is on my calendar'))
+    act(() => last().say('what is on my calendar today'))
+    expect(speech).toHaveBeenCalledTimes(2)
+  })
+
+  it('asks the recogniser for more than one guess, and reacts if the name is only in a lesser one (music or noise about)', () => {
+    const heard = vi.fn()
+    render(<Harness active onHeard={heard} />)
+    expect(last().maxAlternatives).toBeGreaterThan(1)
+    act(() => last().say('hey or a', 'hey ora', 'hay Laura'))
+    expect(heard).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not join words from different guesses, nor react to a guess that only sounds a little like the name', () => {
+    const heard = vi.fn()
+    render(<Harness active onHeard={heard} />)
+    act(() => last().say('tea or', 'a coffee', 'aurora'))
+    expect(heard).not.toHaveBeenCalled()
   })
 
   it('also reacts to the way recognisers usually write ORA, which sounds like "aura"', () => {
@@ -119,7 +131,7 @@ describe('listening for the twin\'s name', () => {
     render(<Harness active onHeard={() => {}} />)
     act(() => last().finish())
     expect(FakeRec.all).toHaveLength(1)
-    act(() => { vi.advanceTimersByTime(300) })
+    act(() => { vi.advanceTimersByTime(1) }) // at once: no stretch in which the name would be missed
     expect(FakeRec.all).toHaveLength(2)
     expect(last().started).toBe(1)
   })

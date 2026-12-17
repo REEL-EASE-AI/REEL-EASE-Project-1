@@ -4,6 +4,7 @@ import { ServiceError } from './types'
 import { buildBriefing } from '../lib/briefing'
 import { addDays, formatDue, isOverdue, startOfDay } from '../lib/dates'
 import { executeAction } from './actions'
+import { blockedReason, decide, normaliseOra } from '../../supabase/functions/_shared/ora'
 
 interface ActionStore {
   add(a: AiAction): void
@@ -70,6 +71,9 @@ export function localAssistant(userId: string, data: DataService, store: ActionS
     describe: 'Basic helper, not an AI model. It answers from your tasks and can draft tasks from simple sentences.',
     async send(history: ChatMessage[], snap: Snapshot): Promise<AssistantReply> {
       void userId
+      // The same rules the server applies, from the person's own saved settings: see supabase/functions/_shared/ora.ts.
+      const ora = normaliseOra(snap.settings.ora)
+      if (ora.paused) return { reply: 'ORA is paused, so it has not answered. Resume it in Settings, ORA, then ask again.', proposals: [] }
       const text = history[history.length - 1]?.content.trim() ?? ''
       const q = text.toLowerCase()
       const now = new Date()
@@ -133,9 +137,22 @@ export function localAssistant(userId: string, data: DataService, store: ActionS
           `Add ${tasks.length} ${tasks.length === 1 ? 'task' : 'tasks'} to “${name(list.id)}”`,
           { tasks },
         )
+        const note = undated ? `\n${undated} without a date, since you did not give one.` : ''
+        const decision = decide(ora, a.kind)
+        if (decision === 'auto') {
+          // Your settings let it add tasks by itself: it does, and says so, and says plainly if that did not work.
+          try {
+            await executeAction(data, a, snap)
+            return { reply: 'Here is what I understood. It is saved, because your ORA settings let it add tasks by itself.' + note, proposals: [store.update(a.id, { status: 'applied', error: null })] }
+          } catch (e) {
+            const failed = store.update(a.id, { status: 'failed', error: e instanceof Error ? e.message : 'Failed' })
+            return { reply: 'Here is what I understood, but it could not be saved.' + note, proposals: [failed] }
+          }
+        }
         return {
-          reply: `Here is what I understood. Nothing is saved until you approve it.` +
-            (undated ? `\n${undated} without a date, since you did not give one.` : ''),
+          reply: decision === 'blocked'
+            ? 'Here is what I understood. ORA is set to suggest only, so it will not save this. You can change that in Settings, ORA.' + note
+            : `Here is what I understood. Nothing is saved until you approve it.` + note,
           proposals: [a],
         }
       }
@@ -149,13 +166,15 @@ export function localAssistant(userId: string, data: DataService, store: ActionS
       const a = store.get(actionId)
       if (!a) throw new ServiceError('That proposal no longer exists')
       if (a.status !== 'proposed') throw new ServiceError('That proposal was already handled')
+      const ora = normaliseOra(snap.settings.ora)
+      if (decide(ora, a.kind) === 'blocked') throw new ServiceError(blockedReason(ora))
       try {
         await executeAction(data, a, snap)
         return store.update(actionId, { status: 'applied', error: null })
       } catch (e) {
         const msg = e instanceof Error ? e.message : 'Failed'
-        store.update(actionId, { status: 'failed', error: msg })
-        throw e
+        const failed = store.update(actionId, { status: 'failed', error: msg })
+        throw new ServiceError(msg, undefined, failed)
       }
     },
     async reject(actionId: string): Promise<AiAction> {

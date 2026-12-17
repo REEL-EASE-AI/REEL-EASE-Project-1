@@ -1,24 +1,10 @@
 import { useEffect, useRef } from 'react'
 import { X } from 'lucide-react'
+import { GRADIENT_PERIOD_MS, ringAt } from './ringColours'
 
 const PITCH = 5 // px between bars
 const BAR_W = 2
 const SAMPLE_MS = 45 // how often a new bar is added on the right
-
-/** The colours of the ring around the assistant button, as a loop: yellow, pink, purple, blue, cyan, pale cyan. */
-const RING_COLOURS: Array<[number, number, number]> = [
-  [255, 213, 74], [255, 93, 143], [177, 75, 244], [91, 77, 240], [34, 211, 238], [165, 243, 252], [255, 213, 74],
-]
-/** Colour at position t (0 to 1, wrapping) along the loop. */
-function ringAt(t: number): [number, number, number] {
-  const f = (((t % 1) + 1) % 1) * (RING_COLOURS.length - 1)
-  const i = Math.min(RING_COLOURS.length - 2, Math.floor(f))
-  const k = f - i
-  const a = RING_COLOURS[i]!
-  const b = RING_COLOURS[i + 1]!
-  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k].map(Math.round) as [number, number, number]
-}
-const GRADIENT_PERIOD_MS = 5000 // the colours drift once round in this time
 
 /**
  * Shown in place of the message box while the user is dictating: a bar styled like the message box with a

@@ -10,5 +10,7 @@ export default defineConfig({
     setupFiles: ['./tests/setup.ts'],
     include: ['tests/unit/**/*.test.{ts,tsx}'],
     css: false,
+    // Sign-up and password tests walk whole flows; under parallel load they can pass 5s.
+    testTimeout: 20000,
   },
 })

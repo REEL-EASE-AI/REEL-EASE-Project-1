@@ -30,6 +30,8 @@ interface Store extends Snapshot {
   updateReminder(id: string, patch: Partial<Pick<Reminder, 'remind_at' | 'status' | 'title'>>): Promise<void>
   deleteReminder(id: string): Promise<void>
   saveSettings(patch: Partial<UserSettings>): Promise<void>
+  /** Deletes ORA's finished activity entries (optionally only older than N days). Resolves with how many were deleted. */
+  deleteActivity(olderThanDays?: number): Promise<number>
 }
 
 const Ctx = createContext<Store | null>(null)
@@ -144,6 +146,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
     async saveSettings(patch) {
       const settings = await s().saveSettings(patch)
       setSnap((p) => ({ ...p, settings }))
+    },
+    async deleteActivity(olderThanDays) {
+      const count = await s().deleteActivity(olderThanDays)
+      const cutoff = olderThanDays ? Date.now() - olderThanDays * 86_400_000 : Infinity
+      setSnap((p) => ({ ...p, actions: p.actions.filter((a) => a.status === 'proposed' || Date.parse(a.created_at) >= cutoff) }))
+      return count
     },
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [snap, loading, loadError, reload, refresh])

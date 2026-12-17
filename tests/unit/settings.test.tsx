@@ -32,28 +32,15 @@ async function setup() {
 }
 
 describe('profile and settings (demo backend)', () => {
-  it('shows who is signed in, numbers from their tasks and their lists', async () => {
+  it('shows who is signed in and numbers from their tasks and lists, but no lists table (lists live on the Tasks page)', async () => {
     await setup()
     expect(screen.getAllByText(DEMO_EMAIL).length).toBeGreaterThan(0)
     expect(screen.getByText(/Member since/)).toBeInTheDocument()
     const stats = screen.getByLabelText('Your work so far')
     expect(stats).toHaveTextContent('Lists')
     expect(stats).toHaveTextContent('Completed tasks')
-    const lists = screen.getByRole('region', { name: 'My lists' })
-    expect(within(lists).getByText('Website launch')).toBeInTheDocument()
-    expect(within(lists).getByText('Home and errands')).toBeInTheDocument()
-  })
-
-  it('filters the lists table from the search box', async () => {
-    const user = userEvent.setup()
-    await setup()
-    const lists = screen.getByRole('region', { name: 'My lists' })
-    await user.type(within(lists).getByLabelText('Search your lists'), 'home')
-    expect(within(lists).queryByText('Website launch')).not.toBeInTheDocument()
-    expect(within(lists).getByText('Home and errands')).toBeInTheDocument()
-    await user.clear(within(lists).getByLabelText('Search your lists'))
-    await user.type(within(lists).getByLabelText('Search your lists'), 'zzz')
-    expect(within(lists).getByText(/No list matches/)).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'My lists' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Website launch')).not.toBeInTheDocument()
   })
 
   it('edits the display name and saves it only after storage confirms', async () => {
@@ -162,44 +149,13 @@ describe('profile and settings (demo backend)', () => {
     expect((await backend.data(me.id).load()).settings.avatar_url).toBe(keep)
   })
 
-  it('shows the twin as ORA, fixed: there is no way to rename it or change its picture', async () => {
+  it('has no ORA card of its own beyond one way in to ORA\'s settings: no picture, name block or listening switch here', async () => {
     await setup()
-    const twin = screen.getByRole('region', { name: 'Your Twin' })
-    expect(within(twin).getByText('ORA', { selector: 'dd' })).toBeInTheDocument()
-    expect(within(twin).getByText('Name', { selector: 'dt' })).toBeInTheDocument()
-    expect(within(twin).queryByRole('textbox')).not.toBeInTheDocument() // no name field
-    expect(within(twin).queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
-    expect(within(twin).queryByRole('button', { name: /picture/i })).not.toBeInTheDocument() // no upload, change or remove
-    expect(twin.querySelector('input[type=file]')).toBeNull()
-    expect(twin.querySelector('img')).toBeNull() // its picture is its name in letters, the same for everyone
-    expect(twin).toHaveTextContent('ORA')
+    const card = screen.getByRole('region', { name: 'ORA' })
+    expect(screen.queryByRole('region', { name: 'Your Twin' })).not.toBeInTheDocument()
+    expect(within(card).queryByRole('switch')).not.toBeInTheDocument()
+    expect(card.querySelector('img, input')).toBeNull()
+    const link = within(card).getByRole('link', { name: /ORA settings/ })
+    expect(link).toHaveAttribute('href', '/app/settings/ora/voice')
   })
-
-  it('answering to the twin\'s name is off until the user turns it on, per device', async () => {
-    const user = userEvent.setup()
-    class Rec { continuous = false; interimResults = false; lang = ''; onresult = null; onend = null; onerror = null; start() {} stop() {} abort() {} }
-    ;(window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition = Rec
-    const me = await setup()
-    const panel = screen.getByRole('region', { name: 'Your Twin' })
-    const sw = within(panel).getByRole('switch', { name: 'Respond when I say ORA' })
-    expect(sw).toHaveAttribute('aria-checked', 'false')
-    expect(localStorage.getItem(`taskflow.wake.${me.id}`)).toBeNull()
-    expect(within(panel).getByText(/Listens only while TaskFlow is open/)).toBeInTheDocument()
-    await user.click(sw)
-    expect(sw).toHaveAttribute('aria-checked', 'true')
-    expect(localStorage.getItem(`taskflow.wake.${me.id}`)).toBe('on')
-    await user.click(sw)
-    expect(sw).toHaveAttribute('aria-checked', 'false')
-    expect(localStorage.getItem(`taskflow.wake.${me.id}`)).toBeNull()
-    delete (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition
-  })
-
-  it('says so, and cannot be turned on, where the browser has no speech recognition', async () => {
-    delete (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition
-    await setup()
-    const panel = screen.getByRole('region', { name: 'Your Twin' })
-    expect(within(panel).getByRole('switch', { name: 'Respond when I say ORA' })).toBeDisabled()
-    expect(within(panel).getByText(/cannot listen for speech/)).toBeInTheDocument()
-  })
-
 })

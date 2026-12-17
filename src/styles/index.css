@@ -97,20 +97,14 @@
   .assistant-ring { animation: ring-in 0.3s ease-out, ring-spin 3.2s linear infinite; }
 }
 
-/* When the twin hears its name the ring comes out from the button, stays a few seconds (CALL_MS in AssistantProvider)
-   and fades away if the button is not pressed. It grows with the `scale` property so it does not fight the spin, which
-   uses `transform`. Only declared for people who have not asked for less motion: the global rule would otherwise cut an
-   eight second animation to nothing and leave the ring invisible. */
-@keyframes ring-call {
-  0% { opacity: 0; scale: 0.55; }
-  6% { opacity: 1; scale: 1.12; }
-  11% { scale: 1; }
-  88% { opacity: 1; }
-  100% { opacity: 0; }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .assistant-ring.assistant-ring-call { animation: ring-call 8s ease-out forwards, ring-spin 3.2s linear infinite; }
-}
+/* When the twin hears its name, the ring (a canvas, see CallRing.tsx) comes out from the button, and goes back in when no
+   voice has been heard for three seconds. The waving is drawn in the canvas itself; this is only the coming and going.
+   `both` keeps the last frame, so under reduced motion (where the global rule above shortens every animation) it still
+   ends fully shown, or fully gone. */
+@keyframes call-ring-in { from { opacity: 0; scale: 0.6; } to { opacity: 1; scale: 1; } }
+@keyframes call-ring-out { from { opacity: 1; scale: 1; } to { opacity: 0; scale: 0.85; } }
+.call-ring { animation: call-ring-in 0.3s ease-out both; }
+.call-ring[data-leaving] { animation: call-ring-out 0.3s ease-in both; }
 
 /* ---- The "Verify your account" panel: typing, checking, accepted, merged into one seal, verified. ---- */
 @property --beam { syntax: '<angle>'; inherits: false; initial-value: 0deg; }

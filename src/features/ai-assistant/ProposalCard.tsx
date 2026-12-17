@@ -11,9 +11,13 @@ const STATUS_TEXT: Record<AiAction['status'], string> = {
   failed: 'Not saved',
 }
 
-export function ProposalCard({ action, busy, schedule, tasks, onApprove, onReject }: {
+export function ProposalCard({ action, busy, auto, blocked, schedule, tasks, onApprove, onReject }: {
   action: AiAction
   busy: boolean
+  /** It was applied the moment it was proposed, because the person's own ORA settings allow that. */
+  auto?: boolean
+  /** Why it cannot be approved at the moment (ORA is paused, or set to suggest only). Dismissing is still possible. */
+  blocked?: string | null
   schedule: ScheduleItem[]
   tasks: Task[]
   onApprove: () => void
@@ -61,12 +65,15 @@ export function ProposalCard({ action, busy, schedule, tasks, onApprove, onRejec
       )}
 
       {action.status === 'proposed' ? (
-        <div className="mt-4 flex gap-2">
-          <Button size="sm" variant={destructive ? 'danger' : 'primary'} onClick={onApprove} disabled={busy}><Check size={14} strokeWidth={1.5} />{destructive ? 'Delete' : 'Approve'}</Button>
+        <div className="mt-4">
+        {blocked && <p role="status" className="mb-3 rounded-control bg-raised px-3 py-2 text-[13px] leading-5 text-ink2">{blocked}</p>}
+        <div className="flex gap-2">
+          <Button size="sm" variant={destructive ? 'danger' : 'primary'} onClick={onApprove} disabled={busy || Boolean(blocked)}><Check size={14} strokeWidth={1.5} />{destructive ? 'Delete' : 'Approve'}</Button>
           <Button size="sm" variant="secondary" onClick={onReject} disabled={busy}><X size={14} strokeWidth={1.5} />Dismiss</Button>
         </div>
+        </div>
       ) : (
-        <p className="meta mt-3">{STATUS_TEXT[action.status]}{action.error ? `: ${action.error}` : ''}</p>
+        <p className="meta mt-3">{action.status === 'applied' && auto ? 'Saved automatically, as your ORA settings allow' : STATUS_TEXT[action.status]}{action.error ? `: ${action.error}` : ''}</p>
       )}
     </div>
   )

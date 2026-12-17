@@ -153,13 +153,24 @@ const auth: AuthService = {
 const TASK_COLS = 'id,list_id,text,is_completed,completed_at,due_at,priority,created_at'
 const SCHED_COLS = 'id,title,kind,starts_at,ends_at,task_id,source'
 const REM_COLS = 'id,task_id,title,remind_at,status'
-const SET_COLS = 'display_name,avatar_url,cover_style,browser_notifications,day_start,day_end'
+const SET_COLS = 'display_name,avatar_url,cover_style,browser_notifications,day_start,day_end,ora_settings'
 const ACT_COLS = 'id,kind,summary,payload,status,error,created_at'
 
 const DEFAULT_SETTINGS: UserSettings = {
   display_name: null, avatar_url: null, cover_style: null, browser_notifications: false, day_start: '09:00', day_end: '17:00',
 }
 const hhmm = (t: string) => t.slice(0, 5)
+
+/** The database column is called ora_settings; the app calls the same thing settings.ora. */
+type SettingsRow = Omit<UserSettings, 'ora'> & { ora_settings?: UserSettings['ora'] | null }
+function fromRow(r: SettingsRow): UserSettings {
+  const { ora_settings, ...rest } = r
+  return { ...rest, day_start: hhmm(r.day_start), day_end: hhmm(r.day_end), ...(ora_settings ? { ora: ora_settings } : {}) }
+}
+function toRow(patch: Partial<UserSettings>): Record<string, unknown> {
+  const { ora, ...rest } = patch
+  return ora === undefined ? rest : { ...rest, ora_settings: ora }
+}
 
 function dataFor(userId: string): DataService {
   const db = () => client()
@@ -176,13 +187,13 @@ function dataFor(userId: string): DataService {
       for (const r of [lists, tasks, schedule, reminders, settings, actions]) {
         if (r.error) fail(r.error, 'Could not load your data. Check your connection and try again')
       }
-      const s = settings.data as UserSettings | null
+      const s = settings.data as SettingsRow | null
       return {
         lists: lists.data as TaskList[],
         tasks: tasks.data as Task[],
         schedule: schedule.data as ScheduleItem[],
         reminders: reminders.data as Reminder[],
-        settings: s ? { ...s, day_start: hhmm(s.day_start), day_end: hhmm(s.day_end) } : DEFAULT_SETTINGS,
+        settings: s ? fromRow(s) : DEFAULT_SETTINGS,
         actions: actions.data as AiAction[],
       }
     },
@@ -235,10 +246,17 @@ function dataFor(userId: string): DataService {
     },
     async saveSettings(patch) {
       const row = ok(
-        await db().from('user_settings').upsert({ user_id: userId, ...patch }, { onConflict: 'user_id' }).select(SET_COLS).single(),
+        await db().from('user_settings').upsert({ user_id: userId, ...toRow(patch) }, { onConflict: 'user_id' }).select(SET_COLS).single(),
         'Could not save your settings',
-      ) as UserSettings
-      return { ...row, day_start: hhmm(row.day_start), day_end: hhmm(row.day_end) }
+      ) as SettingsRow
+      return fromRow(row)
+    },
+    async deleteActivity(olderThanDays) {
+      let q = db().from('ai_actions').delete().neq('status', 'proposed')
+      if (olderThanDays) q = q.lt('created_at', new Date(Date.now() - olderThanDays * 86_400_000).toISOString())
+      const { data, error } = await q.select('id')
+      if (error) fail(error, 'Could not delete the activity')
+      return data?.length ?? 0
     },
   }
 }
