@@ -16,12 +16,13 @@ interface Entry {
   end?: string
   title: string
   kind: 'Appointment' | 'Time block' | 'Task due' | 'Reminder'
-  removable?: boolean
+  /** Present when the entry can be deleted from here: appointments, time blocks and reminders. A task is deleted from My Tasks. */
+  remove?: () => Promise<void>
   conflict?: boolean
 }
 
 export function SchedulePage() {
-  const { schedule, tasks, reminders, deleteScheduleItem, createScheduleItem } = useStore()
+  const { schedule, tasks, reminders, deleteScheduleItem, deleteReminder, createScheduleItem } = useStore()
   const [anchor, setAnchor] = useState(() => startOfDay(new Date()))
   const [adding, setAdding] = useState(false)
   const del = useAction()
@@ -43,11 +44,11 @@ export function SchedulePage() {
   const entriesFor = (d: Date): Entry[] => {
     const out: Entry[] = []
     schedule.filter((s) => sameDay(new Date(s.starts_at), d)).forEach((s) =>
-      out.push({ id: s.id, at: s.starts_at, end: s.ends_at, title: s.title, kind: s.kind === 'block' ? 'Time block' : 'Appointment', removable: true, conflict: conflictIds.has(s.id) }))
+      out.push({ id: s.id, at: s.starts_at, end: s.ends_at, title: s.title, kind: s.kind === 'block' ? 'Time block' : 'Appointment', remove: () => deleteScheduleItem(s.id), conflict: conflictIds.has(s.id) }))
     tasks.filter((t) => !t.is_completed && t.due_at && sameDay(new Date(t.due_at), d)).forEach((t) =>
       out.push({ id: `t-${t.id}`, at: t.due_at!, title: t.text, kind: 'Task due' }))
     reminders.filter((r) => r.status === 'pending' && sameDay(new Date(r.remind_at), d)).forEach((r) =>
-      out.push({ id: `r-${r.id}`, at: r.remind_at, title: r.title, kind: 'Reminder' }))
+      out.push({ id: `r-${r.id}`, at: r.remind_at, title: r.title, kind: 'Reminder', remove: () => deleteReminder(r.id) }))
     return out.sort((a, b) => a.at.localeCompare(b.at))
   }
 
@@ -95,8 +96,8 @@ export function SchedulePage() {
                           <span className="block break-words text-[14px] font-medium">{e.title}</span>
                           <span className={cn('meta tnum block', e.conflict && 'text-amber-800')}>{formatTime(e.at)}{e.end ? `–${formatTime(e.end)}` : ''} · {e.kind}{e.conflict ? ' · conflicts with another item' : ''}</span>
                         </span>
-                        {e.removable && (
-                          <button aria-label={`Remove ${e.title}`} onClick={() => void del.run(() => deleteScheduleItem(e.id))}
+                        {e.remove && (
+                          <button aria-label={`Remove ${e.title}`} onClick={() => void del.run(e.remove!)}
                             className="grid h-8 w-8 shrink-0 place-items-center rounded-control text-ink3 hover:bg-raised hover:text-danger"><Trash2 size={14} strokeWidth={1.5} /></button>
                         )}
                       </li>

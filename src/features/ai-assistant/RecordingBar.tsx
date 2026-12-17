@@ -5,6 +5,21 @@ const PITCH = 5 // px between bars
 const BAR_W = 2
 const SAMPLE_MS = 45 // how often a new bar is added on the right
 
+/** The colours of the ring around the assistant button, as a loop: yellow, pink, purple, blue, cyan, pale cyan. */
+const RING_COLOURS: Array<[number, number, number]> = [
+  [255, 213, 74], [255, 93, 143], [177, 75, 244], [91, 77, 240], [34, 211, 238], [165, 243, 252], [255, 213, 74],
+]
+/** Colour at position t (0 to 1, wrapping) along the loop. */
+function ringAt(t: number): [number, number, number] {
+  const f = (((t % 1) + 1) % 1) * (RING_COLOURS.length - 1)
+  const i = Math.min(RING_COLOURS.length - 2, Math.floor(f))
+  const k = f - i
+  const a = RING_COLOURS[i]!
+  const b = RING_COLOURS[i + 1]!
+  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k].map(Math.round) as [number, number, number]
+}
+const GRADIENT_PERIOD_MS = 5000 // the colours drift once round in this time
+
 /**
  * Shown in place of the message box while the user is dictating: a bar styled like the message box with a
  * cancel button, a live waveform of the microphone, and a stop button. The waveform is the real input level, so a flat dotted
@@ -65,14 +80,18 @@ export function RecordingBar({ onCancel, onStop }: { onCancel: () => void; onSto
       return Math.pow(Math.min(1, Math.max(0, (rms - 0.006) / 0.11)), 0.6)
     }
 
-    // Colours come from the app's theme variables, so the wave matches in light and dark.
+    // Colours come from the app's theme variables, so the wave matches in light and dark. In dark mode the wave
+    // takes the bright gradient of the ring around the assistant button instead (still when motion is reduced).
     const root = document.documentElement
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)')
     let accent = '44 100 242'
     let quiet = '128 136 156'
+    let dark = root.classList.contains('dark')
     const readTheme = () => {
       const css = getComputedStyle(root)
       accent = css.getPropertyValue('--accent').trim() || accent
       quiet = css.getPropertyValue('--ink3').trim() || quiet
+      dark = root.classList.contains('dark')
     }
     readTheme()
 
@@ -89,17 +108,26 @@ export function RecordingBar({ onCancel, onStop }: { onCancel: () => void; onSto
       const shift = ((now - last) / SAMPLE_MS) * PITCH
       ctx.clearRect(0, 0, w, h)
       const maxH = h - 10
+      const barW = dark ? 3 : BAR_W
+      const drift = calm.matches ? 0 : (now % GRADIENT_PERIOD_MS) / GRADIENT_PERIOD_MS
       for (let i = 0; i < levels.length; i++) {
-        const x = w - (levels.length - 1 - i) * PITCH - shift - BAR_W
-        if (x < -BAR_W) continue
+        const x = w - (levels.length - 1 - i) * PITCH - shift - barW
+        if (x < -barW) continue
         const l = levels[i]
-        const bh = Math.max(BAR_W, l * maxH)
-        const edge = Math.min(1, Math.max(0, x / 48)) // fade out towards the left edge
-        // Silence is a muted dot; speech turns into brand-blue bars.
-        ctx.globalAlpha = (l < 0.04 ? 0.55 : 0.55 + 0.45 * l) * edge
-        ctx.fillStyle = `rgb(${l < 0.04 ? quiet : accent})`
+        const bh = Math.max(barW, l * maxH)
+        const edge = Math.min(1, Math.max(0, x / (dark ? 28 : 48))) // fade out towards the left edge
+        if (dark) {
+          // Dark mode: fully bright bars in a gradient that drifts along the wave. No glow, no dimming.
+          ctx.globalAlpha = (l < 0.04 ? 0.85 : 1) * edge
+          const [r, g, b] = ringAt(x / w - drift)
+          ctx.fillStyle = `rgb(${r} ${g} ${b})`
+        } else {
+          ctx.globalAlpha = (l < 0.04 ? 0.55 : 0.55 + 0.45 * l) * edge
+          // Light mode: silence is a muted dot; speech turns into brand-blue bars.
+          ctx.fillStyle = `rgb(${l < 0.04 ? quiet : accent})`
+        }
         ctx.beginPath()
-        ctx.roundRect(x, (h - bh) / 2, BAR_W, bh, BAR_W / 2)
+        ctx.roundRect(x, (h - bh) / 2, barW, bh, barW / 2)
         ctx.fill()
       }
       ctx.globalAlpha = 1

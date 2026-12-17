@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useCallback, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../app/AuthProvider'
 import { Button } from '../../components/ui/Button'
@@ -7,16 +7,34 @@ import { Notice } from '../../components/ui/Notice'
 import { checkEmail, checkPassword } from '../../lib/validation'
 import { DEMO_EMAIL, DEMO_PASSWORD } from '../../services/demoService'
 import { AuthLayout } from './AuthLayout'
+import { ConfirmEmailDialog } from './ConfirmEmailDialog'
+import { ResetPasswordDialog } from './ResetPasswordDialog'
+import { SocialButtons } from './SocialButtons'
+import { ServiceError } from '../../services/types'
+
+/** When a provider sends the person back without signing them in, it says why in the address. */
+function providerErrorFromUrl(): string | null {
+  const params = new URLSearchParams(window.location.search)
+  const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+  const text = params.get('error_description') ?? hash.get('error_description')
+  const code = params.get('error') ?? hash.get('error')
+  if (!text && !code) return null
+  return /denied|cancel/i.test(`${code} ${text}`) ? 'The sign-in was cancelled, so you are not signed in' : 'The sign-in did not work. Try again, or use your email and password'
+}
 
 export function LoginPage() {
-  const { login, mode } = useAuth()
+  const { login, resendCode, mode } = useAuth()
   const nav = useNavigate()
   const loc = useLocation()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({})
-  const [formError, setFormError] = useState<string | null>(null)
+  const [formError, setFormError] = useState<string | null>(providerErrorFromUrl)
   const [busy, setBusy] = useState(false)
+  const [confirming, setConfirming] = useState<string | null>(null)
+  const closeConfirm = useCallback(() => setConfirming(null), [])
+  const [resetting, setResetting] = useState(false)
+  const closeReset = useCallback(() => setResetting(false), [])
 
   const go = (path?: string) => nav((loc.state as { from?: string } | null)?.from ?? path ?? '/app', { replace: true })
 
@@ -32,7 +50,17 @@ export function LoginPage() {
       await login(em.value, pw.value)
       go()
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Could not sign in')
+      if (err instanceof ServiceError && err.code === 'email_not_confirmed') {
+        // They signed up but never entered the code. Send a fresh one and ask for it now.
+        try {
+          await resendCode(em.value)
+          setConfirming(em.value)
+        } catch (again) {
+          setFormError(again instanceof Error ? again.message : 'Could not send a new code')
+        }
+      } else {
+        setFormError(err instanceof Error ? err.message : 'Could not sign in')
+      }
     } finally {
       setBusy(false)
     }
@@ -45,8 +73,12 @@ export function LoginPage() {
         {formError && <Notice tone="error">{formError}</Notice>}
         <Field label="Email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email} />
         <Field label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} error={errors.password} />
+        <div className="-mt-2">
+          <button type="button" onClick={() => setResetting(true)} className="text-[13px] font-medium text-accent hover:underline">Forgot password?</button>
+        </div>
         <Button type="submit" size="lg" className="w-full" disabled={busy}>{busy ? 'Signing in' : 'Log in'}</Button>
       </form>
+      <SocialButtons disabled={busy} />
       {mode === 'demo' && (
         <div className="mt-6 border-t border-line pt-6">
           <p className="label">Demo mode test account</p>
@@ -57,6 +89,8 @@ export function LoginPage() {
           </Button>
         </div>
       )}
+      {confirming && <ConfirmEmailDialog email={confirming} onClose={closeConfirm} onDone={() => go()} />}
+      {resetting && <ResetPasswordDialog initialEmail={email} onClose={closeReset} />}
     </AuthLayout>
   )
 }

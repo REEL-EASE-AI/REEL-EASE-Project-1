@@ -3,11 +3,12 @@ import { useAuth } from '../../app/AuthProvider'
 import { useStore } from '../../app/DataProvider'
 import { Notice } from '../../components/ui/Notice'
 import { Switch } from '../../components/ui/Switch'
-import { ThemeToggle } from '../../components/ui/ThemeToggle'
+import { ThemeList } from '../../components/ui/ThemeList'
 import { useAction } from '../../hooks/useAction'
 import { AccountSecurity } from './AccountSecurity'
 import { MyLists } from './MyLists'
 import { ProfileHeader } from './ProfileHeader'
+import { YourTwin } from './YourTwin'
 
 /** Profile and settings on one page: who you are, how you work, and how the app reaches you. */
 export function SettingsPage() {
@@ -33,6 +34,8 @@ export function SettingsPage() {
 
       <MyLists />
 
+      <YourTwin />
+
       <div className="grid items-start gap-6 md:grid-cols-2 lg:grid-cols-3">
         <section aria-label="Notifications and appearance" className="card p-5 sm:p-6">
           <h2 className="text-[15px] font-semibold">Notifications</h2>
@@ -44,7 +47,7 @@ export function SettingsPage() {
 
           <div className="mt-5 border-t border-line pt-5">
             <h2 className="text-[15px] font-semibold">Appearance</h2>
-            <div className="mt-3"><ThemeToggle /></div>
+            <div className="mt-3"><ThemeList /></div>
           </div>
         </section>
 

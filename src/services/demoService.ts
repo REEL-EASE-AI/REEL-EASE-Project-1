@@ -3,7 +3,8 @@ import type {
   TaskPatch, User, UserSettings,
 } from '../types'
 import type { AuthService, Backend, DataService } from './types'
-import { ServiceError } from './types'
+import { CODE_LENGTH, ServiceError } from './types'
+import { TERMS_VERSION } from '../lib/terms'
 import { checkListName, checkTaskText } from '../lib/validation'
 import { localAssistant } from './assistantLocal'
 
@@ -18,6 +19,62 @@ const dataKey = (uid: string) => `taskflow.demo.data.${uid}`
 
 interface StoredUser extends User {
   hash: string
+}
+
+const publicUser = (u: StoredUser): User => ({
+  id: u.id, email: u.email, created_at: u.created_at, terms_version: u.terms_version, terms_accepted_at: u.terms_accepted_at,
+})
+const MUST_ACCEPT = 'Accept the Terms of Service to create an account'
+
+// Links for forgotten passwords: a long random token in the link, one per email, good for an hour and for one use.
+// Only an email that has an account gets one. Demo mode has no mail server, so the panel shows the link on screen and says so.
+const RESET_KEY = 'taskflow.demo.resets'
+const RESET_LIFETIME_MS = 60 * 60 * 1000
+interface Reset { email: string; expires: number }
+function readResets(): Record<string, Reset> {
+  try {
+    return JSON.parse(localStorage.getItem(RESET_KEY) ?? '{}')
+  } catch {
+    return {}
+  }
+}
+const writeResets = (r: Record<string, Reset>) => localStorage.setItem(RESET_KEY, JSON.stringify(r))
+const newToken = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('')
+
+/** The link that would have been emailed, for the demo panel to show. Null if the email has no account, or the link was used or has expired. */
+export function peekDemoResetLink(email: string): string | null {
+  const key = email.trim().toLowerCase()
+  const found = Object.entries(readResets()).find(([, r]) => r.email === key && Date.now() <= r.expires)
+  return found ? `${window.location.origin}/reset-password?token=${found[0]}` : null
+}
+
+// Accounts that have signed up but not yet entered their emailed code. They cannot log in until they do.
+const PENDING_KEY = 'taskflow.demo.pending'
+const CODE_LIFETIME_MS = 10 * 60 * 1000
+const MAX_WRONG_CODES = 5
+interface Pending { user: StoredUser; code: string; expires: number; wrong: number }
+
+function readPending(): Record<string, Pending> {
+  try {
+    return JSON.parse(localStorage.getItem(PENDING_KEY) ?? '{}')
+  } catch {
+    return {}
+  }
+}
+const writePending = (p: Record<string, Pending>) => localStorage.setItem(PENDING_KEY, JSON.stringify(p))
+const pendingKey = (email: string) => email.trim().toLowerCase()
+
+function newCode(): string {
+  const n = crypto.getRandomValues(new Uint32Array(1))[0] % 10 ** CODE_LENGTH
+  return String(n).padStart(CODE_LENGTH, '0')
+}
+
+/**
+ * Demo mode has no mail server, so no email can be sent. The sign-up panel shows the code on screen instead and says so.
+ * (Online, the code only ever arrives by email.)
+ */
+export function peekDemoCode(email: string): string | null {
+  return readPending()[pendingKey(email)]?.code ?? null
 }
 
 const uid = () => crypto.randomUUID()
@@ -96,38 +153,117 @@ const auth: AuthService = {
     await ensureDemoUser()
     const id = localStorage.getItem(SESSION_KEY)
     const u = readUsers().find((x) => x.id === id)
-    return u ? { id: u.id, email: u.email, created_at: u.created_at } : null
+    return u ? publicUser(u) : null
   },
   onChange(cb) {
     listeners.add(cb)
     return () => void listeners.delete(cb)
   },
-  async register(email, password) {
+  async register(email, password, acceptedTerms) {
+    if (!acceptedTerms) throw new ServiceError(MUST_ACCEPT)
     await ensureDemoUser()
-    const users = readUsers()
-    if (users.some((u) => u.email.toLowerCase() === email.toLowerCase())) {
+    if (readUsers().some((u) => u.email.toLowerCase() === email.toLowerCase())) {
       throw new ServiceError('An account with this email already exists')
     }
-    const user: StoredUser = { id: uid(), email, hash: await hash(password), created_at: nowIso() }
-    localStorage.setItem(USERS_KEY, JSON.stringify([...users, user]))
+    const user: StoredUser = {
+      id: uid(), email, hash: await hash(password), created_at: nowIso(), terms_version: TERMS_VERSION, terms_accepted_at: nowIso(),
+    }
+    // Signing up again with the same email before confirming simply starts over with the new details.
+    writePending({ ...readPending(), [pendingKey(email)]: { user, code: newCode(), expires: Date.now() + CODE_LIFETIME_MS, wrong: 0 } })
+  },
+  async confirmEmail(email, code) {
+    // No robot check here: there is no server to run one. Only the online version has it.
+    const all = readPending()
+    const key = pendingKey(email)
+    const p = all[key]
+    if (!p) throw new ServiceError('There is no sign-up waiting for this email. Create your account first', 'invalid_code')
+    if (Date.now() > p.expires) throw new ServiceError('That code has expired. Ask for a new one', 'invalid_code')
+    if (p.wrong >= MAX_WRONG_CODES) throw new ServiceError('Too many wrong codes. Ask for a new one', 'invalid_code')
+    if (code.trim() !== p.code) {
+      p.wrong += 1
+      writePending(all)
+      throw new ServiceError(p.wrong >= MAX_WRONG_CODES ? 'Too many wrong codes. Ask for a new one' : 'That code is not right. Check it and try again', 'invalid_code')
+    }
+    const users = readUsers()
+    if (users.some((u) => u.email.toLowerCase() === key)) throw new ServiceError('An account with this email already exists')
+    localStorage.setItem(USERS_KEY, JSON.stringify([...users, p.user]))
     localStorage.setItem(
-      dataKey(user.id),
+      dataKey(p.user.id),
       JSON.stringify({ lists: [], tasks: [], schedule: [], reminders: [], actions: [],
         settings: { display_name: null, browser_notifications: false, day_start: '09:00', day_end: '17:00' } } satisfies Snapshot),
     )
-    localStorage.setItem(SESSION_KEY, user.id)
-    const pub = { id: user.id, email, created_at: user.created_at }
+    delete all[key]
+    writePending(all)
+    localStorage.setItem(SESSION_KEY, p.user.id)
+    const pub = publicUser(p.user)
     emit(pub)
     return pub
+  },
+  async resendCode(email) {
+    const all = readPending()
+    const p = all[pendingKey(email)]
+    if (!p) throw new ServiceError('There is no sign-up waiting for this email. Create your account first')
+    all[pendingKey(email)] = { ...p, code: newCode(), expires: Date.now() + CODE_LIFETIME_MS, wrong: 0 }
+    writePending(all)
   },
   async login(email, password) {
     await ensureDemoUser()
     const u = readUsers().find((x) => x.email.toLowerCase() === email.toLowerCase())
+    if (!u) {
+      // Right password but the emailed code was never entered: the account exists, it just is not confirmed yet.
+      const p = readPending()[pendingKey(email)]
+      if (p && p.user.hash === (await hash(password))) throw new ServiceError('Confirm your email to log in', 'email_not_confirmed')
+    }
     if (!u || u.hash !== (await hash(password))) throw new ServiceError('Email or password is incorrect')
     localStorage.setItem(SESSION_KEY, u.id)
-    const pub = { id: u.id, email: u.email, created_at: u.created_at }
+    const pub = publicUser(u)
     emit(pub)
     return pub
+  },
+  async requestPasswordReset(email) {
+    await ensureDemoUser()
+    const key = email.trim().toLowerCase()
+    if (!readUsers().some((u) => u.email.toLowerCase() === key)) return // nothing is made, and nothing says so
+    // Asking again replaces the link: an older one stops working.
+    const kept = Object.fromEntries(Object.entries(readResets()).filter(([, r]) => r.email !== key))
+    writeResets({ ...kept, [newToken()]: { email: key, expires: Date.now() + RESET_LIFETIME_MS } })
+  },
+  async checkResetLink(token) {
+    const r = token ? readResets()[token] : undefined
+    return Boolean(r) && Date.now() <= r!.expires
+  },
+  async resetPassword(newPassword, token) {
+    const all = readResets()
+    const r = token ? all[token] : undefined
+    if (!token || !r || Date.now() > r.expires) throw new ServiceError('This link has expired or was already used. Ask for a new one', 'invalid_link')
+    if (newPassword.length < 8) throw new ServiceError('Use at least 8 characters')
+    const users = readUsers()
+    const me = users.find((u) => u.email.toLowerCase() === r.email)
+    if (!me) throw new ServiceError('This link has expired or was already used. Ask for a new one', 'invalid_link')
+    me.hash = await hash(newPassword)
+    try {
+      localStorage.setItem(USERS_KEY, JSON.stringify(users))
+    } catch {
+      throw new ServiceError('Could not save: browser storage is full or blocked')
+    }
+    delete all[token]
+    writeResets(all) // the link is spent
+  },
+  async acceptTerms() {
+    const users = readUsers()
+    const me = users.find((x) => x.id === localStorage.getItem(SESSION_KEY))
+    if (!me) throw new ServiceError('Sign in again to continue')
+    me.terms_version = TERMS_VERSION
+    me.terms_accepted_at = nowIso()
+    localStorage.setItem(USERS_KEY, JSON.stringify(users))
+    const pub = publicUser(me)
+    emit(pub)
+    return pub
+  },
+  async signInWithProvider(provider) {
+    // There is no server here to talk to Google, GitHub or Discord, and pretending would be a lie.
+    const name = { google: 'Google', github: 'GitHub', discord: 'Discord' }[provider]
+    throw new ServiceError(`Signing in with ${name} needs the online version of TaskFlow (Supabase). In demo mode, use your email and password or the demo account.`)
   },
   async logout() {
     localStorage.removeItem(SESSION_KEY)

@@ -65,7 +65,7 @@ export function MyLists() {
                 <th scope="col" className="py-2.5 pr-3 font-medium">List</th>
                 <th scope="col" className="hidden py-2.5 pr-3 font-medium sm:table-cell">Created</th>
                 <th scope="col" className="hidden py-2.5 pr-3 font-medium sm:table-cell">Next due</th>
-                <th scope="col" className="py-2.5 pr-3 font-medium">Open</th>
+                <th scope="col" className="px-3 py-2.5 text-center font-medium">Open</th>
                 <th scope="col" className="py-2.5 font-medium">Status</th>
               </tr>
             </thead>
@@ -75,7 +75,7 @@ export function MyLists() {
                   <td className="max-w-[220px] py-3 pr-3"><Link to={`/app/tasks/${l.id}`} onClick={(e) => e.stopPropagation()} className="block truncate text-[14px] font-medium text-ink hover:underline">{l.name}</Link></td>
                   <td className="tnum hidden py-3 pr-3 text-ink2 sm:table-cell">{formatDMY(l.created_at)}</td>
                   <td className="tnum hidden py-3 pr-3 text-ink2 sm:table-cell">{next ? formatDMY(next) : 'None'}</td>
-                  <td className="tnum py-3 pr-3">{open}</td>
+                  <td className="tnum px-3 py-3 text-center">{open}</td>
                   <td className="py-3"><span className={cn('text-[13px] font-medium', BADGE[status])}>{status}</span></td>
                 </tr>
               ))}

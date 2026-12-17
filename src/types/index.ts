@@ -5,6 +5,11 @@ export interface User {
   email: string
   /** When the account was created, if the backend knows. */
   created_at?: string
+  /** How they sign in: 'email' for a password, or 'google', 'github', 'discord'. Absent means a password (demo mode). */
+  provider?: string
+  /** The version of the Terms of Service they agreed to, and when. Absent until they have agreed. */
+  terms_version?: string
+  terms_accepted_at?: string
 }
 
 export interface TaskList {
@@ -48,6 +53,10 @@ export interface UserSettings {
   avatar_url?: string | null
   /** Id of the chosen profile cover (see features/settings/covers.ts). Absent or null means the default. */
   cover_style?: string | null
+  /** What the user calls their assistant. Absent or null means "TaskFlow AI". */
+  twin_name?: string | null
+  /** The assistant's picture as a small data URL. Absent or null means initials. */
+  twin_avatar_url?: string | null
   browser_notifications: boolean
   day_start: string // HH:MM
   day_end: string // HH:MM

@@ -6,6 +6,8 @@ import { Notice } from '../../components/ui/Notice'
 import { useAction } from '../../hooks/useAction'
 import { checkPassword } from '../../lib/validation'
 
+const PROVIDER_NAMES: Record<string, string> = { google: 'Google', github: 'GitHub', discord: 'Discord' }
+
 /** Email and password. */
 export function AccountSecurity() {
   const { user, changePassword } = useAuth()
@@ -16,6 +18,8 @@ export function AccountSecurity() {
   const [errors, setErrors] = useState<{ current?: string; next?: string; again?: string }>({})
   const [saved, setSaved] = useState(false)
   const password = useAction()
+  // Someone who signs in through Google, GitHub or Discord has no password here to change.
+  const outside = user?.provider && user.provider !== 'email' ? (PROVIDER_NAMES[user.provider] ?? user.provider) : null
 
   const close = () => { setOpen(false); setCurrent(''); setNext(''); setAgain(''); setErrors({}); password.clear() }
 
@@ -45,6 +49,12 @@ export function AccountSecurity() {
         </div>
       </div>
 
+      {outside ? (
+        <div className="pt-4">
+          <p className="text-[14px]">Sign-in</p>
+          <p className="meta">Through your {outside} account</p>
+        </div>
+      ) : (
       <div className="pt-4">
         <div className="flex items-center justify-between gap-3">
           <div>
@@ -66,6 +76,7 @@ export function AccountSecurity() {
           </form>
         )}
       </div>
+      )}
     </section>
   )
 }

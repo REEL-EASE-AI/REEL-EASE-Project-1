@@ -4,18 +4,48 @@ import type {
 } from '../types'
 
 export class ServiceError extends Error {
-  constructor(message: string) {
+  /** Set when the caller must react in a particular way, for example 'email_not_confirmed'. */
+  readonly code?: string
+  constructor(message: string, code?: string) {
     super(message)
     this.name = 'ServiceError'
+    this.code = code
   }
 }
+
+/** How many digits the code that is emailed at sign-up has. */
+export const CODE_LENGTH = 6
+
+export type SocialProvider = 'google' | 'github' | 'discord'
 
 export interface AuthService {
   getUser(): Promise<User | null>
   onChange(cb: (user: User | null) => void): () => void
-  register(email: string, password: string): Promise<User>
+  /**
+   * Refuses unless the person has agreed to the Terms of Service (the agreement is saved with the account).
+   * Creates the account and emails a 6-digit code, but does NOT sign anyone in: that happens in confirmEmail.
+   */
+  register(email: string, password: string, acceptedTerms: boolean): Promise<void>
+  /**
+   * Needs the 6-digit code from the email and, online, a token from the robot check. Only when both are right is the account confirmed
+   * and the person signed in. Demo mode has no robot check and ignores the token. Rejects with code 'human_check_failed' or
+   * 'invalid_code' so the screen can say which.
+   */
+  confirmEmail(email: string, code: string, humanToken: string): Promise<User>
+  /** Emails a fresh code for an account that is waiting to be confirmed. */
+  resendCode(email: string): Promise<void>
   login(email: string, password: string): Promise<User>
   logout(): Promise<void>
+  /** Starts a sign-in with an outside account. Online this leaves the page for the provider and comes back signed in. */
+  signInWithProvider(provider: SocialProvider): Promise<void>
+  /** Saves that the signed-in person agreed to the current Terms of Service. */
+  acceptTerms(): Promise<User>
+  /** Emails a link for choosing a new password. It answers the same whether or not the email has an account, so it cannot be used to find out who does. */
+  requestPasswordReset(email: string): Promise<void>
+  /** Whether the page was opened from a reset link that is still good. Online the link itself signs the person in for a moment and needs no token; in demo mode the link carries one. */
+  checkResetLink(token: string | null): Promise<boolean>
+  /** Sets the new password for someone who opened a good reset link. A link works once. Does not leave them signed in: they log in with the new password. */
+  resetPassword(newPassword: string, token: string | null): Promise<void>
   /** Checks the current password first, then sets the new one. */
   changePassword(currentPassword: string, newPassword: string): Promise<void>
 }

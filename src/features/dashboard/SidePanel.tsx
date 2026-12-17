@@ -9,6 +9,7 @@ import { listNameOf } from '../../lib/briefing'
 import { formatDay, formatDue, formatTime, fromLocalInput, isOverdue, longDate, sameDay, toLocalInput } from '../../lib/dates'
 import { checkTaskText, TASK_TEXT_MAX } from '../../lib/validation'
 import { cn } from '../../lib/cn'
+import { useTwin } from '../ai-assistant/twin'
 import type { Task } from '../../types'
 
 type Tab = 'today' | 'activity'
@@ -182,11 +183,12 @@ function NewTaskDialog({ onClose }: { onClose: () => void }) {
 
 function Activity() {
   const { tasks, actions, lists } = useStore()
+  const twin = useTwin()
   const items = useMemo(() => {
     const done = tasks.filter((t) => t.completed_at).map((t) => ({ key: `t-${t.id}`, at: t.completed_at!, title: `Completed “${t.text}”`, sub: listNameOf(lists, t.list_id) }))
-    const ai = actions.filter((a) => a.status !== 'proposed').map((a) => ({ key: `a-${a.id}`, at: a.created_at, title: a.summary, sub: `TaskFlow AI · ${a.status}` }))
+    const ai = actions.filter((a) => a.status !== 'proposed').map((a) => ({ key: `a-${a.id}`, at: a.created_at, title: a.summary, sub: `${twin.name} · ${a.status}` }))
     return [...done, ...ai].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 10)
-  }, [tasks, actions, lists])
+  }, [tasks, actions, lists, twin.name])
   return (
     <div>
       <h2 className="text-[20px] font-semibold leading-7">Last Activity</h2>

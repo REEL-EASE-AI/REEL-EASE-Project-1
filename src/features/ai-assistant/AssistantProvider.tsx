@@ -1,12 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { Link, useLocation } from 'react-router-dom'
-import { X } from 'lucide-react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
+import { useLocation } from 'react-router-dom'
 import { useAuth } from '../../app/AuthProvider'
 import { useStore } from '../../app/DataProvider'
 import { AssistantMark, type Mood } from '../../components/ui/AssistantMark'
-import { Button } from '../../components/ui/Button'
 import { cn } from '../../lib/cn'
 import { ChatPanel } from './ChatPanel'
+import { useTwin } from './twin'
+import { setWakeOn, useWakeOn, useWakeWord } from './wake'
 
 interface AssistantUi {
   isOpen: boolean
@@ -159,7 +159,7 @@ function useDraggableSpot(button: RefObject<HTMLButtonElement>) {
 }
 
 function Bubble({ pendingPrompt, clearPrompt }: { pendingPrompt: string | null; clearPrompt: () => void }) {
-  const { user, loading } = useAuth()
+  const { user, loading, needsTerms, holding } = useAuth()
   const { isOpen, close, open } = useAssistantUi()
   const { pathname } = useLocation()
   const inApp = pathname.startsWith('/app')
@@ -167,7 +167,47 @@ function Bubble({ pendingPrompt, clearPrompt }: { pendingPrompt: string | null; 
   const [petted, setPetted] = useState(false)
   const { spot, dragging, handlers, swallowClick } = useDraggableSpot(fab)
   const wide = useMedia('(min-width: 640px)') // from here the chat is a window; below it fills the screen
-  if (loading) return null
+  const panel = useRef<HTMLElement>(null)
+  const twin = useTwin()
+
+  // Calling the twin by name. If the person turned this on (in Settings), it listens while the page is open and the chat is
+  // not, and when it hears its name the gradient ring comes out round the button for a few seconds. It never opens the chat:
+  // that only happens when the person presses the button.
+  const [wakeOn] = useWakeOn(user?.id)
+  const visible = usePageVisible()
+  const [called, setCalled] = useState(false)
+  const callTimer = useRef<ReturnType<typeof setTimeout>>()
+  useWakeWord({
+    active: wakeOn && Boolean(user) && !needsTerms && !holding && !isOpen && visible,
+    name: twin.name,
+    onHeard: () => {
+      setCalled(true)
+      clearTimeout(callTimer.current)
+      callTimer.current = setTimeout(() => setCalled(false), CALL_MS)
+    },
+    onBlocked: () => { if (user) setWakeOn(user.id, false) },
+  })
+  useEffect(() => () => clearTimeout(callTimer.current), [])
+  useEffect(() => { if (isOpen) setCalled(false) }, [isOpen])
+
+  // Pressing anywhere outside the open chat (and outside its button, which toggles it) closes it.
+  useEffect(() => {
+    if (!isOpen) return
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as Node | null
+      if (!t || panel.current?.contains(t) || fab.current?.contains(t)) return
+      close()
+    }
+    document.addEventListener('pointerdown', onDown)
+    return () => document.removeEventListener('pointerdown', onDown)
+  }, [isOpen, close])
+
+  // The assistant works from the signed-in user's own data, so a signed-out visitor sees no button and no chat.
+  // If the user signs out with the chat open, it must not still be open the next time someone signs in.
+  useEffect(() => { if ((!user && !loading) || needsTerms) close() }, [user, loading, needsTerms, close])
+
+  // Nor before they have agreed to the Terms of Service: the accept screen is all they see.
+  if (loading || !user || needsTerms || holding) return null
 
   // Until the user moves it, the button sits bottom right (above the mobile tab bar inside the app).
   const fabPos = inApp ? 'bottom-[72px] lg:bottom-6' : 'bottom-5'
@@ -177,7 +217,7 @@ function Bubble({ pendingPrompt, clearPrompt }: { pendingPrompt: string | null; 
 
   return (
     <div className="print:hidden">
-      <section role="dialog" aria-label="TaskFlow AI chat" aria-hidden={!isOpen}
+      <section ref={panel} role="dialog" aria-label={`${twin.name} chat`} aria-hidden={!isOpen}
         style={box ? { left: box.left, top: box.top, width: box.width, height: box.height, right: 'auto', bottom: 'auto' } : undefined}
         className={cn(
           // `hidden` must be a class here: a `flex` class would override the HTML hidden attribute.
@@ -186,28 +226,39 @@ function Bubble({ pendingPrompt, clearPrompt }: { pendingPrompt: string | null; 
           !box && 'sm:right-6 sm:h-[min(640px,calc(100vh-180px))] sm:w-[400px]',
           !box && panelPos,
         )}>
-        {user ? (
-          <ChatPanel open={isOpen} onClose={close} pendingPrompt={pendingPrompt} clearPrompt={clearPrompt} key={user.id} />
-        ) : (
-          <VisitorPanel onClose={close} />
-        )}
+        <ChatPanel open={isOpen} onClose={close} pendingPrompt={pendingPrompt} clearPrompt={clearPrompt} key={user.id} />
       </section>
 
       <button ref={fab} onClick={() => { if (swallowClick.current) return; if (isOpen) close(); else open() }} {...handlers}
         onPointerEnter={(e) => e.pointerType === 'mouse' && setPetted(true)} onPointerLeave={() => setPetted(false)}
-        onFocus={(e) => e.currentTarget.matches(':focus-visible') && setPetted(true)} onBlur={() => setPetted(false)} aria-label={isOpen ? 'Close TaskFlow AI chat' : 'Open TaskFlow AI chat'} aria-expanded={isOpen}
+        onFocus={(e) => e.currentTarget.matches(':focus-visible') && setPetted(true)} onBlur={() => setPetted(false)} aria-label={isOpen ? `Close ${twin.name} chat` : `Open ${twin.name} chat`} aria-expanded={isOpen}
         aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown"
-        title={isOpen ? 'Close chat' : 'Ask TaskFlow AI. Drag to move it'}
+        title={isOpen ? 'Close chat' : `Ask ${twin.name}. Drag to move it`}
         style={at ? { left: at.left, top: at.top } : undefined}
         className={cn(
           'fixed z-40 grid h-12 w-12 touch-none select-none place-items-center rounded-full bg-accent text-white shadow-glow',
           dragging ? 'cursor-grabbing scale-105' : 'cursor-grab transition-[transform,background-color] duration-150 ease-calm hover:scale-105 hover:bg-accent-hover active:scale-95',
           !at && cn('right-5 sm:right-6', fabPos),
         )}>
+        {(isOpen || called) && <span aria-hidden="true" className={cn('assistant-ring pointer-events-none absolute -inset-[7px] rounded-full', !isOpen && 'assistant-ring-call')} />}
         <FabFace target={fab} petted={petted || dragging} />
-        {!isOpen && user && <WaitingDot />}
+        {!isOpen && <WaitingDot />}
       </button>
+      {/* Said aloud to screen readers: the ring is only a picture. */}
+      <p role="status" className="sr-only">{called && !isOpen ? `${twin.name} heard you. Press its button to open the chat.` : ''}</p>
     </div>
+  )
+}
+
+/** How long the ring stays out after the name is heard, if the button is not pressed. */
+const CALL_MS = 8000
+
+/** Whether this tab is the one being looked at. Nothing listens in a tab in the background. */
+function usePageVisible(): boolean {
+  return useSyncExternalStore(
+    (cb) => { document.addEventListener('visibilitychange', cb); return () => document.removeEventListener('visibilitychange', cb) },
+    () => document.visibilityState === 'visible',
+    () => true,
   )
 }
 
@@ -265,28 +316,4 @@ function WaitingDot() {
   const { actions } = useStore()
   if (!actions.some((a) => a.status === 'proposed')) return null
   return <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-card bg-danger" aria-label="A proposal is waiting" />
-}
-
-/** Visitors cannot use the assistant: it reads the signed-in user's own data. */
-function VisitorPanel({ onClose }: { onClose: () => void }) {
-  return (
-    <>
-      <header className="flex h-16 shrink-0 items-center gap-3 border-b border-line px-4">
-        <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent text-[13px] font-semibold text-white">AI</span>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-[15px] font-semibold leading-5">TaskFlow AI</h2>
-          <p className="meta">Your personal assistant</p>
-        </div>
-        <button onClick={onClose} aria-label="Close chat" className="grid h-9 w-9 place-items-center rounded-full text-ink2 hover:bg-raised"><X size={18} strokeWidth={1.5} /></button>
-      </header>
-      <div className="flex flex-1 flex-col justify-center px-6 pb-10">
-        <h3 className="text-[22px] font-medium leading-8">Sign in to chat</h3>
-        <p className="mt-2 text-ink2">The assistant works from your own lists, tasks and schedule, so it needs your account. It never sees anyone else's data and changes nothing without your approval.</p>
-        <div className="mt-6 flex gap-3">
-          <Link to="/login" onClick={onClose}><Button>Log in</Button></Link>
-          <Link to="/register" onClick={onClose}><Button variant="secondary">Create account</Button></Link>
-        </div>
-      </div>
-    </>
-  )
 }

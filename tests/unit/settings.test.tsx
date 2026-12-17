@@ -103,7 +103,8 @@ describe('profile and settings (demo backend)', () => {
     expect(within(card).getByRole('heading', { name: 'Notifications' })).toBeInTheDocument()
     expect(within(card).getByRole('switch', { name: 'Browser notifications' })).toBeInTheDocument()
     expect(within(card).getByRole('heading', { name: 'Appearance' })).toBeInTheDocument()
-    expect(within(card).getByRole('button', { name: /dark/i })).toBeInTheDocument()
+    const theme = within(card).getByRole('radiogroup', { name: 'Theme' })
+    expect(within(theme).getAllByRole('radio').map((r) => r.textContent)).toEqual(['System', 'Dark', 'Light'])
   })
 
   it('keeps a profile picture until the user picks another one', async () => {
@@ -160,4 +161,62 @@ describe('profile and settings (demo backend)', () => {
     expect(await screen.findByText('Choose a PNG, JPG, WebP or GIF picture')).toBeInTheDocument()
     expect((await backend.data(me.id).load()).settings.avatar_url).toBe(keep)
   })
+
+  it('lets the user name their twin and give it a picture, and puts both back to default on request', async () => {
+    const user = userEvent.setup()
+    const me = await setup()
+    const twin = screen.getByRole('region', { name: 'Your Twin' })
+    const name = within(twin).getByLabelText('Name')
+    const save = within(twin).getByRole('button', { name: 'Save' })
+    expect(name).toHaveValue('')
+    expect(name).toHaveAttribute('placeholder', 'TaskFlow AI')
+    expect(save).toBeDisabled()
+
+    await user.type(name, '  Nova  ')
+    await user.click(save)
+    expect(await within(twin).findByText('Name saved')).toBeInTheDocument()
+    expect((await backend.data(me.id).load()).settings.twin_name).toBe('Nova')
+
+    await user.upload(within(twin).getByLabelText('Choose a picture for your twin'), new File(['x'], 'nova.png', { type: 'image/png' }))
+    expect(await within(twin).findByRole('button', { name: 'Remove picture' })).toBeInTheDocument()
+    expect((await backend.data(me.id).load()).settings.twin_avatar_url).toBe(PICTURE)
+    expect(twin.querySelector('img')).not.toBeNull()
+
+    await user.click(within(twin).getByRole('button', { name: 'Remove picture' }))
+    await waitFor(() => expect(within(twin).queryByRole('button', { name: 'Remove picture' })).not.toBeInTheDocument())
+    expect((await backend.data(me.id).load()).settings.twin_avatar_url).toBeNull()
+
+    await user.clear(name)
+    await user.click(save)
+    expect(await within(twin).findByText('Back to TaskFlow AI')).toBeInTheDocument()
+    expect((await backend.data(me.id).load()).settings.twin_name).toBeNull()
+  })
+
+  it('answering to the twin\'s name is off until the user turns it on, per device', async () => {
+    const user = userEvent.setup()
+    class Rec { continuous = false; interimResults = false; lang = ''; onresult = null; onend = null; onerror = null; start() {} stop() {} abort() {} }
+    ;(window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition = Rec
+    const me = await setup()
+    const panel = screen.getByRole('region', { name: 'Your Twin' })
+    const sw = within(panel).getByRole('switch', { name: 'Respond when I say TaskFlow AI' })
+    expect(sw).toHaveAttribute('aria-checked', 'false')
+    expect(localStorage.getItem(`taskflow.wake.${me.id}`)).toBeNull()
+    expect(within(panel).getByText(/Listens only while TaskFlow is open/)).toBeInTheDocument()
+    await user.click(sw)
+    expect(sw).toHaveAttribute('aria-checked', 'true')
+    expect(localStorage.getItem(`taskflow.wake.${me.id}`)).toBe('on')
+    await user.click(sw)
+    expect(sw).toHaveAttribute('aria-checked', 'false')
+    expect(localStorage.getItem(`taskflow.wake.${me.id}`)).toBeNull()
+    delete (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition
+  })
+
+  it('says so, and cannot be turned on, where the browser has no speech recognition', async () => {
+    delete (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition
+    await setup()
+    const panel = screen.getByRole('region', { name: 'Your Twin' })
+    expect(within(panel).getByRole('switch', { name: 'Respond when I say TaskFlow AI' })).toBeDisabled()
+    expect(within(panel).getByText(/cannot listen for speech/)).toBeInTheDocument()
+  })
+
 })

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useMatch, useNavigate } from 'react-router-dom'
 import { CalendarDays, ChartNoAxesColumn, ChevronDown, LayoutGrid, ListChecks, LogOut, Settings, UserRound } from 'lucide-react'
 import { useAuth } from '../../app/AuthProvider'
@@ -21,14 +21,13 @@ const NAV = [
 ]
 
 const row = (active: boolean) => cn(
-  'flex h-11 items-center gap-3 rounded-control px-3 text-[14px] transition-colors duration-150 ease-calm',
+  'flex h-11 items-center gap-3 rounded-control px-[13px] text-[14px] transition-colors duration-150 ease-calm',
   active ? 'bg-accent/12 font-semibold text-accent' : 'text-ink2 hover:bg-raised hover:text-ink',
 )
 
-function Profile({ onSignOut }: { onSignOut: () => void }) {
+function Profile({ onSignOut, expanded, open, setOpen }: { onSignOut: () => void; expanded: boolean; open: boolean; setOpen: (v: boolean | ((o: boolean) => boolean)) => void }) {
   const { user } = useAuth()
   const { settings } = useStore()
-  const [open, setOpen] = useState(false)
   const name = settings.display_name || user?.email.split('@')[0] || 'You'
   const h = new Date().getHours()
   return (
@@ -36,15 +35,14 @@ function Profile({ onSignOut }: { onSignOut: () => void }) {
       <button onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu"
         className="flex w-full items-center gap-3 rounded-control text-left">
         <Avatar name={name} size={44} src={settings.avatar_url} />
-        <span className="min-w-0 flex-1">
+        <span className={cn('min-w-0 flex-1 transition-opacity duration-150', !expanded && 'opacity-0')}>
           <span className="block truncate text-[14px] font-semibold leading-5">{name}</span>
           <span className="meta block truncate">{h < 12 ? 'Morning' : h < 18 ? 'Afternoon' : 'Evening'}, {name.split(' ')[0]}</span>
         </span>
-        <ChevronDown size={16} strokeWidth={1.5} className="shrink-0 text-ink3" aria-hidden="true" />
+        <ChevronDown size={16} strokeWidth={1.5} className={cn('shrink-0 text-ink3 transition-opacity duration-150', !expanded && 'opacity-0')} aria-hidden="true" />
       </button>
       {open && (
         <div role="menu" className="absolute inset-x-5 top-[68px] z-40 rounded-card border border-line bg-card p-1.5 shadow-float">
-          <p className="meta truncate px-3 py-2" title={user?.email}>{user?.email}</p>
           <Link role="menuitem" to="/app/settings" onClick={() => setOpen(false)} className="flex h-10 w-full items-center gap-3 rounded-control px-3 text-[14px] text-ink2 hover:bg-raised hover:text-ink">
             <UserRound size={16} strokeWidth={1.5} aria-hidden="true" />My profile
           </Link>
@@ -65,6 +63,14 @@ function Body() {
   const isDashboard = !!useMatch({ path: '/app', end: true })
   useReminderNotifier()
 
+  // The sidebar is a slim icon rail that opens while the pointer is over it (or while the keyboard is inside it)
+  // and closes the moment the pointer leaves. A click leaves focus behind, which is why only keyboard focus counts.
+  const [hover, setHover] = useState(false)
+  const [keys, setKeys] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const expanded = hover || keys
+  useEffect(() => { if (!expanded) setMenuOpen(false) }, [expanded])
+
   const signOut = async () => {
     await logout()
     nav('/login', { replace: true })
@@ -81,26 +87,36 @@ function Body() {
   return (
     <div className="min-h-screen">
       <div className="flex min-h-screen overflow-hidden bg-card lg:h-screen">
-        {/* Sidebar */}
-        <aside className="hidden w-[268px] shrink-0 flex-col border-r border-line bg-card lg:flex">
-          <Profile onSignOut={() => void signOut()} />
-          <div className="border-t border-line px-5 pb-4 pt-6">
-            <p className="meta mb-3 px-3 tracking-[0.04em]">Menu</p>
-            <nav aria-label="Main" className="space-y-1">
-              {NAV.map((n) => (
-                <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => row(isActive)}>
-                  <n.icon size={18} strokeWidth={1.5} className="shrink-0" aria-hidden="true" />{n.label}
-                </NavLink>
-              ))}
-            </nav>
-            <div className="my-5 border-t border-line" />
-            <p className="meta mb-3 px-3 tracking-[0.04em]">General</p>
-            <NavLink to="/app/settings" className={({ isActive }) => row(isActive)}>
-              <Settings size={18} strokeWidth={1.5} className="shrink-0" aria-hidden="true" />Settings
-            </NavLink>
-          </div>
-          <div className="mt-auto p-5"><ThemeToggle /></div>
-        </aside>
+        {/* Sidebar: the placeholder keeps the page beside the rail, the panel itself opens over the page. */}
+        <div className="relative hidden w-[84px] shrink-0 lg:block">
+          <aside
+            onPointerEnter={(e) => { if (e.pointerType !== 'touch') setHover(true) }}
+            onPointerLeave={() => setHover(false)}
+            onFocus={(e) => { if (e.target.matches(':focus-visible')) setKeys(true) }}
+            onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setKeys(false) }}
+            className={cn(
+              'absolute inset-y-0 left-0 z-30 flex flex-col overflow-hidden border-r border-line bg-card transition-[width,box-shadow] duration-200 ease-calm motion-reduce:transition-none',
+              expanded ? 'w-[268px] shadow-float' : 'w-[84px]',
+            )}>
+            <Profile onSignOut={() => void signOut()} expanded={expanded} open={menuOpen} setOpen={setMenuOpen} />
+            <div className="border-t border-line px-5 pb-4 pt-6">
+              <p className={cn('meta mb-3 px-3 tracking-[0.04em] transition-opacity duration-150', !expanded && 'opacity-0')}>Menu</p>
+              <nav aria-label="Main" className="space-y-1">
+                {NAV.map((n) => (
+                  <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => row(isActive)}>
+                    <n.icon size={18} strokeWidth={1.5} className="shrink-0" aria-hidden="true" /><span className={cn('whitespace-nowrap transition-opacity duration-150', !expanded && 'opacity-0')}>{n.label}</span>
+                  </NavLink>
+                ))}
+              </nav>
+              <div className="my-5 border-t border-line" />
+              <p className={cn('meta mb-3 px-3 tracking-[0.04em] transition-opacity duration-150', !expanded && 'opacity-0')}>General</p>
+              <NavLink to="/app/settings" className={({ isActive }) => row(isActive)}>
+                <Settings size={18} strokeWidth={1.5} className="shrink-0" aria-hidden="true" /><span className={cn('whitespace-nowrap transition-opacity duration-150', !expanded && 'opacity-0')}>Settings</span>
+              </NavLink>
+            </div>
+            <div className={cn('mt-auto p-5 transition-opacity duration-150', !expanded && 'invisible opacity-0')}><ThemeToggle /></div>
+          </aside>
+        </div>
 
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Mobile header */}

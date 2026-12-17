@@ -12,12 +12,18 @@ import { formatDay } from '../../lib/dates'
 import { checkListName } from '../../lib/validation'
 import type { TaskList } from '../../types'
 
-// `bg` is a class so a skin can change with the theme: the black card turns a soft ash in dark mode, where black would vanish into the page.
-const SKINS = [
-  { bg: 'bg-[#2c64f2]', track: 'rgba(255,255,255,0.35)' },
-  { bg: 'bg-[#0b0b0e] dark:bg-[#4a505d]', track: 'rgba(255,255,255,0.25)' },
-  { bg: 'bg-[#ff5a36]', track: 'rgba(255,255,255,0.4)' },
+// The card colours come from the gradient ring round the assistant button, minus its brightest colours (yellow and the
+// pale cyan), which glared on a card. What is left is four: indigo, purple, pink and cyan, in that order, so the first
+// lists are the deep ones. The pink and the cyan are light enough to need dark text rather than white; `light` says
+// which, and sets the progress bar, the soft waves and the menu button to match.
+interface Skin { bg: string; light: boolean }
+const SKINS: Skin[] = [
+  { bg: 'bg-[#5b4df0]', light: false },
+  { bg: 'bg-[#b14bf4]', light: false },
+  { bg: 'bg-[#ff5d8f]', light: true },
+  { bg: 'bg-[#22d3ee]', light: true },
 ]
+const INK = '#14161f'
 
 export function ProjectCards() {
   const { lists, tasks, createList } = useStore()
@@ -40,7 +46,7 @@ export function ProjectCards() {
       <div className="flex items-end justify-between gap-3">
         <div>
           <h2 className="text-[20px] font-semibold leading-7">Lists</h2>
-          <p className="text-[13px] text-ink2">You have <span className="font-semibold text-accent">{lists.length}</span> {lists.length === 1 ? 'list' : 'lists'}</p>
+          <p className="text-[13px] text-ink">You have <span className="font-semibold">{lists.length}</span> {lists.length === 1 ? 'list' : 'lists'}</p>
         </div>
         <button onClick={() => { setAdding(true); act.clear() }}
           className="inline-flex h-10 items-center gap-2 rounded-control bg-accent/12 px-4 text-[14px] font-semibold text-accent transition-colors duration-150 ease-calm hover:bg-accent/20">
@@ -61,10 +67,10 @@ export function ProjectCards() {
             return (
               <li key={l.id} className="relative min-w-0">
                 <Link to={`/app/tasks/${l.id}`} aria-label={`${l.name}, ${pct}% done`}
-                  className={cn('relative block h-[172px] overflow-hidden rounded-card p-5 text-white transition-transform duration-150 ease-calm active:scale-[0.98]', skin.bg)}>
+                  className={cn('relative block h-[172px] overflow-hidden rounded-card p-5 transition-transform duration-150 ease-calm active:scale-[0.98]', skin.bg, skin.light ? 'text-[#14161f]' : 'text-white')}>
                   <svg aria-hidden="true" viewBox="0 0 232 172" className="pointer-events-none absolute inset-0 h-full w-full" preserveAspectRatio="none">
-                    <path d="M0 62 C70 20 120 120 232 52 L232 0 L0 0 Z" fill="#fff" fillOpacity="0.07" />
-                    <path d="M0 120 C80 80 140 170 232 110 L232 172 L0 172 Z" fill="#fff" fillOpacity="0.05" />
+                    <path d="M0 62 C70 20 120 120 232 52 L232 0 L0 0 Z" fill="#fff" fillOpacity={skin.light ? 0.3 : 0.07} />
+                    <path d="M0 120 C80 80 140 170 232 110 L232 172 L0 172 Z" fill="#fff" fillOpacity={skin.light ? 0.2 : 0.05} />
                   </svg>
                   <div className="relative flex items-start justify-between gap-2">
                     <h3 className="line-clamp-2 pr-8 text-[17px] font-semibold leading-6">{l.name}</h3>
@@ -74,7 +80,7 @@ export function ProjectCards() {
                     <div className="mt-1.5 grid grid-cols-5 gap-1" aria-hidden="true">
                       {[0, 1, 2, 3, 4].map((s) => {
                         const fill = Math.min(1, Math.max(0, pct / 20 - s))
-                        return <span key={s} className="h-1 overflow-hidden rounded-full" style={{ background: skin.track }}><span className="block h-full rounded-full bg-white" style={{ width: `${fill * 100}%` }} /></span>
+                        return <span key={s} className="h-1 overflow-hidden rounded-full" style={{ background: skin.light ? 'rgba(20,22,31,0.2)' : 'rgba(255,255,255,0.35)' }}><span className="block h-full rounded-full" style={{ width: `${fill * 100}%`, background: skin.light ? INK : '#fff' }} /></span>
                       })}
                     </div>
                   </div>
@@ -83,7 +89,7 @@ export function ProjectCards() {
                     <span className="inline-flex items-center gap-1.5 opacity-90"><CalendarDays size={14} strokeWidth={1.5} aria-hidden="true" />{next ? formatDay(next.due_at!) : 'No due date'}</span>
                   </div>
                 </Link>
-                <ListMenu list={l} />
+                <ListMenu list={l} light={skin.light} />
               </li>
             )
           })}
@@ -104,7 +110,7 @@ export function ProjectCards() {
 }
 
 /** Three-dot menu on a list card: rename or delete. Sits beside the card link, not inside it. */
-function ListMenu({ list }: { list: TaskList }) {
+function ListMenu({ list, light }: { list: TaskList; light: boolean }) {
   const { tasks, renameList, deleteList } = useStore()
   const [open, setOpen] = useState(false)
   const [renaming, setRenaming] = useState(false)
@@ -138,7 +144,7 @@ function ListMenu({ list }: { list: TaskList }) {
   return (
     <div ref={box} className="absolute right-3 top-3 z-10">
       <button aria-label={`Options for ${list.name}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}
-        className="grid h-8 w-8 place-items-center rounded-full text-white/90 transition-colors duration-150 ease-calm hover:bg-white/20">
+        className={cn('grid h-8 w-8 place-items-center rounded-full transition-colors duration-150 ease-calm', light ? 'text-[#14161f]/90 hover:bg-black/10' : 'text-white/90 hover:bg-white/20')}>
         <MoreHorizontal size={18} strokeWidth={1.5} />
       </button>
       {open && (

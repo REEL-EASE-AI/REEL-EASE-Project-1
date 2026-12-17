@@ -8,9 +8,11 @@ import { Notice } from '../../components/ui/Notice'
 import { backend } from '../../services'
 import type { AiAction, ChatMessage } from '../../types'
 import { ProposalCard } from './ProposalCard'
+import { TwinAvatar, useTwin } from './twin'
 import { RecordingBar } from './RecordingBar'
 import { formatDay, formatTime } from '../../lib/dates'
 import { cn } from '../../lib/cn'
+import { recognizerCtor, type Recognizer } from '../../lib/speech'
 
 const SUGGESTIONS = [
   { text: 'What do I have today?', icon: CalendarDays },
@@ -29,22 +31,6 @@ function readChat(userId: string): ChatMessage[] {
 }
 
 // Browser dictation (Web Speech API). Only offered where the browser supports it.
-interface Recognizer {
-  lang: string
-  interimResults: boolean
-  continuous: boolean
-  start(): void
-  stop(): void
-  abort(): void
-  onresult: ((e: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null
-  onend: (() => void) | null
-  onerror: ((e: { error?: string }) => void) | null
-}
-type RecognizerCtor = new () => Recognizer
-function recognizerCtor(): RecognizerCtor | null {
-  const w = window as unknown as { SpeechRecognition?: RecognizerCtor; webkitSpeechRecognition?: RecognizerCtor }
-  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null
-}
 
 /**
  * The signed-in chat. It stays mounted while the panel is closed so a conversation (and a reply that
@@ -58,6 +44,7 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt }: {
 }) {
   const { user } = useAuth()
   const store = useStore()
+  const twin = useTwin()
   const assistant = useMemo(() => backend.assistant(user!.id), [user])
   const [messages, setMessages] = useState<ChatMessage[]>(() => readChat(user!.id))
   const [input, setInput] = useState('')
@@ -215,9 +202,9 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt }: {
   return (
     <>
       <header className="flex h-16 shrink-0 items-center gap-3 border-b border-line px-4">
-        <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent text-[13px] font-semibold text-white">AI</span>
+        <TwinAvatar size={36} />
         <div className="min-w-0 flex-1">
-          <h2 className="text-[15px] font-semibold leading-5">TaskFlow AI</h2>
+          <h2 className="truncate text-[15px] font-semibold leading-5">{twin.name}</h2>
           <p className="meta truncate">Your personal assistant</p>
         </div>
         <button onClick={newChat} aria-label="New chat" title="New chat" className={iconBtn}><Plus size={18} strokeWidth={1.5} /></button>
@@ -279,8 +266,8 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt }: {
           <RecordingBar onCancel={cancelDictation} onStop={finishDictation} />
         ) : (
         <form onSubmit={submit} className="flex h-12 items-center gap-1 rounded-full border border-line bg-raised pl-4 pr-1.5 transition-shadow duration-150 ease-calm focus-within:ring-2 focus-within:ring-accent/40">
-          <label htmlFor="chat-input" className="sr-only">Message TaskFlow AI</label>
-          <input ref={field} id="chat-input" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Ask TaskFlow AI" autoComplete="off"
+          <label htmlFor="chat-input" className="sr-only">Message {twin.name}</label>
+          <input ref={field} id="chat-input" value={input} onChange={(e) => setInput(e.target.value)} placeholder={`Ask ${twin.name}`} autoComplete="off"
             className="h-full min-w-0 flex-1 bg-transparent text-[14px] outline-none placeholder:text-ink3" />
           {canDictate && (
             <button type="button" onClick={startDictation} aria-label="Dictate"

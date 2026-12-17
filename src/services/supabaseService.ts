@@ -1,10 +1,11 @@
 import type { PostgrestError } from '@supabase/supabase-js'
-import { supabase } from '../lib/supabase'
+import { arrivedByRecoveryLink, supabase } from '../lib/supabase'
 import type {
   AiAction, Reminder, ScheduleItem, Snapshot, Task, TaskList, User, UserSettings,
 } from '../types'
 import type { AuthService, Backend, DataService } from './types'
 import { ServiceError } from './types'
+import { TERMS_VERSION } from '../lib/terms'
 import { remoteAssistant } from './assistantRemote'
 
 function client() {
@@ -26,7 +27,22 @@ function ok<T>(res: { data: T | null; error: PostgrestError | null }, fallback: 
   return res.data
 }
 
-const toUser = (u: { id: string; email?: string | null; created_at?: string }): User => ({ id: u.id, email: u.email ?? '', created_at: u.created_at })
+// An account that has a password counts as 'email' even if it was first made with a provider, because it can change that password.
+const toUser = (u: {
+  id: string; email?: string | null; created_at?: string
+  app_metadata?: { provider?: string; providers?: string[] }
+  user_metadata?: { terms_version?: string; terms_accepted_at?: string }
+}): User => ({
+  id: u.id, email: u.email ?? '', created_at: u.created_at,
+  provider: u.app_metadata?.providers?.includes('email') ? 'email' : u.app_metadata?.provider,
+  terms_version: u.user_metadata?.terms_version, terms_accepted_at: u.user_metadata?.terms_accepted_at,
+})
+
+// Agreement to the Terms is kept with the account itself, so it exists even before an email is confirmed.
+const termsData = () => ({ terms_version: TERMS_VERSION, terms_accepted_at: new Date().toISOString() })
+
+// Set once the page's reset link has been used, so reloading cannot use it again.
+let recoveryUsed = false
 
 const auth: AuthService = {
   async getUser() {
@@ -37,19 +53,84 @@ const auth: AuthService = {
     const { data } = client().auth.onAuthStateChange((_e, session) => cb(session ? toUser(session.user) : null))
     return () => data.subscription.unsubscribe()
   },
-  async register(email, password) {
-    const { data, error } = await client().auth.signUp({ email, password })
+  async register(email, password, acceptedTerms) {
+    if (!acceptedTerms) throw new ServiceError('Accept the Terms of Service to create an account')
+    const { data, error } = await client().auth.signUp({ email, password, options: { data: termsData() } })
     if (error) {
       if (/registered|exists/i.test(error.message)) throw new ServiceError('An account with this email already exists')
-      throw new ServiceError(error.message)
+      if (/rate|too many|seconds/i.test(error.message)) throw new ServiceError('Too many attempts. Wait a minute and try again')
+      throw new ServiceError('Could not create the account. Check your details and try again')
     }
-    // With email confirmation on, Supabase returns a user without a session.
-    if (!data.session || !data.user) throw new ServiceError('Check your inbox to confirm your email, then sign in')
+    // For an email that already has a confirmed account, Supabase answers with a user that has no identities (and sends nothing).
+    if (data.user && data.user.identities?.length === 0) throw new ServiceError('An account with this email already exists')
+    if (data.session) {
+      // "Confirm email" is off in this project, so there is no code to ask for. Letting the person straight in would skip the check.
+      await client().auth.signOut()
+      throw new ServiceError('Email confirmation is switched off for this project, so no code can be sent. Turn on "Confirm email" in Supabase (Authentication, Providers, Email)')
+    }
+  },
+  async confirmEmail(email, code, humanToken) {
+    // The robot check comes first: Cloudflare confirms the token, using a secret that only the server has.
+    const check = await client().functions.invoke('verify-human', { body: { token: humanToken } })
+    if (check.error || check.data?.ok !== true) throw new ServiceError('The robot check did not pass. Try again', 'human_check_failed')
+    const { data, error } = await client().auth.verifyOtp({ email, token: code, type: 'signup' })
+    if (error || !data.user) {
+      if (/expired|invalid/i.test(error?.message ?? '')) throw new ServiceError('That code is not right or has expired. Check it, or ask for a new one', 'invalid_code')
+      throw new ServiceError('Could not check the code. Try again')
+    }
     return toUser(data.user)
+  },
+  async resendCode(email) {
+    const { error } = await client().auth.resend({ type: 'signup', email })
+    if (error) {
+      if (/rate|seconds|too many/i.test(error.message)) throw new ServiceError('Wait a minute before asking for another code')
+      throw new ServiceError('Could not send a new code. Try again')
+    }
   },
   async login(email, password) {
     const { data, error } = await client().auth.signInWithPassword({ email, password })
+    if (error?.code === 'email_not_confirmed' || /not confirmed/i.test(error?.message ?? '')) {
+      throw new ServiceError('Confirm your email to log in', 'email_not_confirmed')
+    }
     if (error || !data.user) throw new ServiceError('Email or password is incorrect')
+    return toUser(data.user)
+  },
+  async signInWithProvider(provider) {
+    // The provider sends the person back to the log-in page, where the session is picked up and they are let in.
+    const { error } = await client().auth.signInWithOAuth({ provider, options: { redirectTo: `${window.location.origin}/login` } })
+    if (error) throw new ServiceError('Could not start the sign-in. Try again, or use your email and password')
+  },
+  async requestPasswordReset(email) {
+    // Supabase answers the same for an email with no account, which is what we want. The link in the email comes back to /reset-password.
+    const { error } = await client().auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` })
+    if (error) {
+      if (/rate|seconds|too many/i.test(error.message)) throw new ServiceError('Wait a minute before asking for another link')
+      throw new ServiceError('Could not send the link. Check your connection and try again')
+    }
+  },
+  async checkResetLink() {
+    // The link signs the person in by itself, so a good one means a session, and this page having been opened from it.
+    if (!arrivedByRecoveryLink || recoveryUsed) return false
+    const { data } = await client().auth.getSession()
+    return Boolean(data.session)
+  },
+  async resetPassword(newPassword) {
+    if (!arrivedByRecoveryLink || recoveryUsed || !(await client().auth.getSession()).data.session) {
+      throw new ServiceError('This link has expired or was already used. Ask for a new one', 'invalid_link')
+    }
+    const { error } = await client().auth.updateUser({ password: newPassword })
+    if (error) {
+      if (/same|different/i.test(error.message)) throw new ServiceError('Choose a password you have not used before')
+      if (/weak|short|least|characters/i.test(error.message)) throw new ServiceError('That password is too weak. Use at least 8 characters')
+      throw new ServiceError('Could not set the new password. Try again, or ask for a new link')
+    }
+    // The link has done its job: it works once, and the person logs in with the new password.
+    recoveryUsed = true
+    await client().auth.signOut()
+  },
+  async acceptTerms() {
+    const { data, error } = await client().auth.updateUser({ data: termsData() })
+    if (error || !data.user) throw new ServiceError('Could not save your agreement. Check your connection and try again')
     return toUser(data.user)
   },
   async logout() {
@@ -77,11 +158,11 @@ const auth: AuthService = {
 const TASK_COLS = 'id,list_id,text,is_completed,completed_at,due_at,priority,created_at'
 const SCHED_COLS = 'id,title,kind,starts_at,ends_at,task_id,source'
 const REM_COLS = 'id,task_id,title,remind_at,status'
-const SET_COLS = 'display_name,avatar_url,cover_style,browser_notifications,day_start,day_end'
+const SET_COLS = 'display_name,avatar_url,cover_style,twin_name,twin_avatar_url,browser_notifications,day_start,day_end'
 const ACT_COLS = 'id,kind,summary,payload,status,error,created_at'
 
 const DEFAULT_SETTINGS: UserSettings = {
-  display_name: null, avatar_url: null, cover_style: null, browser_notifications: false, day_start: '09:00', day_end: '17:00',
+  display_name: null, avatar_url: null, cover_style: null, twin_name: null, twin_avatar_url: null, browser_notifications: false, day_start: '09:00', day_end: '17:00',
 }
 const hhmm = (t: string) => t.slice(0, 5)
 

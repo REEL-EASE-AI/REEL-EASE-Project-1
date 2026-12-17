@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AlarmClock, Bell, CalendarDays, CircleAlert, Clock, Sparkles, type LucideIcon } from 'lucide-react'
-import { useAuth } from '../../app/AuthProvider'
 import { useStore } from '../../app/DataProvider'
 import { useAssistantUi } from '../../features/ai-assistant/AssistantProvider'
+import { useTwin } from '../../features/ai-assistant/twin'
 import { useNow } from '../../hooks/useNow'
 import { listNameOf } from '../../lib/briefing'
 import { cn } from '../../lib/cn'
@@ -29,20 +29,18 @@ const circle = 'relative grid h-12 w-12 shrink-0 place-items-center rounded-full
  * assistant proposals waiting for approval, reminders that are due, overdue or soon-due tasks and events coming up.
  */
 export function NotificationsBell() {
-  const { user } = useAuth()
   const { tasks, lists, reminders, schedule, actions } = useStore()
   const chat = useAssistantUi()
+  const twin = useTwin()
   const nav = useNavigate()
   const now = useNow(30_000)
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
-  const seenKey = `taskflow.notifications.seen.${user?.id ?? ''}`
-  const [seen, setSeen] = useState(() => localStorage.getItem(seenKey) ?? '')
 
   const items = useMemo(() => {
     const out: Item[] = []
     for (const a of actions.filter((x) => x.status === 'proposed')) {
-      out.push({ key: `a-${a.id}`, icon: Sparkles, tone: 'accent', title: a.summary, sub: 'TaskFlow AI is waiting for your approval', to: 'chat' })
+      out.push({ key: `a-${a.id}`, icon: Sparkles, tone: 'accent', title: a.summary, sub: `${twin.name} is waiting for your approval`, to: 'chat' })
     }
     const dueReminders = reminders.filter((x) => x.status === 'pending' && new Date(x.remind_at).getTime() <= now + DAY)
     // A task that already has a reminder card in the list is not listed a second time.
@@ -62,17 +60,10 @@ export function NotificationsBell() {
       out.push({ key: `e-${e.id}`, icon: CalendarDays, tone: 'accent', title: e.title, sub: `${e.kind === 'block' ? 'Time block' : 'Appointment'} · ${formatDue(e.starts_at)}`, to: '/app/schedule' })
     }
     return out
-  }, [actions, reminders, tasks, schedule, lists, now])
+  }, [actions, reminders, tasks, schedule, lists, now, twin.name])
 
-  const signature = items.map((i) => i.key).join('|')
-  const unseen = items.length > 0 && signature !== seen
-
-  // Opening the card marks what is in it as seen (and so does anything new that arrives while it is open).
-  useEffect(() => {
-    if (!open) return
-    localStorage.setItem(seenKey, signature)
-    setSeen(signature)
-  }, [open, signature, seenKey])
+  // The badge is simply how many things need attention right now, so it only goes away when they are dealt with.
+  const count = items.length
 
   useEffect(() => {
     if (!open) return
@@ -94,9 +85,13 @@ export function NotificationsBell() {
   return (
     <div ref={box} className="relative shrink-0">
       <button onClick={() => setOpen((o) => !o)} aria-haspopup="dialog" aria-expanded={open}
-        aria-label={unseen ? `Notifications, ${items.length} to look at` : 'Notifications'} className={circle}>
+        aria-label={count > 0 ? `Notifications, ${count} to look at` : 'Notifications'} className={circle}>
         <Bell size={18} strokeWidth={1.5} />
-        {unseen && <span className="absolute right-3.5 top-3 h-2 w-2 rounded-full bg-danger" />}
+        {count > 0 && (
+          <span aria-hidden="true" className="tnum absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-danger px-1 text-[11px] font-semibold leading-none text-white">
+            {count > 9 ? '9+' : count}
+          </span>
+        )}
       </button>
 
       {open && (
@@ -131,9 +126,6 @@ export function NotificationsBell() {
             </ul>
           )}
 
-          <div className="border-t border-line px-4 py-2.5">
-            <button onClick={() => go('/app/settings')} className="text-[13px] font-semibold text-accent hover:underline">Notification settings</button>
-          </div>
         </div>
       )}
     </div>

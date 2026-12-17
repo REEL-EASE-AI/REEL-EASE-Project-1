@@ -7,6 +7,8 @@ import { AppShell } from '../components/layout/AppShell'
 import { LandingPage } from '../features/landing/LandingPage'
 import { LoginPage } from '../features/auth/LoginPage'
 import { RegisterPage } from '../features/auth/RegisterPage'
+import { ResetPasswordPage } from '../features/auth/ResetPasswordPage'
+import { TermsPage } from '../features/legal/TermsPage'
 import { DashboardPage } from '../features/dashboard/DashboardPage'
 import { TasksPage } from '../features/tasks/TasksPage'
 import { SchedulePage } from '../features/schedule/SchedulePage'
@@ -21,6 +23,9 @@ export function App() {
         <AssistantProvider>
         <Routes>
           <Route path="/" element={<LandingPage />} />
+          <Route path="/terms" element={<TermsPage />} />
+          {/* Where the link in the reset email lands. Not under the signed-out or signed-in guards: the link may sign the person in for a moment. */}
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route element={<PublicOnlyRoute />}>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
