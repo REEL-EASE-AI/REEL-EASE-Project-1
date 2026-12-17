@@ -2,6 +2,10 @@ import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach } from 'vitest'
 import { cleanup } from '@testing-library/react'
 
+// Unit tests run against the local demo backend even when a local `.env` is configured.
+import.meta.env.VITE_SUPABASE_URL = ''
+import.meta.env.VITE_SUPABASE_ANON_KEY = ''
+
 // Newer Node versions define a global `localStorage` that shadows jsdom's. Use a plain in-memory one.
 class MemoryStorage implements Storage {
   private m = new Map<string, string>()
