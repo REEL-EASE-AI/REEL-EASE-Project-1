@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Logo } from '../../components/ui/Logo'
+import hero from '../../assets/auth-hero.png'
 
 export function AuthLayout({ title, sub, children, footer }: { title: string; sub: string; children: ReactNode; footer: ReactNode }) {
   return (
@@ -11,38 +12,18 @@ export function AuthLayout({ title, sub, children, footer }: { title: string; su
           <h1 className="text-[34px] font-semibold leading-[1.15]">{title}</h1>
           <p className="mt-2 text-ink2">{sub}</p>
           <div className="mt-8">{children}</div>
-          <p className="mt-6 text-[14px] text-ink2">{footer}</p>
+          <p className="mt-6 text-center text-[14px] text-ink2">{footer}</p>
         </div>
       </div>
-      <aside aria-hidden="true" className="relative hidden overflow-hidden border-l border-line bg-raised lg:block">
-        <div className="absolute inset-x-12 top-1/2 -translate-y-1/2">
-          <NotebookSample />
-        </div>
+      <aside aria-hidden="true" className="relative hidden overflow-hidden border-l border-line bg-raised lg:sticky lg:top-0 lg:block lg:h-screen lg:self-start">
+        {/* The panel is always exactly the height of the window, however tall the form beside it is (the log-in form is
+            taller than the sign-up one), so the picture looks the same on both pages. It fills the panel edge to edge:
+            it is scaled, never stretched, until it covers the panel, and what overflows is cropped from the right (and
+            from top and bottom equally on a wide, short window), so the headline on the left stays. The panel is half
+            the window wide, so its shape changes with the screen. Lazy, so phones (where it is hidden) never download it. */}
+        <img src={hero} alt="" width={1409} height={1116} loading="lazy" decoding="async"
+          className="absolute inset-0 h-full w-full object-cover object-left" />
       </aside>
-    </div>
-  )
-}
-
-/** A static page from the notebook: ruled lines, a plan, a pen-stroke check. */
-function NotebookSample() {
-  const rows = [
-    { t: '9:00', x: 'Pricing page copy', done: true },
-    { t: '11:30', x: 'Send invoice to Marlow Studio', done: false },
-    { t: '13:00', x: 'Dentist', done: false },
-    { t: '15:30', x: 'Call Sandra about Friday', done: false },
-  ]
-  return (
-    <div className="mx-auto max-w-[440px] rounded-panel border border-line bg-card p-8 shadow-float">
-      <p className="meta">Thursday</p>
-      <p className="mt-1 text-[22px] font-semibold leading-8">Four things today</p>
-      <ul className="ruled mt-6">
-        {rows.map((r) => (
-          <li key={r.x} className="flex h-12 items-center gap-4">
-            <span className="meta w-10">{r.t}</span>
-            <span className={r.done ? 'text-ink3 line-through' : ''}>{r.x}</span>
-          </li>
-        ))}
-      </ul>
     </div>
   )
 }

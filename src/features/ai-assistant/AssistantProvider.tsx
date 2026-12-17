@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useAuth } from '../../app/AuthProvider'
 import { useStore } from '../../app/DataProvider'
@@ -6,6 +6,7 @@ import { AssistantMark, type Mood } from '../../components/ui/AssistantMark'
 import { cn } from '../../lib/cn'
 import { ChatPanel } from './ChatPanel'
 import { useTwin } from './twin'
+import { setWakeOn, useWakeOn, useWakeWord } from './wake'
 
 interface AssistantUi {
   isOpen: boolean
@@ -158,7 +159,7 @@ function useDraggableSpot(button: RefObject<HTMLButtonElement>) {
 }
 
 function Bubble({ pendingPrompt, clearPrompt }: { pendingPrompt: string | null; clearPrompt: () => void }) {
-  const { user, loading, needsTerms } = useAuth()
+  const { user, loading, needsTerms, holding } = useAuth()
   const { isOpen, close, open } = useAssistantUi()
   const { pathname } = useLocation()
   const inApp = pathname.startsWith('/app')
@@ -168,6 +169,26 @@ function Bubble({ pendingPrompt, clearPrompt }: { pendingPrompt: string | null; 
   const wide = useMedia('(min-width: 640px)') // from here the chat is a window; below it fills the screen
   const panel = useRef<HTMLElement>(null)
   const twin = useTwin()
+
+  // Calling the twin by name. If the person turned this on (in Settings), it listens while the page is open and the chat is
+  // not, and when it hears its name the gradient ring comes out round the button for a few seconds. It never opens the chat:
+  // that only happens when the person presses the button.
+  const [wakeOn] = useWakeOn(user?.id)
+  const visible = usePageVisible()
+  const [called, setCalled] = useState(false)
+  const callTimer = useRef<ReturnType<typeof setTimeout>>()
+  useWakeWord({
+    active: wakeOn && Boolean(user) && !needsTerms && !holding && !isOpen && visible,
+    name: twin.name,
+    onHeard: () => {
+      setCalled(true)
+      clearTimeout(callTimer.current)
+      callTimer.current = setTimeout(() => setCalled(false), CALL_MS)
+    },
+    onBlocked: () => { if (user) setWakeOn(user.id, false) },
+  })
+  useEffect(() => () => clearTimeout(callTimer.current), [])
+  useEffect(() => { if (isOpen) setCalled(false) }, [isOpen])
 
   // Pressing anywhere outside the open chat (and outside its button, which toggles it) closes it.
   useEffect(() => {
@@ -186,7 +207,7 @@ function Bubble({ pendingPrompt, clearPrompt }: { pendingPrompt: string | null; 
   useEffect(() => { if ((!user && !loading) || needsTerms) close() }, [user, loading, needsTerms, close])
 
   // Nor before they have agreed to the Terms of Service: the accept screen is all they see.
-  if (loading || !user || needsTerms) return null
+  if (loading || !user || needsTerms || holding) return null
 
   // Until the user moves it, the button sits bottom right (above the mobile tab bar inside the app).
   const fabPos = inApp ? 'bottom-[72px] lg:bottom-6' : 'bottom-5'
@@ -219,11 +240,25 @@ function Bubble({ pendingPrompt, clearPrompt }: { pendingPrompt: string | null; 
           dragging ? 'cursor-grabbing scale-105' : 'cursor-grab transition-[transform,background-color] duration-150 ease-calm hover:scale-105 hover:bg-accent-hover active:scale-95',
           !at && cn('right-5 sm:right-6', fabPos),
         )}>
-        {isOpen && <span aria-hidden="true" className="assistant-ring pointer-events-none absolute -inset-[7px] rounded-full" />}
+        {(isOpen || called) && <span aria-hidden="true" className={cn('assistant-ring pointer-events-none absolute -inset-[7px] rounded-full', !isOpen && 'assistant-ring-call')} />}
         <FabFace target={fab} petted={petted || dragging} />
         {!isOpen && <WaitingDot />}
       </button>
+      {/* Said aloud to screen readers: the ring is only a picture. */}
+      <p role="status" className="sr-only">{called && !isOpen ? `${twin.name} heard you. Press its button to open the chat.` : ''}</p>
     </div>
+  )
+}
+
+/** How long the ring stays out after the name is heard, if the button is not pressed. */
+const CALL_MS = 8000
+
+/** Whether this tab is the one being looked at. Nothing listens in a tab in the background. */
+function usePageVisible(): boolean {
+  return useSyncExternalStore(
+    (cb) => { document.addEventListener('visibilitychange', cb); return () => document.removeEventListener('visibilitychange', cb) },
+    () => document.visibilityState === 'visible',
+    () => true,
   )
 }
 

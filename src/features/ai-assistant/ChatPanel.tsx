@@ -12,6 +12,7 @@ import { TwinAvatar, useTwin } from './twin'
 import { RecordingBar } from './RecordingBar'
 import { formatDay, formatTime } from '../../lib/dates'
 import { cn } from '../../lib/cn'
+import { recognizerCtor, type Recognizer } from '../../lib/speech'
 
 const SUGGESTIONS = [
   { text: 'What do I have today?', icon: CalendarDays },
@@ -30,22 +31,6 @@ function readChat(userId: string): ChatMessage[] {
 }
 
 // Browser dictation (Web Speech API). Only offered where the browser supports it.
-interface Recognizer {
-  lang: string
-  interimResults: boolean
-  continuous: boolean
-  start(): void
-  stop(): void
-  abort(): void
-  onresult: ((e: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null
-  onend: (() => void) | null
-  onerror: ((e: { error?: string }) => void) | null
-}
-type RecognizerCtor = new () => Recognizer
-function recognizerCtor(): RecognizerCtor | null {
-  const w = window as unknown as { SpeechRecognition?: RecognizerCtor; webkitSpeechRecognition?: RecognizerCtor }
-  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null
-}
 
 /**
  * The signed-in chat. It stays mounted while the panel is closed so a conversation (and a reply that

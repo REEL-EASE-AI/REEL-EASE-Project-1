@@ -10,10 +10,16 @@ interface AuthState {
   mode: 'supabase' | 'demo'
   /** Signed in, but has not yet agreed to the current Terms of Service. */
   needsTerms: boolean
+  /** True while the sign-up panel is still playing its finishing animation: the person is signed in but not yet moved on. */
+  holding: boolean
+  holdRedirect(on: boolean): void
   login(email: string, password: string): Promise<void>
   /** Creates the account and emails a code. Nobody is signed in until confirmEmail succeeds. */
   register(email: string, password: string, acceptedTerms: boolean): Promise<void>
   confirmEmail(email: string, code: string, humanToken: string): Promise<void>
+  requestPasswordReset(email: string): Promise<void>
+  checkResetLink(token: string | null): Promise<boolean>
+  resetPassword(newPassword: string, token: string | null): Promise<void>
   resendCode(email: string): Promise<void>
   logout(): Promise<void>
   acceptTerms(): Promise<void>
@@ -26,6 +32,7 @@ const Ctx = createContext<AuthState | null>(null)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
+  const [holding, setHolding] = useState(false)
 
   useEffect(() => {
     let live = true
@@ -47,15 +54,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     loading,
     mode: backend.mode,
     needsTerms: Boolean(user) && user?.terms_version !== TERMS_VERSION,
+    holding,
+    holdRedirect: setHolding,
     async login(email, password) { setUser(await backend.auth.login(email, password)) },
     register: (email, password, acceptedTerms) => backend.auth.register(email, password, acceptedTerms),
     async confirmEmail(email, code, humanToken) { setUser(await backend.auth.confirmEmail(email, code, humanToken)) },
     resendCode: (email) => backend.auth.resendCode(email),
+    requestPasswordReset: (email) => backend.auth.requestPasswordReset(email),
+    checkResetLink: (token) => backend.auth.checkResetLink(token),
+    resetPassword: (newPassword, token) => backend.auth.resetPassword(newPassword, token),
     async logout() { await backend.auth.logout(); setUser(null) },
     async acceptTerms() { setUser(await backend.auth.acceptTerms()) },
     signInWithProvider: (provider) => backend.auth.signInWithProvider(provider),
     changePassword: (current, next) => backend.auth.changePassword(current, next),
-  }), [user, loading])
+  }), [user, loading, holding])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

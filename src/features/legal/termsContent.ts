@@ -3,8 +3,6 @@ export type Block = string | { list: string[] } | { table: { head: [string, stri
 export interface Section { title: string; blocks: Block[] }
 
 /** The text of "TaskFlow AI - Terms of Service.pdf" (ReelEase, last updated 16 December 2026). */
-export const TERMS_EYEBROW = 'TaskFlow AI — Prototype legal documentation'
-
 export const TERMS_DETAILS: Array<[string, string]> = [
   ['Product', 'TaskFlow AI'],
   ['Project', 'African Technology Forum (ATF) AI Challenge'],
@@ -13,11 +11,6 @@ export const TERMS_DETAILS: Array<[string, string]> = [
 
 export const TERMS_INTRO =
   'Please read these Terms of Service carefully before creating an account or using TaskFlow AI. This document governs the prototype and challenge-evaluation version of the application and does not represent an established commercial service or a registered corporate entity.'
-
-export const TERMS_END = {
-  title: 'END OF TERMS OF SERVICE',
-  note: 'Issued for prototype testing and ATF AI Challenge evaluation only. Does not constitute an offer of commercial service or representation of an incorporated legal entity.',
-}
 
 export const TERMS_SECTIONS: Section[] = [
   {

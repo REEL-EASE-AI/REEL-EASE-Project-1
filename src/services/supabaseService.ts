@@ -1,5 +1,5 @@
 import type { PostgrestError } from '@supabase/supabase-js'
-import { supabase } from '../lib/supabase'
+import { arrivedByRecoveryLink, supabase } from '../lib/supabase'
 import type {
   AiAction, Reminder, ScheduleItem, Snapshot, Task, TaskList, User, UserSettings,
 } from '../types'
@@ -40,6 +40,9 @@ const toUser = (u: {
 
 // Agreement to the Terms is kept with the account itself, so it exists even before an email is confirmed.
 const termsData = () => ({ terms_version: TERMS_VERSION, terms_accepted_at: new Date().toISOString() })
+
+// Set once the page's reset link has been used, so reloading cannot use it again.
+let recoveryUsed = false
 
 const auth: AuthService = {
   async getUser() {
@@ -96,6 +99,34 @@ const auth: AuthService = {
     // The provider sends the person back to the log-in page, where the session is picked up and they are let in.
     const { error } = await client().auth.signInWithOAuth({ provider, options: { redirectTo: `${window.location.origin}/login` } })
     if (error) throw new ServiceError('Could not start the sign-in. Try again, or use your email and password')
+  },
+  async requestPasswordReset(email) {
+    // Supabase answers the same for an email with no account, which is what we want. The link in the email comes back to /reset-password.
+    const { error } = await client().auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` })
+    if (error) {
+      if (/rate|seconds|too many/i.test(error.message)) throw new ServiceError('Wait a minute before asking for another link')
+      throw new ServiceError('Could not send the link. Check your connection and try again')
+    }
+  },
+  async checkResetLink() {
+    // The link signs the person in by itself, so a good one means a session, and this page having been opened from it.
+    if (!arrivedByRecoveryLink || recoveryUsed) return false
+    const { data } = await client().auth.getSession()
+    return Boolean(data.session)
+  },
+  async resetPassword(newPassword) {
+    if (!arrivedByRecoveryLink || recoveryUsed || !(await client().auth.getSession()).data.session) {
+      throw new ServiceError('This link has expired or was already used. Ask for a new one', 'invalid_link')
+    }
+    const { error } = await client().auth.updateUser({ password: newPassword })
+    if (error) {
+      if (/same|different/i.test(error.message)) throw new ServiceError('Choose a password you have not used before')
+      if (/weak|short|least|characters/i.test(error.message)) throw new ServiceError('That password is too weak. Use at least 8 characters')
+      throw new ServiceError('Could not set the new password. Try again, or ask for a new link')
+    }
+    // The link has done its job: it works once, and the person logs in with the new password.
+    recoveryUsed = true
+    await client().auth.signOut()
   },
   async acceptTerms() {
     const { data, error } = await client().auth.updateUser({ data: termsData() })

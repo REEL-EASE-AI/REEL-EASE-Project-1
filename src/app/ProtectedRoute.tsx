@@ -15,8 +15,9 @@ export function ProtectedRoute() {
 }
 
 export function PublicOnlyRoute() {
-  const { user, loading } = useAuth()
+  const { user, loading, holding } = useAuth()
   if (loading) return <div className="grid min-h-screen place-items-center"><Spinner /></div>
-  if (user) return <Navigate to="/app" replace />
+  // Held back while the sign-up panel finishes its animation, then it sends the person on itself.
+  if (user && !holding) return <Navigate to="/app" replace />
   return <Outlet />
 }

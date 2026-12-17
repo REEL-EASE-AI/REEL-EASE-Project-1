@@ -1,4 +1,4 @@
-import { TERMS_END, TERMS_INTRO, TERMS_SECTIONS, type Block } from './termsContent'
+import { TERMS_INTRO, TERMS_SECTIONS, type Block } from './termsContent'
 
 function BlockView({ block }: { block: Block }) {
   if (typeof block === 'string') return <p>{block}</p>
@@ -36,10 +36,6 @@ export function TermsDocument() {
           </div>
         </section>
       ))}
-      <div className="border-t border-line pt-6 text-center">
-        <p className="text-[13px] font-semibold tracking-wide text-ink">{TERMS_END.title}</p>
-        <p className="mt-2 text-[13px] leading-6 text-ink3">{TERMS_END.note}</p>
-      </div>
     </div>
   )
 }

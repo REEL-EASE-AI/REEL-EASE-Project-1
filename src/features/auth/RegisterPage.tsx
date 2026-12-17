@@ -5,6 +5,7 @@ import { Button } from '../../components/ui/Button'
 import { Checkbox } from '../../components/ui/Checkbox'
 import { Field } from '../../components/ui/Field'
 import { Notice } from '../../components/ui/Notice'
+import { useTermsAgreed } from '../../lib/termsConsent'
 import { checkEmail, checkPassword } from '../../lib/validation'
 import { AuthLayout } from './AuthLayout'
 import { ConfirmEmailDialog } from './ConfirmEmailDialog'
@@ -16,7 +17,8 @@ export function RegisterPage() {
   const [password, setPassword] = useState('')
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({})
   const [formError, setFormError] = useState<string | null>(null)
-  const [agreed, setAgreed] = useState(false)
+  // The same tick as the one at the end of the Terms page, which opens in another tab.
+  const [agreed, setAgreed] = useTermsAgreed()
   const [confirming, setConfirming] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const closeConfirm = useCallback(() => setConfirming(null), [])
@@ -57,7 +59,7 @@ export function RegisterPage() {
         </div>
         <Button type="submit" size="lg" className="w-full" disabled={busy || !agreed}>{busy ? 'Creating account' : 'Create account'}</Button>
       </form>
-      {confirming && <ConfirmEmailDialog email={confirming} onClose={closeConfirm} onDone={() => nav('/app', { replace: true })} />}
+      {confirming && <ConfirmEmailDialog email={confirming} onClose={closeConfirm} onDone={() => { setAgreed(false); nav('/app', { replace: true }) }} />}
     </AuthLayout>
   )
 }

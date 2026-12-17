@@ -14,16 +14,17 @@ test('visitor is redirected, then registers, creates a list and a task, and keep
   await page.getByRole('checkbox', { name: /Terms of Service/ }).click()
   await page.getByRole('button', { name: 'Create account' }).click()
 
-  // Then the emailed code (demo mode prints it on screen), then the robot check. Nobody is in the app before both.
-  const panel = page.getByRole('dialog', { name: 'Confirm your email' })
+  // Then the emailed code (demo mode prints it on screen). Nobody is in the app before it is right.
+  const panel = page.getByRole('dialog', { name: 'Verify your account' })
   await expect(panel).toBeVisible()
   await expect(page).toHaveURL(/\/register$/)
   const code = (await panel.getByText(/Your code is/).textContent())?.match(/\d{6}/)?.[0]
   expect(code).toBeTruthy()
-  await panel.getByLabel('6-digit code').fill(code!)
-  await panel.getByRole('button', { name: 'Continue' }).click()
+  await panel.getByLabel('6-digit code').fill(code!) // the sixth digit starts the check by itself
+  // The panel checks the code, accepts it and finishes its animation. The page does not move on until Continue.
+  await expect(page.getByRole('heading', { name: 'Verified successfully' })).toBeVisible({ timeout: 20000 })
   await expect(page).toHaveURL(/\/register$/)
-  await page.getByRole('checkbox', { name: /not a robot/i }).click()
+  await page.getByRole('button', { name: 'Continue' }).click()
   await expect(page).toHaveURL(/\/app$/)
 
   await page.goto('/app/tasks')

@@ -1,16 +1,21 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { LoaderCircle, Pencil } from 'lucide-react'
+import { useAuth } from '../../app/AuthProvider'
 import { useStore } from '../../app/DataProvider'
 import { Button } from '../../components/ui/Button'
 import { Field } from '../../components/ui/Field'
 import { Notice } from '../../components/ui/Notice'
+import { Switch } from '../../components/ui/Switch'
 import { useAction } from '../../hooks/useAction'
 import { AVATAR_ACCEPT, fileToAvatar } from '../../lib/avatarImage'
+import { MIN_WAKE_LENGTH } from '../../lib/wakeWord'
+import { useWakeOn, useWakeStatus, wakeSupported } from '../ai-assistant/wake'
 import { DEFAULT_TWIN_NAME, TWIN_NAME_MAX, TwinAvatar, useTwin } from '../ai-assistant/twin'
 
 /** "Your Twin": what the user calls their assistant, and the picture it wears. Both are kept until the user changes them. */
 export function YourTwin() {
   const { saveSettings } = useStore()
+  const { user } = useAuth()
   const { name: shownName, custom, avatar } = useTwin()
   const savedName = custom ? shownName : ''
   const [name, setName] = useState(savedName)
@@ -27,6 +32,17 @@ export function YourTwin() {
   }, [note])
 
   const changed = name.trim() !== savedName
+
+  // Answering to its name is a choice made on each device: it uses the microphone.
+  const [wakeOn, setWake] = useWakeOn(user?.id)
+  const wakeStatus = useWakeStatus()
+  const canListen = wakeSupported()
+  const tooShort = shownName.replace(/[^\p{L}\p{N}]/gu, '').length < MIN_WAKE_LENGTH
+  const wakeNote = !canListen ? 'This browser cannot listen for speech. Chrome or Edge can.'
+    : tooShort ? `Choose a name of at least ${MIN_WAKE_LENGTH} letters to use this.`
+      : wakeStatus === 'blocked' && !wakeOn ? 'The microphone is blocked. Allow it for this site in your browser, then turn this on again.'
+        : wakeStatus === 'trouble' && wakeOn ? 'Listening stopped after errors. Turn this off and on again.'
+          : "Listens only while TaskFlow is open, using your browser's speech recognition. Saying the name only brings out its ring; the chat opens when you press the button."
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -83,6 +99,14 @@ export function YourTwin() {
             {note && <span role="status" className="text-[13px] text-accent">{note}</span>}
           </div>
         </form>
+      </div>
+
+      <div className="mt-6 flex items-start justify-between gap-4 border-t border-line pt-5">
+        <div className="min-w-0">
+          <p className="text-[14px]">Respond when I say its name</p>
+          <p className="meta mt-0.5">{wakeNote}</p>
+        </div>
+        <Switch label={`Respond when I say ${shownName}`} checked={wakeOn} disabled={!canListen || tooShort} onChange={setWake} />
       </div>
 
       {(rename.error || photo.error) && <div className="mt-4"><Notice tone="error">{rename.error ?? photo.error}</Notice></div>}

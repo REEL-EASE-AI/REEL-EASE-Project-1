@@ -103,7 +103,8 @@ describe('profile and settings (demo backend)', () => {
     expect(within(card).getByRole('heading', { name: 'Notifications' })).toBeInTheDocument()
     expect(within(card).getByRole('switch', { name: 'Browser notifications' })).toBeInTheDocument()
     expect(within(card).getByRole('heading', { name: 'Appearance' })).toBeInTheDocument()
-    expect(within(card).getByRole('button', { name: /dark/i })).toBeInTheDocument()
+    const theme = within(card).getByRole('radiogroup', { name: 'Theme' })
+    expect(within(theme).getAllByRole('radio').map((r) => r.textContent)).toEqual(['System', 'Dark', 'Light'])
   })
 
   it('keeps a profile picture until the user picks another one', async () => {
@@ -190,4 +191,32 @@ describe('profile and settings (demo backend)', () => {
     expect(await within(twin).findByText('Back to TaskFlow AI')).toBeInTheDocument()
     expect((await backend.data(me.id).load()).settings.twin_name).toBeNull()
   })
+
+  it('answering to the twin\'s name is off until the user turns it on, per device', async () => {
+    const user = userEvent.setup()
+    class Rec { continuous = false; interimResults = false; lang = ''; onresult = null; onend = null; onerror = null; start() {} stop() {} abort() {} }
+    ;(window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition = Rec
+    const me = await setup()
+    const panel = screen.getByRole('region', { name: 'Your Twin' })
+    const sw = within(panel).getByRole('switch', { name: 'Respond when I say TaskFlow AI' })
+    expect(sw).toHaveAttribute('aria-checked', 'false')
+    expect(localStorage.getItem(`taskflow.wake.${me.id}`)).toBeNull()
+    expect(within(panel).getByText(/Listens only while TaskFlow is open/)).toBeInTheDocument()
+    await user.click(sw)
+    expect(sw).toHaveAttribute('aria-checked', 'true')
+    expect(localStorage.getItem(`taskflow.wake.${me.id}`)).toBe('on')
+    await user.click(sw)
+    expect(sw).toHaveAttribute('aria-checked', 'false')
+    expect(localStorage.getItem(`taskflow.wake.${me.id}`)).toBeNull()
+    delete (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition
+  })
+
+  it('says so, and cannot be turned on, where the browser has no speech recognition', async () => {
+    delete (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition
+    await setup()
+    const panel = screen.getByRole('region', { name: 'Your Twin' })
+    expect(within(panel).getByRole('switch', { name: 'Respond when I say TaskFlow AI' })).toBeDisabled()
+    expect(within(panel).getByText(/cannot listen for speech/)).toBeInTheDocument()
+  })
+
 })

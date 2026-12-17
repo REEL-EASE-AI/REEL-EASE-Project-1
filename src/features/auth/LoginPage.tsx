@@ -8,6 +8,7 @@ import { checkEmail, checkPassword } from '../../lib/validation'
 import { DEMO_EMAIL, DEMO_PASSWORD } from '../../services/demoService'
 import { AuthLayout } from './AuthLayout'
 import { ConfirmEmailDialog } from './ConfirmEmailDialog'
+import { ResetPasswordDialog } from './ResetPasswordDialog'
 import { SocialButtons } from './SocialButtons'
 import { ServiceError } from '../../services/types'
 
@@ -32,6 +33,8 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false)
   const [confirming, setConfirming] = useState<string | null>(null)
   const closeConfirm = useCallback(() => setConfirming(null), [])
+  const [resetting, setResetting] = useState(false)
+  const closeReset = useCallback(() => setResetting(false), [])
 
   const go = (path?: string) => nav((loc.state as { from?: string } | null)?.from ?? path ?? '/app', { replace: true })
 
@@ -70,6 +73,9 @@ export function LoginPage() {
         {formError && <Notice tone="error">{formError}</Notice>}
         <Field label="Email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} error={errors.email} />
         <Field label="Password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} error={errors.password} />
+        <div className="-mt-2">
+          <button type="button" onClick={() => setResetting(true)} className="text-[13px] font-medium text-accent hover:underline">Forgot password?</button>
+        </div>
         <Button type="submit" size="lg" className="w-full" disabled={busy}>{busy ? 'Signing in' : 'Log in'}</Button>
       </form>
       <SocialButtons disabled={busy} />
@@ -84,6 +90,7 @@ export function LoginPage() {
         </div>
       )}
       {confirming && <ConfirmEmailDialog email={confirming} onClose={closeConfirm} onDone={() => go()} />}
+      {resetting && <ResetPasswordDialog initialEmail={email} onClose={closeReset} />}
     </AuthLayout>
   )
 }

@@ -26,6 +26,28 @@ const publicUser = (u: StoredUser): User => ({
 })
 const MUST_ACCEPT = 'Accept the Terms of Service to create an account'
 
+// Links for forgotten passwords: a long random token in the link, one per email, good for an hour and for one use.
+// Only an email that has an account gets one. Demo mode has no mail server, so the panel shows the link on screen and says so.
+const RESET_KEY = 'taskflow.demo.resets'
+const RESET_LIFETIME_MS = 60 * 60 * 1000
+interface Reset { email: string; expires: number }
+function readResets(): Record<string, Reset> {
+  try {
+    return JSON.parse(localStorage.getItem(RESET_KEY) ?? '{}')
+  } catch {
+    return {}
+  }
+}
+const writeResets = (r: Record<string, Reset>) => localStorage.setItem(RESET_KEY, JSON.stringify(r))
+const newToken = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('')
+
+/** The link that would have been emailed, for the demo panel to show. Null if the email has no account, or the link was used or has expired. */
+export function peekDemoResetLink(email: string): string | null {
+  const key = email.trim().toLowerCase()
+  const found = Object.entries(readResets()).find(([, r]) => r.email === key && Date.now() <= r.expires)
+  return found ? `${window.location.origin}/reset-password?token=${found[0]}` : null
+}
+
 // Accounts that have signed up but not yet entered their emailed code. They cannot log in until they do.
 const PENDING_KEY = 'taskflow.demo.pending'
 const CODE_LIFETIME_MS = 10 * 60 * 1000
@@ -45,21 +67,6 @@ const pendingKey = (email: string) => email.trim().toLowerCase()
 function newCode(): string {
   const n = crypto.getRandomValues(new Uint32Array(1))[0] % 10 ** CODE_LENGTH
   return String(n).padStart(CODE_LENGTH, '0')
-}
-
-// Demo mode has no server that could check a robot test, so the check here is a local stand-in. It is labelled as such on screen.
-const HUMAN_LIFETIME_MS = 5 * 60 * 1000
-const humanTokens = new Map<string, number>()
-/** Called by the demo robot check when the person passes it. Returns a one-use token, valid for five minutes. */
-export function issueDemoHumanToken(): string {
-  const token = `demo-human-${crypto.randomUUID()}`
-  humanTokens.set(token, Date.now() + HUMAN_LIFETIME_MS)
-  return token
-}
-function spendHumanToken(token: string): boolean {
-  const expires = humanTokens.get(token)
-  humanTokens.delete(token)
-  return expires !== undefined && Date.now() <= expires
 }
 
 /**
@@ -164,8 +171,8 @@ const auth: AuthService = {
     // Signing up again with the same email before confirming simply starts over with the new details.
     writePending({ ...readPending(), [pendingKey(email)]: { user, code: newCode(), expires: Date.now() + CODE_LIFETIME_MS, wrong: 0 } })
   },
-  async confirmEmail(email, code, humanToken) {
-    if (!spendHumanToken(humanToken)) throw new ServiceError('The robot check did not pass. Try again', 'human_check_failed')
+  async confirmEmail(email, code) {
+    // No robot check here: there is no server to run one. Only the online version has it.
     const all = readPending()
     const key = pendingKey(email)
     const p = all[key]
@@ -212,6 +219,35 @@ const auth: AuthService = {
     const pub = publicUser(u)
     emit(pub)
     return pub
+  },
+  async requestPasswordReset(email) {
+    await ensureDemoUser()
+    const key = email.trim().toLowerCase()
+    if (!readUsers().some((u) => u.email.toLowerCase() === key)) return // nothing is made, and nothing says so
+    // Asking again replaces the link: an older one stops working.
+    const kept = Object.fromEntries(Object.entries(readResets()).filter(([, r]) => r.email !== key))
+    writeResets({ ...kept, [newToken()]: { email: key, expires: Date.now() + RESET_LIFETIME_MS } })
+  },
+  async checkResetLink(token) {
+    const r = token ? readResets()[token] : undefined
+    return Boolean(r) && Date.now() <= r!.expires
+  },
+  async resetPassword(newPassword, token) {
+    const all = readResets()
+    const r = token ? all[token] : undefined
+    if (!token || !r || Date.now() > r.expires) throw new ServiceError('This link has expired or was already used. Ask for a new one', 'invalid_link')
+    if (newPassword.length < 8) throw new ServiceError('Use at least 8 characters')
+    const users = readUsers()
+    const me = users.find((u) => u.email.toLowerCase() === r.email)
+    if (!me) throw new ServiceError('This link has expired or was already used. Ask for a new one', 'invalid_link')
+    me.hash = await hash(newPassword)
+    try {
+      localStorage.setItem(USERS_KEY, JSON.stringify(users))
+    } catch {
+      throw new ServiceError('Could not save: browser storage is full or blocked')
+    }
+    delete all[token]
+    writeResets(all) // the link is spent
   },
   async acceptTerms() {
     const users = readUsers()

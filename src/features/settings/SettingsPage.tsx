@@ -3,7 +3,7 @@ import { useAuth } from '../../app/AuthProvider'
 import { useStore } from '../../app/DataProvider'
 import { Notice } from '../../components/ui/Notice'
 import { Switch } from '../../components/ui/Switch'
-import { ThemeToggle } from '../../components/ui/ThemeToggle'
+import { ThemeList } from '../../components/ui/ThemeList'
 import { useAction } from '../../hooks/useAction'
 import { AccountSecurity } from './AccountSecurity'
 import { MyLists } from './MyLists'
@@ -47,7 +47,7 @@ export function SettingsPage() {
 
           <div className="mt-5 border-t border-line pt-5">
             <h2 className="text-[15px] font-semibold">Appearance</h2>
-            <div className="mt-3"><ThemeToggle /></div>
+            <div className="mt-3"><ThemeList /></div>
           </div>
         </section>
 
