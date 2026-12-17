@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { AlarmClock, ArrowDown, ArrowUp, CalendarDays, CalendarRange, History, ListOrdered, Mic, Plus, X } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { AlarmClock, ArrowDown, ArrowUp, CalendarDays, CalendarRange, History, ListOrdered, Mic, Plus, Square, Volume2, X } from 'lucide-react'
 import { useAuth } from '../../app/AuthProvider'
 import { useStore } from '../../app/DataProvider'
 import { Button } from '../../components/ui/Button'
 import { Dialog } from '../../components/ui/Dialog'
 import { Notice } from '../../components/ui/Notice'
-import { backend } from '../../services'
+import { backend, ServiceError } from '../../services'
 import type { AiAction, ChatMessage } from '../../types'
 import { ProposalCard } from './ProposalCard'
 import { TWIN, TwinAvatar } from './twin'
@@ -13,6 +14,10 @@ import { RecordingBar } from './RecordingBar'
 import { formatDay, formatTime } from '../../lib/dates'
 import { cn } from '../../lib/cn'
 import { recognizerCtor, type Recognizer } from '../../lib/speech'
+import { blockedReason, decide, recognitionLang, spokenLang, useOraAccount, useOraDevice, useOraSaver } from '../ora/oraSettings'
+import { processDictation } from '../ora/dictation'
+import { canSpeak, playCue, speak, stopSpeaking, useSpeaking } from '../ora/voice'
+import { CHAT_CLEARED, archiveChat, loadChat, saveChat } from './chatMemory'
 
 const SUGGESTIONS = [
   { text: 'What do I have today?', icon: CalendarDays },
@@ -20,21 +25,14 @@ const SUGGESTIONS = [
   { text: 'What should I work on first?', icon: ListOrdered },
   { text: 'Help me plan my week', icon: CalendarRange },
 ]
-const KEY = 'taskflow.chat'
-
-function readChat(userId: string): ChatMessage[] {
-  try {
-    return JSON.parse(sessionStorage.getItem(`${KEY}.${userId}`) ?? '[]')
-  } catch {
-    return []
-  }
-}
-
-// Browser dictation (Web Speech API). Only offered where the browser supports it.
 
 /**
  * The signed-in chat. It stays mounted while the panel is closed so a conversation (and a reply that
  * is still on its way) is never lost when you close the bubble or move between pages.
+ *
+ * ORA's settings (Settings, ORA) shape it here: the language dictation listens in and how it is written down, whether replies are
+ * spoken, how long to wait for an answer, where the conversation is kept and when it ends, and
+ * whether ORA is paused. What it may apply by itself is decided by the server (or, in demo mode, by the helper), not by this panel.
  */
 export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt }: {
   open: boolean
@@ -44,9 +42,14 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt }: {
 }) {
   const { user } = useAuth()
   const store = useStore()
+  const account = useOraAccount()
+  const [device] = useOraDevice()
+  const saveOra = useOraSaver()
+  const speaking = useSpeaking()
   const twin = TWIN
   const assistant = useMemo(() => backend.assistant(user!.id), [user])
-  const [messages, setMessages] = useState<ChatMessage[]>(() => readChat(user!.id))
+  const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [hydrated, setHydrated] = useState(false)
   const [input, setInput] = useState('')
   const [thinking, setThinking] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
@@ -62,18 +65,72 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt }: {
   const cancelled = useRef(false)
   const canDictate = useMemo(() => recognizerCtor() !== null, [])
   const hasChat = messages.length > 0 || thinking
+  const paused = account.paused
+  const lang = recognitionLang(account)
+
+  // The latest settings, for code that runs later (a reply that arrives after the person changed something).
+  const live = useRef({ account, device, messages })
+  live.current = { account, device, messages }
+  const lastActive = useRef(Date.now())
 
   const toBottom = (smooth = false) => {
     const s = scroller.current
     if (s) s.scrollTo({ top: s.scrollHeight, behavior: smooth ? 'smooth' : 'auto' })
   }
 
+  // Bring back the saved conversation once the settings that say where it is kept have loaded (until then, the default place
+  // would be looked in, and a conversation kept on this device would seem to be missing). Nothing is saved before this.
   useEffect(() => {
-    sessionStorage.setItem(`${KEY}.${user!.id}`, JSON.stringify(messages.slice(-40)))
+    if (hydrated || store.loading) return
+    setMessages((cur) => (cur.length ? cur : loadChat(user!.id, account.chatKeep, account.chatEndsMin)))
+    setHydrated(true)
+  }, [hydrated, store.loading, user, account.chatKeep, account.chatEndsMin])
+
+  // Keep it where the settings say, and nowhere else. Anything happening in the conversation counts as it being used.
+  useEffect(() => {
+    lastActive.current = Date.now()
+    if (!hydrated) return
+    saveChat(user!.id, account.chatKeep, messages)
     toBottom()
-  }, [messages, user, open])
+  }, [messages, user, open, hydrated, account.chatKeep])
+
+  // A conversation nobody has touched for the chosen time ends and moves to the history (never while the panel is open in front of someone).
+  useEffect(() => {
+    if (!account.chatEndsMin) return
+    const id = window.setInterval(() => {
+      if (open || thinking) return
+      if (Date.now() - lastActive.current <= account.chatEndsMin * 60_000) return
+      const { messages: ended, account: a } = live.current
+      if (!ended.length) return
+      archiveChat(user!.id, a.chatKeep, ended) // it is over, not lost: it moves to the history
+      setMessages([])
+    }, 15_000)
+    return () => window.clearInterval(id)
+  }, [account.chatEndsMin, open, thinking, user])
+
+  // Cleared from Settings.
+  useEffect(() => {
+    const clear = () => { setMessages([]); setInput(''); setError(null) }
+    window.addEventListener(CHAT_CLEARED, clear)
+    return () => window.removeEventListener(CHAT_CLEARED, clear)
+  }, [])
 
   useEffect(() => () => { cancelled.current = true; recognizer.current?.abort() }, [])
+
+  // Pausing stops dictation and speech at once.
+  useEffect(() => {
+    if (!paused) return
+    cancelDictation()
+    stopSpeaking()
+  }, [paused])
+
+  // Escape stops speech, wherever the focus is.
+  useEffect(() => {
+    if (!speaking) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') stopSpeaking() }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [speaking])
 
   // Focus the input when the panel opens.
   useEffect(() => {
@@ -90,22 +147,58 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt }: {
     return () => io.disconnect()
   }, [hasChat])
 
+  /** What is said aloud and played when a reply arrives, as this person's settings say. */
+  const announce = (res: { reply: string; proposals: AiAction[] }, saved: AiAction[]) => {
+    const { device: d, account: a } = live.current
+    const waiting = res.proposals.filter((p) => p.status === 'proposed').length
+    const failed = res.proposals.some((p) => p.status === 'failed')
+    if (d.soundEffects) playCue(failed ? 'problem' : 'done', d.volume)
+    const said: string[] = []
+    if (d.readAloud) said.push(res.reply)
+    if (d.spokenConfirmations && saved.length) said.push(`Saved. ${saved.map((s) => s.summary).join('. ')}.`)
+    if (d.spokenUpdates && waiting) said.push(`${waiting === 1 ? 'A change is' : `${waiting} changes are`} waiting for your approval.`)
+    if (d.spokenUpdates && failed) said.push('Something could not be saved.')
+    if (said.length) speak(said.join(' '), d, spokenLang(a))
+  }
+
   const send = async (text: string) => {
     const t = text.trim()
-    if (!t || thinking) return
+    if (!t || thinking || paused) return
+    stopSpeaking()
     const next: ChatMessage[] = [...messages, { id: crypto.randomUUID(), role: 'user', content: t }]
     setMessages(next)
     setInput('')
     setError(null)
     setThinking(true)
+    const wait = account.waitSec
+    let late = false
+    // Stop waiting after the chosen time. The request itself cannot be called back, so a late answer is still shown if it comes:
+    // anything it proposed is real and would otherwise be waiting with nothing in the chat to show it.
+    const timer = window.setTimeout(() => {
+      late = true
+      setThinking(false)
+      setError(`${twin.name} has not answered in ${wait} seconds. If it answers late, the answer will still appear here.`)
+      if (live.current.device.soundEffects) playCue('problem', live.current.device.volume)
+    }, wait * 1000)
     try {
       const res = await assistant.send(next, store)
-      setMessages((m) => [...m, { id: crypto.randomUUID(), role: 'assistant', content: res.reply, proposals: res.proposals }])
+      window.clearTimeout(timer)
+      const saved = res.proposals.filter((p) => p.status === 'applied')
+      setMessages((m) => [...m, {
+        id: crypto.randomUUID(), role: 'assistant', content: res.reply, proposals: res.proposals,
+        ...(saved.length ? { autoApplied: saved.map((p) => p.id) } : {}),
+      }])
+      if (late) setError(null)
       if (res.proposals.length) void store.refresh()
+      announce(res, saved)
     } catch (e) {
+      window.clearTimeout(timer)
+      if (late) return // already told them
       setError(e instanceof Error ? e.message : 'The assistant could not answer')
+      if (live.current.device.soundEffects) playCue('problem', live.current.device.volume)
+      if (live.current.device.spokenUpdates) speak('Something went wrong.', live.current.device, spokenLang(live.current.account))
     } finally {
-      setThinking(false)
+      if (!late) setThinking(false)
     }
   }
 
@@ -124,15 +217,28 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt }: {
   const resolve = async (a: AiAction, approve: boolean) => {
     setBusyId(a.id)
     setError(null)
+    lastActive.current = Date.now()
     try {
       // Applied only after the database confirms; the card flips to "Saved" from the returned record.
       const updated = approve ? await assistant.apply(a.id, store) : await assistant.reject(a.id)
       patchAction(updated)
       await store.refresh()
-      if (approve) setMessages((ms) => [...ms, { id: crypto.randomUUID(), role: 'assistant', content: `Saved. ${a.summary}.` }])
+      if (approve) {
+        const line = `Saved. ${a.summary}.`
+        setMessages((ms) => [...ms, { id: crypto.randomUUID(), role: 'assistant', content: line }])
+        const { device: d, account: acc } = live.current
+        if (d.soundEffects) playCue('done', d.volume)
+        if (d.spokenConfirmations) speak(line, d, spokenLang(acc))
+      }
     } catch (e) {
-      patchAction({ ...a, status: 'failed', error: e instanceof Error ? e.message : 'Failed' })
+      // Show what the server says really happened to it (expired, failed). With nothing to show, the card is left as it was and
+      // the data is read again, rather than claiming a result that is not known.
+      if (e instanceof ServiceError && e.action) patchAction(e.action)
       setError(e instanceof Error ? e.message : 'Could not apply the change')
+      void store.refresh()
+      const { device: d, account: acc } = live.current
+      if (d.soundEffects) playCue('problem', d.volume)
+      if (d.spokenUpdates) speak('That change could not be saved.', d, spokenLang(acc))
     } finally {
       setBusyId(null)
     }
@@ -145,6 +251,7 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt }: {
 
   const newChat = () => {
     cancelDictation()
+    if (messages.length) archiveChat(user!.id, account.chatKeep, messages) // the one being left goes to the history
     setMessages([])
     setInput('')
     setError(null)
@@ -153,9 +260,10 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt }: {
 
   const startDictation = () => {
     const Ctor = recognizerCtor()
-    if (!Ctor) return
+    if (!Ctor || paused || !device.micAllowed) return
+    stopSpeaking()
     const r = new Ctor()
-    r.lang = navigator.language || 'en-US'
+    r.lang = lang
     r.interimResults = false
     r.continuous = true // keep listening until the user presses stop
     heard.current = ''
@@ -171,7 +279,7 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt }: {
     }
     r.onend = () => {
       setListening(false)
-      const said = heard.current.trim()
+      const said = processDictation(heard.current, { ...live.current.account, lang })
       heard.current = ''
       if (!cancelled.current && said) setInput((cur) => (cur ? `${cur} ${said}` : said))
       if (!cancelled.current) window.setTimeout(() => field.current?.focus(), 0)
@@ -179,6 +287,7 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt }: {
     recognizer.current = r
     setError(null)
     setListening(true)
+    if (device.soundEffects) playCue('start', device.volume)
     try { r.start() } catch { setListening(false) }
   }
 
@@ -198,6 +307,10 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt }: {
   const history = store.actions.filter((a) => a.status !== 'proposed').slice(0, 10)
   const round = 'grid h-9 w-9 shrink-0 place-items-center rounded-full transition-colors duration-150 ease-calm'
   const iconBtn = 'grid h-9 w-9 place-items-center rounded-full text-ink2 transition-colors duration-150 ease-calm hover:bg-raised hover:text-ink'
+  const lastReply = [...messages].reverse().find((m) => m.role === 'assistant')
+  const waiting = store.actions.some((a) => a.status === 'proposed')
+  // What it is doing right now, in one phrase, so it is never unclear whether it is listening, thinking or speaking.
+  const status = paused ? 'Paused' : speaking ? 'Speaking' : listening ? 'Listening' : thinking ? 'Thinking' : waiting ? 'Needs your approval' : 'Your personal assistant'
 
   return (
     <>
@@ -205,8 +318,13 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt }: {
         <TwinAvatar size={36} />
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-[15px] font-semibold leading-5">{twin.name}</h2>
-          <p className="meta truncate">Your personal assistant</p>
+          <p className={cn('meta truncate', (paused || waiting) && 'text-ink2')} data-testid="chat-status">{status}</p>
         </div>
+        {speaking ? (
+          <button onClick={stopSpeaking} aria-label="Stop speaking" title="Stop speaking (Esc)" className={iconBtn}><Square size={16} strokeWidth={1.5} /></button>
+        ) : lastReply && canSpeak() && !paused ? (
+          <button onClick={() => speak(lastReply.content, device, spokenLang(account))} aria-label="Repeat last reply" title="Repeat last reply" className={iconBtn}><Volume2 size={18} strokeWidth={1.5} /></button>
+        ) : null}
         <button onClick={newChat} aria-label="New chat" title="New chat" className={iconBtn}><Plus size={18} strokeWidth={1.5} /></button>
         <button onClick={() => setShowActivity(true)} aria-label="Assistant activity" title="Activity" className={iconBtn}><History size={18} strokeWidth={1.5} /></button>
         <button onClick={onClose} aria-label="Close chat" title="Close" className={iconBtn}><X size={18} strokeWidth={1.5} /></button>
@@ -219,15 +337,15 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt }: {
             <ul className="mt-5" aria-label="Suggestions">
               {SUGGESTIONS.map(({ text, icon: Icon }) => (
                 <li key={text}>
-                  <button onClick={() => void send(text)}
-                    className="flex h-11 w-full items-center gap-3 rounded-control px-3 text-left text-[14px] text-ink2 transition-colors duration-150 ease-calm hover:bg-raised hover:text-ink">
+                  <button onClick={() => void send(text)} disabled={paused}
+                    className="flex h-11 w-full items-center gap-3 rounded-control px-3 text-left text-[14px] text-ink2 transition-colors duration-150 ease-calm hover:bg-raised hover:text-ink disabled:opacity-50">
                     <Icon size={16} strokeWidth={1.5} className="shrink-0 text-ink3" aria-hidden="true" />{text}
                   </button>
                 </li>
               ))}
             </ul>
             <p className="meta mt-5 px-3 leading-5">
-              I am an assistant for your tasks, not a copy of you. I answer from your own data and change nothing until you approve it.
+              I am an assistant for your tasks, not a copy of you. I answer from your own data and change nothing without your say-so.
             </p>
           </div>
         ) : (
@@ -240,7 +358,9 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt }: {
                   <div className="w-full space-y-3">
                     <p className="whitespace-pre-wrap break-words text-[14px] leading-6">{m.content}</p>
                     {m.proposals?.map((a) => (
-                      <ProposalCard key={a.id} action={a} busy={busyId === a.id} schedule={store.schedule} tasks={store.tasks}
+                      <ProposalCard key={a.id} action={a} busy={busyId === a.id} auto={m.autoApplied?.includes(a.id)}
+                        blocked={decide(account, a.kind) === 'blocked' ? blockedReason(account) : null}
+                        schedule={store.schedule} tasks={store.tasks}
                         onApprove={() => void resolve(a, true)} onReject={() => void resolve(a, false)} />
                     ))}
                   </div>
@@ -262,20 +382,30 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt }: {
             <ArrowDown size={16} strokeWidth={1.75} />
           </button>
         )}
+        {paused && (
+          <div className="mb-2">
+            <Notice action={<Button size="sm" onClick={() => void saveOra({ paused: false }).catch((e: unknown) => setError(e instanceof Error ? e.message : 'Could not resume'))}>Resume</Button>}>
+              {twin.name} is paused. It will not listen, answer or change anything until you resume it.
+            </Notice>
+          </div>
+        )}
         {listening ? (
           <RecordingBar onCancel={cancelDictation} onStop={finishDictation} />
         ) : (
         <form onSubmit={submit} className="flex h-12 items-center gap-1 rounded-full border border-line bg-raised pl-4 pr-1.5 transition-shadow duration-150 ease-calm focus-within:ring-2 focus-within:ring-accent/40">
           <label htmlFor="chat-input" className="sr-only">Message {twin.name}</label>
-          <input ref={field} id="chat-input" value={input} onChange={(e) => setInput(e.target.value)} placeholder={`Ask ${twin.name}`} autoComplete="off"
-            className="h-full min-w-0 flex-1 bg-transparent text-[14px] outline-none placeholder:text-ink3" />
+          <input ref={field} id="chat-input" value={input} disabled={paused}
+            onChange={(e) => { setInput(e.target.value); if (speaking) stopSpeaking() }}
+            placeholder={paused ? `${twin.name} is paused` : `Ask ${twin.name}`} autoComplete="off"
+            className="h-full min-w-0 flex-1 bg-transparent text-[14px] outline-none placeholder:text-ink3 disabled:cursor-not-allowed" />
           {canDictate && (
-            <button type="button" onClick={startDictation} aria-label="Dictate"
-              className={cn(round, 'text-ink2 hover:bg-card hover:text-ink')}>
+            <button type="button" onClick={startDictation} aria-label="Dictate" disabled={paused || !device.micAllowed}
+              title={!device.micAllowed ? 'The microphone is switched off for this device (Settings, ORA)' : undefined}
+              className={cn(round, 'text-ink2 hover:bg-card hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent')}>
               <Mic size={17} strokeWidth={1.5} />
             </button>
           )}
-          <button type="submit" aria-label="Send" disabled={thinking || !input.trim()}
+          <button type="submit" aria-label="Send" disabled={thinking || paused || !input.trim()}
             className={cn(round, 'bg-accent text-white hover:bg-accent-hover disabled:bg-accent/35')}>
             <ArrowUp size={17} strokeWidth={1.75} />
           </button>
@@ -287,7 +417,13 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt }: {
       </div>
 
       {showActivity && (
-        <Dialog title="Assistant activity" onClose={() => setShowActivity(false)} footer={<Button variant="secondary" onClick={() => setShowActivity(false)}>Close</Button>}>
+        <Dialog title="Assistant activity" onClose={() => setShowActivity(false)} footer={
+          <>
+            <Link to="/app/settings/ora/activity" onClick={() => { setShowActivity(false); onClose() }}
+              className="mr-auto inline-flex h-10 items-center rounded-control px-3 text-[14px] text-accent hover:underline">All activity</Link>
+            <Button variant="secondary" onClick={() => setShowActivity(false)}>Close</Button>
+          </>
+        }>
           {history.length === 0 ? (
             <p className="text-ink2">Changes the assistant proposes or makes will be listed here.</p>
           ) : (

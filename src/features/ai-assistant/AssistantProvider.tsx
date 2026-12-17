@@ -1,3 +1,4 @@
+import { Mic } from 'lucide-react'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useAuth } from '../../app/AuthProvider'
@@ -6,9 +7,13 @@ import { AssistantMark, type Mood } from '../../components/ui/AssistantMark'
 import { useMedia } from '../../hooks/useMedia'
 import { cn } from '../../lib/cn'
 import { ChatPanel } from './ChatPanel'
+import { CallRing } from './CallRing'
+import { useCallRing } from './useCallRing'
 import { TWIN } from './twin'
 import { WAKE_NAMES } from '../../lib/wakeWord'
-import { setWakeOn, useWakeOn, useWakeWord } from './wake'
+import { setWakeOn, useWakeOn, useWakeStatus, useWakeWord } from './wake'
+import { SENSITIVITY_BARS, useOraAccount, useOraDevice } from '../ora/oraSettings'
+import { playCue } from '../ora/voice'
 
 interface AssistantUi {
   isOpen: boolean
@@ -160,24 +165,53 @@ function Bubble({ pendingPrompt, clearPrompt }: { pendingPrompt: string | null; 
   const twin = TWIN
 
   // Calling the twin by name. If the person turned this on (in Settings), it listens while the page is open and the chat is
-  // not, and when it hears its name the gradient ring comes out round the button for a few seconds. It never opens the chat:
-  // that only happens when the person presses the button.
+  // not. When it hears its name the gradient outline comes out round the button and stays while it can hear a voice: it
+  // waves with the sound, goes back to the plain ring when the talking stops, and goes away after three seconds without a
+  // voice. It never opens the chat: that only happens when the person presses the button.
   const [wakeOn] = useWakeOn(user?.id)
   const visible = usePageVisible()
-  const [called, setCalled] = useState(false)
-  const callTimer = useRef<ReturnType<typeof setTimeout>>()
+  // ORA's own settings (Settings, ORA) come first: the microphone switch for this device and the pause switch stop all of it.
+  const account = useOraAccount()
+  const [device] = useOraDevice()
+  const allowed = device.micAllowed && !account.paused
+  const listening = wakeOn && allowed && Boolean(user) && !holding && !isOpen && visible
+  const wakeStatus = useWakeStatus()
+  // The microphone is read from the moment the browser confirms it is listening, so the room is already known when the name
+  // is heard, and there is no wait for the microphone to open.
+  const ring = useCallRing(listening && wakeStatus === 'listening', {
+    ...SENSITIVITY_BARS[account.sensitivity],
+    noiseReduction: account.noiseReduction,
+    echoCancellation: account.echoCancellation,
+  })
   useWakeWord({
-    active: wakeOn && Boolean(user) && !holding && !isOpen && visible,
+    active: listening,
     names: WAKE_NAMES,
-    onHeard: () => {
-      setCalled(true)
-      clearTimeout(callTimer.current)
-      callTimer.current = setTimeout(() => setCalled(false), CALL_MS)
-    },
+    lang: account.language,
+    onHeard: () => { ring.call(); if (device.soundEffects) playCue('start', device.volume) },
+    onSpeech: ring.heard,
     onBlocked: () => { if (user) setWakeOn(user.id, false) },
   })
-  useEffect(() => () => clearTimeout(callTimer.current), [])
-  useEffect(() => { if (isOpen) setCalled(false) }, [isOpen])
+  // Anything that stops the listening (the chat opening, the tab going to the background, signing out) ends the call with it,
+  // so it is not left showing.
+  const { stop: endCall } = ring
+  useEffect(() => { if (!listening) endCall() }, [listening, endCall])
+  const called = ring.state !== 'off'
+  const showRing = useLinger(called && !isOpen, 300)
+  // The microphone is on whenever it is really listening for its name, and the button always says so.
+  const micOn = listening && wakeStatus === 'listening'
+
+  // Activity older than the chosen number of days is deleted when TaskFlow opens and when the choice changes: from the database
+  // itself, not only the part of it this page has loaded.
+  const store = useStore()
+  const swept = useRef('')
+  useEffect(() => {
+    if (!user || store.loading || !account.activityKeepDays) return
+    const key = `${user.id}:${account.activityKeepDays}`
+    if (swept.current === key) return
+    swept.current = key
+    void store.deleteActivity(account.activityKeepDays).catch(() => { swept.current = '' })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, store.loading, account.activityKeepDays])
 
   // Pressing anywhere outside the open chat (and outside its button, which toggles it) closes it.
   useEffect(() => {
@@ -228,9 +262,16 @@ function Bubble({ pendingPrompt, clearPrompt }: { pendingPrompt: string | null; 
           dragging ? 'cursor-grabbing scale-105' : 'cursor-grab transition-[transform,background-color] duration-150 ease-calm hover:scale-105 hover:bg-accent-hover active:scale-95',
           !at && cn('right-5 sm:right-6', fabPos),
         )}>
-        {(isOpen || called) && <span aria-hidden="true" className={cn('assistant-ring pointer-events-none absolute -inset-[7px] rounded-full', !isOpen && 'assistant-ring-call')} />}
+        {isOpen && <span aria-hidden="true" className="assistant-ring pointer-events-none absolute -inset-[7px] rounded-full" />}
+        {showRing && <CallRing speaking={ring.state === 'voice'} level={ring.level} leaving={!called || isOpen} />}
         <FabFace target={fab} petted={petted || dragging} />
         {!isOpen && <WaitingDot />}
+        {!isOpen && micOn && (
+          <span role="img" aria-label={`Microphone on: listening for the name ${twin.name}`} title="Microphone on: listening for its name"
+            className="absolute -bottom-0.5 -right-0.5 grid h-[18px] w-[18px] place-items-center rounded-full border-2 border-card bg-card text-accent">
+            <Mic size={10} strokeWidth={2.25} aria-hidden="true" />
+          </span>
+        )}
       </button>
       {/* Said aloud to screen readers: the ring is only a picture. */}
       <p role="status" className="sr-only">{called && !isOpen ? `${twin.name} heard you. Press its button to open the chat.` : ''}</p>
@@ -238,8 +279,16 @@ function Bubble({ pendingPrompt, clearPrompt }: { pendingPrompt: string | null; 
   )
 }
 
-/** How long the ring stays out after the name is heard, if the button is not pressed. */
-const CALL_MS = 8000
+/** True while `on`, and for `ms` after it turns off, so something can play its exit before it is taken away. */
+function useLinger(on: boolean, ms: number): boolean {
+  const [shown, setShown] = useState(on)
+  useEffect(() => {
+    if (on) { setShown(true); return }
+    const t = setTimeout(() => setShown(false), ms)
+    return () => clearTimeout(t)
+  }, [on, ms])
+  return on || shown
+}
 
 /** Whether this tab is the one being looked at. Nothing listens in a tab in the background. */
 function usePageVisible(): boolean {

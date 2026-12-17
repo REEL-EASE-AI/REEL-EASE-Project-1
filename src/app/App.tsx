@@ -13,6 +13,7 @@ import { DashboardPage } from '../features/dashboard/DashboardPage'
 import { TasksPage } from '../features/tasks/TasksPage'
 import { SchedulePage } from '../features/schedule/SchedulePage'
 import { ProductivityPage } from '../features/productivity/ProductivityPage'
+import { OraSettingsPage } from '../features/ora/OraSettingsPage'
 import { SettingsPage } from '../features/settings/SettingsPage'
 
 export function App() {
@@ -40,6 +41,7 @@ export function App() {
               <Route path="productivity" element={<ProductivityPage />} />
               <Route path="profile" element={<Navigate to="/app/settings" replace />} />
               <Route path="settings" element={<SettingsPage />} />
+              <Route path="settings/ora/:section?" element={<OraSettingsPage />} />
             </Route>
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

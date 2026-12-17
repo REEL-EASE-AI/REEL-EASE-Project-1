@@ -6,10 +6,13 @@ import type {
 export class ServiceError extends Error {
   /** Set when the caller must react in a particular way, for example 'email_not_confirmed'. */
   readonly code?: string
-  constructor(message: string, code?: string) {
+  /** For a refused or failed change: the proposal as the server now has it (dismissed, or failed), so the card can say so. */
+  readonly action?: AiAction
+  constructor(message: string, code?: string, action?: AiAction) {
     super(message)
     this.name = 'ServiceError'
     this.code = code
+    this.action = action
   }
 }
 
@@ -63,6 +66,11 @@ export interface DataService {
   updateReminder(id: string, patch: Partial<Pick<Reminder, 'remind_at' | 'status' | 'title'>>): Promise<Reminder>
   deleteReminder(id: string): Promise<void>
   saveSettings(patch: Partial<UserSettings>): Promise<UserSettings>
+  /**
+   * Deletes ORA's finished activity entries (applied, dismissed or failed), optionally only those older than a number of days.
+   * Proposals still waiting are never deleted by this. Resolves with how many were deleted, once storage confirms it.
+   */
+  deleteActivity(olderThanDays?: number): Promise<number>
 }
 
 export interface AssistantReply {
@@ -78,6 +86,11 @@ export interface AssistantService {
   /** Performs an approved proposal. Resolves only once the database confirms it. */
   apply(actionId: string, snapshot: Snapshot): Promise<AiAction>
   reject(actionId: string): Promise<AiAction>
+  /**
+   * Checks that the assistant service is reachable, that this person is signed in to it, and that it has its model key. It does
+   * not ask the model anything. Absent for the basic helper, which has no service to check.
+   */
+  ping?(): Promise<{ ok: boolean; model: string; configured: boolean }>
 }
 
 export interface Backend {

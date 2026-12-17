@@ -1,3 +1,5 @@
+import type { OraAccount } from '../../supabase/functions/_shared/ora'
+
 export type Priority = 'low' | 'medium' | 'high'
 
 export interface User {
@@ -58,6 +60,8 @@ export interface UserSettings {
   browser_notifications: boolean
   day_start: string // HH:MM
   day_end: string // HH:MM
+  /** ORA's settings that follow the account (permissions, language, replies, retention). Absent until one is changed: the defaults apply. */
+  ora?: OraAccount
 }
 
 export type ActionKind =
@@ -84,6 +88,8 @@ export interface ChatMessage {
   role: 'user' | 'assistant'
   content: string
   proposals?: AiAction[]
+  /** Ids of proposals that were applied the moment they were made, because the person's own rules allow it. */
+  autoApplied?: string[]
 }
 
 export interface NewTaskInput {

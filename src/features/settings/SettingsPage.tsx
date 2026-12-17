@@ -6,9 +6,8 @@ import { Switch } from '../../components/ui/Switch'
 import { ThemeList } from '../../components/ui/ThemeList'
 import { useAction } from '../../hooks/useAction'
 import { AccountSecurity } from './AccountSecurity'
-import { MyLists } from './MyLists'
 import { ProfileHeader } from './ProfileHeader'
-import { YourTwin } from './YourTwin'
+import { OraCard } from './OraCard'
 
 /** Profile and settings on one page: who you are, how you work, and how the app reaches you. */
 export function SettingsPage() {
@@ -32,9 +31,7 @@ export function SettingsPage() {
     <div className="grid gap-6">
       <ProfileHeader />
 
-      <MyLists />
-
-      <YourTwin />
+      <OraCard />
 
       <div className="grid items-start gap-6 md:grid-cols-2 lg:grid-cols-3">
         <section aria-label="Notifications and appearance" className="card p-5 sm:p-6">

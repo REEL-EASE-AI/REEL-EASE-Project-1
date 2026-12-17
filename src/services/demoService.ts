@@ -403,6 +403,15 @@ export function demoData(userId: string): DataService {
         return s.settings
       })
     },
+    async deleteActivity(olderThanDays) {
+      return mutate((s) => {
+        const cutoff = olderThanDays ? Date.now() - olderThanDays * 86_400_000 : Infinity
+        const keep = s.actions.filter((a) => a.status === 'proposed' || Date.parse(a.created_at) >= cutoff)
+        const gone = s.actions.length - keep.length
+        s.actions = keep
+        return gone
+      })
+    },
   }
 }
 
