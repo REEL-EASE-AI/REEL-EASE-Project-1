@@ -6,11 +6,7 @@ import { PageHeader } from '../../components/ui/PageHeader'
 import { cn } from '../../lib/cn'
 import { TWIN } from '../ai-assistant/twin'
 import { useOraAccount, useOraDevice, useOraSaver, type OraAccount } from './oraSettings'
-import { Activity } from './sections/Activity'
-import { Advanced } from './sections/Advanced'
-import { Commands } from './sections/Commands'
 import { Conversation } from './sections/Conversation'
-import { Intelligence } from './sections/Intelligence'
 import { Permissions } from './sections/Permissions'
 import { Privacy } from './sections/Privacy'
 import { Recognition } from './sections/Recognition'
@@ -25,11 +21,7 @@ export const ORA_SECTIONS: Array<{ id: string; label: string; Page: ComponentTyp
   { id: 'responses', label: 'Voice & responses', Page: Responses },
   { id: 'conversation', label: 'Conversation', Page: Conversation },
   { id: 'permissions', label: 'Permissions & approvals', Page: Permissions },
-  { id: 'commands', label: 'Command execution', Page: Commands },
-  { id: 'engine', label: 'AI engine', Page: Intelligence },
-  { id: 'advanced', label: 'Advanced', Page: Advanced },
   { id: 'privacy', label: 'Privacy & security', Page: Privacy },
-  { id: 'activity', label: 'Activity & logs', Page: Activity },
 ]
 
 /**

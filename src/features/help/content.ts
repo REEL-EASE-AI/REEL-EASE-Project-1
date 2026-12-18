@@ -1,0 +1,152 @@
+/**
+ * What the Help panel says. Everything here describes how TaskFlow really behaves, and the places it points to are real settings
+ * pages (a test checks that each one exists). Nothing promises a support desk, a status page or a community: there is none yet.
+ */
+export interface Issue {
+  id: string
+  question: string
+  answer: string[]
+  /** A page that fixes it. */
+  link?: { label: string; to: string }
+  /** Only for the demo (this browser) or the online version, when the answer differs. */
+  only?: 'demo' | 'online'
+}
+
+export interface Topic { id: string; title: string; blurb: string; issues: Issue[] }
+
+const SETTINGS = '/app/settings/ora'
+
+export const TOPICS: Topic[] = [
+  {
+    id: 'signin',
+    title: 'Signing in',
+    blurb: 'Codes, passwords and sign-in problems.',
+    issues: [
+      {
+        id: 'no-code', question: 'I did not get my 6-digit code',
+        answer: ['Check your spam folder first. Then, in the confirmation box, press Send a new code (it is available a minute after the last one) and use the newest code.'],
+      },
+      {
+        id: 'bad-code', question: 'My code is wrong or has expired',
+        answer: ['A code works once and only for a short time. Ask for a new one in the same box. If you closed the box, log in with your email and password: it opens again with a fresh code.'],
+      },
+      {
+        id: 'create-grey', question: 'The Create account button is grey',
+        answer: ['It stays grey until you agree to the Terms of Service. The password needs at least 8 characters, and the email has to be a real address.'],
+      },
+      {
+        id: 'robot-check', question: 'The robot check does not load',
+        answer: ['Check your connection and try again. A content or script blocker can stop it from loading, so try with the blocker switched off for this site.'],
+      },
+      {
+        id: 'forgot', question: 'I forgot my password',
+        answer: ['On the log-in page choose Forgot password and enter your email. Open the link we send: it works once, and only for a short time. If it says “This link has expired”, ask for a new one.'],
+      },
+      {
+        id: 'social', question: 'Google, GitHub or Discord sign-in did not work',
+        answer: ['Try again, or log in with your email and password. If the provider’s own page shows an error, the error comes from the provider.'],
+      },
+    ],
+  },
+  {
+    id: 'tasks',
+    title: 'Tasks and schedule',
+    blurb: 'When something does not save, or goes missing.',
+    issues: [
+      {
+        id: 'not-saved', question: 'A change did not save',
+        answer: ['TaskFlow shows a change as saved only after it has really been stored. When a save fails you get a message with the reason, and the control goes back to how it was. Check your connection, then try again.'],
+      },
+      {
+        id: 'find', question: 'I cannot find a task',
+        answer: ['Use the search box at the top (press Ctrl K, or ⌘K on a Mac). It searches your task names and your list names.'],
+      },
+      {
+        id: 'deleted-list', question: 'My tasks vanished after I deleted a list',
+        answer: ['Deleting a list also deletes every task in it, and that cannot be undone. Deleting a single task only removes that task.'],
+      },
+      {
+        id: 'missing-demo', question: 'My tasks are missing on another device, or after clearing my browser', only: 'demo',
+        answer: ['This copy of TaskFlow is running in demo mode, so your tasks are kept only in this browser. They are not on other devices, and clearing the site’s data in the browser deletes them.'],
+      },
+      {
+        id: 'missing-online', question: 'My tasks are missing on another device', only: 'online',
+        answer: ['Your tasks are saved to your account, so log in with the same email on the other device. If they still do not appear, reload the page.'],
+      },
+    ],
+  },
+  {
+    id: 'ora',
+    title: 'Asking ORA',
+    blurb: 'When it does not answer, or will not apply a change.',
+    issues: [
+      {
+        id: 'no-answer', question: 'ORA does not answer',
+        answer: ['ORA waits up to a minute and then tells you it has not answered. If the answer arrives late it still appears in the chat. Check your connection, then ask again.'],
+      },
+      {
+        id: 'paused', question: 'It says ORA is paused',
+        answer: ['While it is paused, ORA does not answer and does not apply anything, even something you approve. Turn off Pause ORA in Permissions & approvals.'],
+        link: { label: 'Open Permissions & approvals', to: `${SETTINGS}/permissions` },
+      },
+      {
+        id: 'suggest-only', question: 'Approve does nothing, or it says it can only suggest',
+        answer: ['At Level 1 (Suggest only) ORA never applies a change. Choose Level 2, where it asks about every change, or Level 3, in Permissions & approvals.'],
+        link: { label: 'Open Permissions & approvals', to: `${SETTINGS}/permissions` },
+      },
+      {
+        id: 'handled', question: 'It says a proposal was already handled',
+        answer: ['A proposal can be approved or dismissed once. If you did that already, perhaps in another tab, there is nothing more to do. If you still want the change, ask ORA again.'],
+      },
+      {
+        id: 'wrong', question: 'ORA got my request wrong',
+        answer: ['Press Dismiss: nothing is saved until you approve it. Then ask again with more detail. ORA does not guess a date or a time, so say them in your request.'],
+      },
+      {
+        id: 'old-chats', question: 'Where are my earlier chats?',
+        answer: ['They are listed by title in Conversation. Open one to read it, or delete it there. Where they are kept is chosen in Privacy & security, and by default they are kept until you close the tab.'],
+        link: { label: 'Open Conversation', to: `${SETTINGS}/conversation` },
+      },
+      {
+        id: 'basic', question: 'ORA only understands a few things', only: 'demo',
+        answer: ['In demo mode ORA is a basic helper on this device. It answers “What do I have today?”, “Which tasks are overdue?” and “What should I work on first?”, and drafts tasks from sentences like “Remind me to call Sandra on Friday”.'],
+      },
+    ],
+  },
+  {
+    id: 'voice',
+    title: 'Voice and microphone',
+    blurb: 'When it cannot hear you, or you cannot hear it.',
+    issues: [
+      {
+        id: 'name', question: 'ORA does not respond when I say its name',
+        answer: ['Respond when I say ORA is off until you turn it on. It listens only while TaskFlow is open in your browser, and it needs a browser with speech recognition, such as Chrome or Edge.'],
+        link: { label: 'Open Voice & listening', to: `${SETTINGS}/voice` },
+      },
+      {
+        id: 'blocked', question: 'The browser blocked the microphone',
+        answer: ['Click the lock or tune icon beside the address, allow the microphone for this site, then reload the page.'],
+      },
+      {
+        id: 'mic-off', question: 'It says the microphone is switched off',
+        answer: ['Microphone on this device is a switch in Privacy & security. While it is off, ORA never touches the microphone on this computer, for its name, for dictation or for a test.'],
+        link: { label: 'Open Privacy & security', to: `${SETTINGS}/privacy` },
+      },
+      {
+        id: 'no-sound', question: 'The microphone test shows no sound',
+        answer: ['In Voice & listening, press Test microphone and speak. If the bar does not move, check that your computer is using the right microphone and that no other program is using it.'],
+        link: { label: 'Open Voice & listening', to: `${SETTINGS}/voice` },
+      },
+      {
+        id: 'spelling', question: 'It writes a name or a word wrongly',
+        answer: ['Add the name under My words, or add a correction for the word it keeps getting wrong. Both are in Voice recognition.'],
+        link: { label: 'Open Voice recognition', to: `${SETTINGS}/recognition` },
+      },
+      {
+        id: 'silent', question: 'I cannot hear ORA’s replies',
+        answer: ['Read replies aloud is off until you turn it on. Then check Voice volume, and that your browser lists a voice to speak with. Both are in Voice & responses.'],
+        link: { label: 'Open Voice & responses', to: `${SETTINGS}/responses` },
+      },
+    ],
+  },
+]

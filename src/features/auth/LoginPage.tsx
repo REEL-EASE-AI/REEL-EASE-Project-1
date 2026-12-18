@@ -36,7 +36,7 @@ export function LoginPage() {
   const [resetting, setResetting] = useState(false)
   const closeReset = useCallback(() => setResetting(false), [])
 
-  const go = (path?: string) => nav((loc.state as { from?: string } | null)?.from ?? path ?? '/app', { replace: true })
+  const go = (path?: string) => nav((loc.state as { from?: string } | null)?.from ?? path ?? '/', { replace: true })
 
   const submit = async (e: FormEvent, creds?: { email: string; password: string }) => {
     e.preventDefault()

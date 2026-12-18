@@ -115,6 +115,27 @@ export function saveChat(userId: string, keep: ChatKeep, messages: ChatMessage[]
   window.dispatchEvent(new Event(CHAT_SAVED))
 }
 
+/**
+ * Deletes one conversation for good: a finished one from the history, or the one in progress (which also tells an open chat to
+ * empty). Nothing else is touched.
+ */
+export function deleteChat(userId: string, keep: ChatKeep, id: string) {
+  const st = store(keep)
+  if (!st) return
+  let current: Stored | null = null
+  try { current = parse(st.getItem(key(userId))) } catch { /* unreadable: nothing in progress to delete */ }
+  if (current?.messages[0]?.id === id) {
+    try { st.removeItem(key(userId)) } catch { /* nothing to remove */ }
+    window.dispatchEvent(new Event(CHAT_CLEARED)) // the open chat shows it, so it empties too
+  }
+  const past = readPast(st, userId).filter((p) => p.id !== id)
+  try {
+    if (past.length) st.setItem(historyKey(userId), JSON.stringify(past))
+    else st.removeItem(historyKey(userId))
+  } catch { /* storage blocked: nothing more can be done */ }
+  window.dispatchEvent(new Event(CHAT_SAVED))
+}
+
 /** Forgets the conversation, and the history, everywhere they could be kept, and tells any open chat to empty. */
 export function clearChat(userId: string) {
   for (const where of ['tab', 'device'] as const) {

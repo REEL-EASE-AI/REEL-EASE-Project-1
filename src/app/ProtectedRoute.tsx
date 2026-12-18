@@ -13,8 +13,11 @@ export function ProtectedRoute() {
 
 export function PublicOnlyRoute() {
   const { user, loading, holding } = useAuth()
+  const loc = useLocation()
   if (loading) return <div className="grid min-h-screen place-items-center"><Spinner /></div>
-  // Held back while the sign-up panel finishes its animation, then it sends the person on itself.
-  if (user && !holding) return <Navigate to="/app" replace />
+  // Held back while the sign-up panel finishes its animation, then it sends the person on itself. Someone who signs in lands on
+  // the home page, where "Dashboard" takes them into the app, unless they were sent to log in from a page they asked for.
+  const asked = (loc.state as { from?: string } | null)?.from
+  if (user && !holding) return <Navigate to={asked ?? '/'} replace />
   return <Outlet />
 }

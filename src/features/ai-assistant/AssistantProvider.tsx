@@ -14,6 +14,7 @@ import { WAKE_NAMES } from '../../lib/wakeWord'
 import { setWakeOn, useWakeOn, useWakeStatus, useWakeWord } from './wake'
 import { SENSITIVITY_BARS, useOraAccount, useOraDevice } from '../ora/oraSettings'
 import { playCue } from '../ora/voice'
+import { normalisePreferences } from '../../lib/preferences'
 
 interface AssistantUi {
   isOpen: boolean
@@ -349,8 +350,9 @@ function FabFace({ target, petted }: { target: RefObject<HTMLElement>; petted: b
 }
 
 /** Red dot on the bubble when the assistant has proposed something that is waiting for approval. */
-function WaitingDot() {
-  const { actions } = useStore()
+export function WaitingDot() {
+  const { actions, settings } = useStore()
+  if (!normalisePreferences(settings.preferences).oraNotify) return null // the person turned ORA's notifications off
   if (!actions.some((a) => a.status === 'proposed')) return null
   return <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-card bg-danger" aria-label="A proposal is waiting" />
 }

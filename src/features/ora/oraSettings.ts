@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { useAuth } from '../../app/AuthProvider'
 import { useStore } from '../../app/DataProvider'
-import { DEFAULT_ORA, normaliseOra, type OraAccount, type Sensitivity } from '../../../supabase/functions/_shared/ora'
+import { normaliseOra, type OraAccount, type Sensitivity } from '../../../supabase/functions/_shared/ora'
 
 export * from '../../../supabase/functions/_shared/ora'
 
@@ -85,12 +85,6 @@ export function writeOraDevice(userId: string, patch: Partial<OraDevice>) {
   emit()
 }
 
-export function resetOraDevice(userId: string) {
-  try { localStorage.removeItem(deviceKey(userId)) } catch { /* nothing to remove */ }
-  cache.delete(userId)
-  emit()
-}
-
 /** This device's ORA settings, and a way to change them. */
 export function useOraDevice() {
   const { user } = useAuth()
@@ -144,9 +138,6 @@ export function useOraSaver() {
     return run
   }, [])
 }
-
-/** Reset everything ORA keeps on the account to its defaults. */
-export const freshOra = (): OraAccount => normaliseOra(DEFAULT_ORA)
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Languages

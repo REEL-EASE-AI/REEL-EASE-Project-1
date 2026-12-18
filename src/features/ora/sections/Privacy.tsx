@@ -83,7 +83,7 @@ export function Privacy() {
           <SelectRow label="Delete activity automatically after" value={account.activityKeepDays}
             options={KEEP_DAYS.map((d) => ({ value: d, label: daysLabel(d) }))} onChange={(v) => void save({ activityKeepDays: v })}
             hint="Checked whenever TaskFlow opens. Changes still waiting for your approval are never deleted this way." />
-          <Row label="Delete it now" hint={`${finished} finished ${finished === 1 ? 'entry' : 'entries'} on this screen. Your tasks and reminders themselves are not touched.`}>
+          <Row label="Delete it now" hint={`${finished} finished ${finished === 1 ? 'entry' : 'entries'} in the activity log. Your tasks and reminders themselves are not touched.`}>
             <div className="flex items-center gap-3">
               {deleted !== null && <span role="status" className="text-[13px] text-accent">{deleted} deleted</span>}
               <Button variant="secondary" onClick={() => { del.clear(); setConfirm(true) }} disabled={finished === 0}>Delete activity</Button>

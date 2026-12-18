@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
 import { Dialog } from '../../components/ui/Dialog'
@@ -36,7 +35,6 @@ export function CalendarTimeline() {
   const thisYear = today.getFullYear()
   const years = Array.from({ length: 16 }, (_, i) => thisYear - 10 + i)
   const jump = (year: number, month: number) => setFirst(new Date(year, month, 1))
-  const atToday = sameDay(first, addDays(today, -2))
   const days = Array.from({ length: DAYS }, (_, i) => addDays(first, i))
   const winStart = first.getTime()
   const px = (ms: number) => ((ms - winStart) / 86_400_000) * COL
@@ -75,9 +73,7 @@ export function CalendarTimeline() {
             {(years.includes(mid.getFullYear()) ? years : [...years, mid.getFullYear()].sort()).map((y) => <option key={y} value={y}>{y}</option>)}
           </select>
           <button aria-label="Next week" onClick={() => setFirst(addDays(first, 7))} className="grid h-9 w-9 place-items-center rounded-control border border-line text-ink2 transition-colors duration-150 ease-calm hover:bg-raised"><ChevronRight size={16} strokeWidth={1.5} /></button>
-          <button onClick={() => setFirst(addDays(today, -2))} disabled={atToday} className="h-9 rounded-control px-3 text-[13px] font-semibold text-accent transition-colors duration-150 ease-calm hover:bg-accent/12 disabled:text-ink3 disabled:hover:bg-transparent">Today</button>
           <button onClick={() => { const x = new Date(); x.setHours(x.getHours() + 1, 0, 0, 0); setAdding(x) }} className="inline-flex h-9 items-center gap-1.5 rounded-control bg-accent px-3 text-[13px] font-semibold text-white transition-colors duration-150 ease-calm hover:bg-accent-hover"><Plus size={14} strokeWidth={1.75} aria-hidden="true" />Add event</button>
-          <Link to="/app/schedule" className="hidden h-9 items-center px-2 text-[13px] font-semibold text-accent hover:underline sm:inline-flex">Open schedule</Link>
         </div>
       </div>
       <div className="no-scrollbar overflow-x-auto border-t border-line">

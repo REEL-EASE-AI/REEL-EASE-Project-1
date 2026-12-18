@@ -18,6 +18,7 @@ function screens(start: string) {
     <MemoryRouter initialEntries={[start]}>
       <AuthProvider>
         <Routes>
+          <Route path="/" element={<p>The home page</p>} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/terms" element={<TermsPage />} />
@@ -117,7 +118,8 @@ describe('Terms of Service at sign-up', () => {
     expect(localStorage.getItem('taskflow.terms.agreed')).not.toBeNull() // closing the panel to fix a typo must not untick it
     await user.type(within(panel).getByLabelText('6-digit code'), peekDemoCode(EMAIL)!)
     await user.click(await within(panel).findByRole('button', { name: 'Continue' }, { timeout: 5000 }))
-    await screen.findByText('Inside the app')
+    await screen.findByText('The home page') // signing up leads to the home page, where Dashboard takes them in
+    expect(screen.queryByText('Inside the app')).not.toBeInTheDocument()
     expect(localStorage.getItem('taskflow.terms.agreed')).toBeNull() // the next sign-up starts unticked
   })
 
@@ -224,7 +226,8 @@ describe('email code at sign-up', () => {
     expect(screen.queryByText('Inside the app')).not.toBeInTheDocument()
     expect(peekDemoCode(EMAIL)).toBeNull() // the code is spent
     await user.click(go)
-    expect(await screen.findByText('Inside the app')).toBeInTheDocument()
+    expect(await screen.findByText('The home page')).toBeInTheDocument()
+    expect(screen.queryByText('Inside the app')).not.toBeInTheDocument()
   })
 
   it('locks a code after five wrong tries and accepts a fresh one', async () => {
@@ -257,7 +260,8 @@ describe('email code at sign-up', () => {
     await act(async () => { await Promise.resolve() })
     await typeCode(user, panel, peekDemoCode(EMAIL)!)
     await user.click(await within(panel).findByRole('button', { name: 'Continue' }, SLOW))
-    expect(await screen.findByText('Inside the app')).toBeInTheDocument()
+    expect(await screen.findByText('The home page')).toBeInTheDocument()
+    expect(screen.queryByText('Inside the app')).not.toBeInTheDocument()
   })
 
   it('can send a new code from the panel', async () => {

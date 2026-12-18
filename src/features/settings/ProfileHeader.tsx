@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
-import { CalendarDays, Camera, LoaderCircle, Mail, Palette, Pencil } from 'lucide-react'
+import { AtSign, CalendarDays, Camera, LoaderCircle, Mail, Palette, Pencil, Phone } from 'lucide-react'
 import { useAuth } from '../../app/AuthProvider'
 import { useStore } from '../../app/DataProvider'
 import { Avatar } from '../../components/ui/Avatar'
@@ -9,15 +9,19 @@ import { Field } from '../../components/ui/Field'
 import { Notice } from '../../components/ui/Notice'
 import { useAction } from '../../hooks/useAction'
 import { AVATAR_ACCEPT, fileToAvatar } from '../../lib/avatarImage'
+import { checkPhone, checkUsername } from '../../lib/validation'
+import { ChangeEmail } from './ChangeEmail'
 import { CoverPicker } from './CoverPicker'
 import { coverById } from './covers'
 
 const NAME_MAX = 80
+const PROVIDER_NAMES: Record<string, string> = { google: 'Google', github: 'GitHub', discord: 'Discord' }
 
-/** Cover, avatar, name and a row of numbers taken from the user's own tasks. */
+/** Personal information: the cover, the picture, the name, username, email address and phone number, and a way to change them. */
 export function ProfileHeader() {
-  const { user } = useAuth()
-  const { settings, saveSettings, tasks, lists } = useStore()
+  const { user, changeEmail } = useAuth()
+  const { settings, saveSettings } = useStore()
+  const outside = user?.provider && user.provider !== 'email' ? (PROVIDER_NAMES[user.provider] ?? user.provider) : null
   const [editing, setEditing] = useState(false)
   const [choosingCover, setChoosingCover] = useState(false)
   const closeCover = useCallback(() => setChoosingCover(false), [])
@@ -25,6 +29,11 @@ export function ProfileHeader() {
   const savedName = settings.display_name ?? ''
   const shownName = savedName || user?.email.split('@')[0] || 'You'
   const [name, setName] = useState(savedName)
+  const [username, setUsername] = useState(settings.username ?? '')
+  const [phone, setPhone] = useState(settings.phone ?? '')
+  const [errors, setErrors] = useState<{ username?: string; phone?: string }>({})
+  const [changingEmail, setChangingEmail] = useState(false)
+  const [emailNote, setEmailNote] = useState<string | null>(null)
   const save = useAction()
   useEffect(() => setName(savedName), [savedName])
 
@@ -50,24 +59,25 @@ export function ProfileHeader() {
     if (ok) setPhotoNote('Profile picture updated')
   }
 
-  const done = tasks.filter((t) => t.is_completed).length
-  const rate = tasks.length ? Math.round((done / tasks.length) * 100) : 0
   const since = user?.created_at ? new Date(user.created_at).toLocaleDateString([], { month: 'long', year: 'numeric' }) : null
-  const stats: Array<[string, string | number]> = [
-    ['Lists', lists.length],
-    ['Open tasks', tasks.length - done],
-    ['Completed tasks', done],
-    ['Completion rate', `${rate}%`],
-  ]
+  const removePhoto = async () => {
+    setPhotoNote(null)
+    const ok = await photo.run(async () => { await saveSettings({ avatar_url: null }); return true })
+    if (ok) setPhotoNote('Profile picture removed')
+  }
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    const ok = await save.run(async () => { await saveSettings({ display_name: name.trim() || null }); return true })
+    const u = checkUsername(username)
+    const p = checkPhone(phone)
+    setErrors({ username: u.error, phone: p.error })
+    if (!u.ok || !p.ok) return
+    const ok = await save.run(async () => { await saveSettings({ display_name: name.trim() || null, username: u.value || null, phone: p.value || null }); return true })
     if (ok) setEditing(false)
   }
 
   return (
-    <section aria-label="Your profile" className="card overflow-hidden">
+    <section aria-label="Personal information" className="card overflow-hidden">
       {/* Cover: one of seven templates the user picks. Gradients get soft shapes, solid colours stay plain. */}
       <div className="relative">
         <div aria-hidden="true" className="relative h-[120px] overflow-hidden sm:h-[148px]" style={{ background: cover.background }}>
@@ -101,40 +111,56 @@ export function ProfileHeader() {
             </span>
             <div className="min-w-0 pt-3">
               <h1 className="break-words text-[20px] font-semibold leading-7">{shownName}</h1>
+              {settings.username && <p className="inline-flex items-center gap-1 text-[13px] text-ink2"><AtSign size={13} strokeWidth={1.5} aria-hidden="true" />{settings.username}</p>}
               <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-ink2">
                 <span className="inline-flex min-w-0 items-center gap-1.5"><Mail size={14} strokeWidth={1.5} aria-hidden="true" className="shrink-0" /><span className="truncate">{user?.email}</span></span>
+                {settings.phone && <span className="inline-flex items-center gap-1.5"><Phone size={14} strokeWidth={1.5} aria-hidden="true" />{settings.phone}</span>}
                 {since && <span className="inline-flex items-center gap-1.5"><CalendarDays size={14} strokeWidth={1.5} aria-hidden="true" />Member since {since}</span>}
               </p>
             </div>
           </div>
-          <Button variant="secondary" size="sm" onClick={() => { setName(savedName); save.clear(); photo.clear(); setEditing(true) }} className="mt-3">
+          <Button variant="secondary" size="sm" onClick={() => { setName(savedName); setUsername(settings.username ?? ''); setPhone(settings.phone ?? ''); setErrors({}); save.clear(); photo.clear(); setEmailNote(null); setEditing(true) }} className="mt-3">
             <Pencil size={14} strokeWidth={1.5} aria-hidden="true" />Edit profile
           </Button>
         </div>
         <input ref={picker} type="file" accept={AVATAR_ACCEPT} onChange={(e) => void onPick(e)} className="hidden" aria-label="Choose a profile picture" tabIndex={-1} />
         {photo.error && <div className="mt-3"><Notice tone="error">{photo.error}</Notice></div>}
         {photoNote && <p role="status" className="mt-3 text-[13px] text-accent">{photoNote}</p>}
+        {emailNote && <p role="status" className="mt-3 text-[13px] text-accent">{emailNote}</p>}
       </div>
 
-      <dl aria-label="Your work so far" className="grid grid-cols-2 border-t border-line sm:grid-cols-4">
-        {stats.map(([label, value], i) => (
-          <div key={label} className={`px-5 py-5 text-center sm:py-6 ${i % 2 === 1 ? 'border-l border-line' : ''} ${i > 0 ? 'sm:border-l sm:border-line' : ''} ${i >= 2 ? 'border-t border-line sm:border-t-0' : ''}`}>
-            <dd className="tnum text-[24px] font-semibold leading-8">{value}</dd>
-            <dt className="mt-0.5 text-[13px] text-ink2">{label}</dt>
-          </div>
-        ))}
-      </dl>
-
       {choosingCover && <CoverPicker onClose={closeCover} />}
+
+      {changingEmail && (
+        <ChangeEmail current={user?.email ?? ''} change={changeEmail} onClose={() => setChangingEmail(false)}
+          onDone={(result, email) => {
+            setChangingEmail(false)
+            setEmailNote(result === 'pending' ? `We sent a link to ${email}. Your email changes when you open it.` : `Your email is now ${email}`)
+          }} />
+      )}
 
       {editing && (
         <form onSubmit={submit} noValidate>
           <Dialog title="Edit profile" onClose={closeEditing}
             footer={<><Button variant="secondary" onClick={closeEditing}>Cancel</Button><Button type="submit" disabled={save.busy}>Save changes</Button></>}>
             <div className="space-y-4">
-              <Field label="Display name" data-autofocus value={name} maxLength={NAME_MAX} placeholder={user?.email.split('@')[0]}
-                onChange={(e) => setName(e.target.value)} hint="Shown in the sidebar and used by the assistant. Leave it empty to use the first part of your email." />
-              <Field label="Email" value={user?.email ?? ''} readOnly className="text-ink2" hint="This is how you sign in, so it cannot be changed here." />
+              {savedPhoto && (
+                <div className="flex items-center justify-between gap-3">
+                  <span className="inline-flex items-center gap-3"><Avatar name={shownName} size={40} src={savedPhoto} /><span className="text-[14px]">Profile picture</span></span>
+                  <Button variant="ghost" size="sm" onClick={() => void removePhoto()} disabled={photo.busy}>Remove picture</Button>
+                </div>
+              )}
+              <Field label="Full name" data-autofocus value={name} maxLength={NAME_MAX} placeholder={user?.email.split('@')[0]}
+                onChange={(e) => setName(e.target.value)} hint="Shown in the sidebar and used by ORA. Leave it empty to use the first part of your email." />
+              <Field label="Username" value={username} maxLength={20} error={errors.username} placeholder="Choose one"
+                onChange={(e) => setUsername(e.target.value)} hint="Letters, numbers and underscores, 3 to 20. Each username belongs to one account." />
+              <div>
+                <Field label="Email address" value={user?.email ?? ''} readOnly className="text-ink2"
+                  hint={outside ? `You sign in with ${outside}, so ${outside} holds your email address.` : 'This is how you log in, and where codes and links are sent.'} />
+                {!outside && <Button variant="secondary" size="sm" className="mt-2" onClick={() => { setEditing(false); setChangingEmail(true) }}>Change email</Button>}
+              </div>
+              <Field label="Phone number" value={phone} maxLength={30} inputMode="tel" error={errors.phone} placeholder="Add a number"
+                onChange={(e) => setPhone(e.target.value)} hint="Kept as you wrote it. It is not verified, and TaskFlow sends nothing to it." />
               {save.error && <Notice tone="error">{save.error}</Notice>}
             </div>
           </Dialog>

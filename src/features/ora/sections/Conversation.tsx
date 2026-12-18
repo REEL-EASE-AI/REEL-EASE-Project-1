@@ -1,8 +1,10 @@
+import { Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../../app/AuthProvider'
+import { ConfirmDialog } from '../../../components/ui/Dialog'
 import { cn } from '../../../lib/cn'
 import type { ChatMessage } from '../../../types'
-import { CHAT_CLEARED, CHAT_SAVED, chatTitle, loadChat, loadHistory } from '../../ai-assistant/chatMemory'
+import { CHAT_CLEARED, CHAT_SAVED, chatTitle, deleteChat, loadChat, loadHistory } from '../../ai-assistant/chatMemory'
 import { TWIN } from '../../ai-assistant/twin'
 import { Group, useOra } from '../ui'
 
@@ -10,13 +12,14 @@ interface Entry { id: string; title: string; messages: ChatMessage[] }
 
 /**
  * The conversations the person has had with ORA, one line each, newest first, named by what was asked first. Opening one shows
- * what was said. Nothing else is on this page. Where they are kept, when one ends and clearing them are in Privacy.
+ * what was said, and each can be deleted. Nothing else is on this page. Where they are kept, when one ends and deleting them all are in Privacy.
  */
 export function Conversation() {
   const { user } = useAuth()
   const { account } = useOra()
   const [entries, setEntries] = useState<Entry[]>([])
   const [open, setOpen] = useState<string | null>(null)
+  const [asking, setAsking] = useState<Entry | null>(null)
 
   useEffect(() => {
     const read = () => {
@@ -42,11 +45,17 @@ export function Conversation() {
           {entries.map((e) => {
             const shown = open === e.id
             return (
-              <li key={e.id}>
-                <button type="button" aria-expanded={shown} onClick={() => setOpen(shown ? null : e.id)}
-                  className={cn('block w-full truncate rounded-lg px-3 py-2.5 text-left text-[14px] hover:bg-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent', shown && 'bg-raised')}>
-                  {e.title}
-                </button>
+              <li key={e.id} className="group">
+                <div className={cn('flex items-center rounded-lg hover:bg-raised', shown && 'bg-raised')}>
+                  <button type="button" aria-expanded={shown} onClick={() => setOpen(shown ? null : e.id)}
+                    className="min-w-0 flex-1 truncate rounded-lg px-3 py-2.5 text-left text-[14px]">
+                    {e.title}
+                  </button>
+                  <button type="button" aria-label={`Delete conversation: ${e.title}`} onClick={() => setAsking(e)}
+                    className="mr-1.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg text-ink3 hover:text-danger focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
+                    <Trash2 size={16} strokeWidth={1.5} aria-hidden="true" />
+                  </button>
+                </div>
                 {shown && (
                   <ol aria-label={`${e.title}: what was said`} className="space-y-5 px-3 pb-3 pt-5">
                     {e.messages.map((m) => (
@@ -64,6 +73,15 @@ export function Conversation() {
             )
           })}
         </ul>
+      )}
+      {asking && (
+        <ConfirmDialog title="Delete this conversation?" confirmLabel="Delete conversation" onClose={() => setAsking(null)}
+          onConfirm={() => {
+            if (user) deleteChat(user.id, account.chatKeep, asking.id)
+            if (open === asking.id) setOpen(null)
+            setAsking(null)
+          }}
+          body={<p>“{asking.title}” will be deleted for good. Your other conversations, tasks and schedule are not touched.</p>} />
       )}
     </Group>
   )

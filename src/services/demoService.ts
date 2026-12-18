@@ -258,6 +258,47 @@ const auth: AuthService = {
     localStorage.removeItem(SESSION_KEY)
     emit(null)
   },
+  async changeEmail(password, newEmail) {
+    const users = readUsers()
+    const me = users.find((x) => x.id === localStorage.getItem(SESSION_KEY))
+    if (!me) throw new ServiceError('Sign in again to change your email')
+    if (me.hash !== (await hash(password))) throw new ServiceError('Your password is incorrect')
+    const email = newEmail.trim()
+    if (email.toLowerCase() === me.email.toLowerCase()) throw new ServiceError('That is already your email')
+    if (users.some((u) => u.id !== me.id && u.email.toLowerCase() === email.toLowerCase()) || readPending()[pendingKey(email)]) {
+      throw new ServiceError('An account with this email already exists')
+    }
+    me.email = email
+    try {
+      localStorage.setItem(USERS_KEY, JSON.stringify(users))
+    } catch {
+      throw new ServiceError('Could not save: browser storage is full or blocked')
+    }
+    emit(publicUser(me))
+    return 'done'
+  },
+  async deleteAccount(password) {
+    const users = readUsers()
+    const me = users.find((x) => x.id === localStorage.getItem(SESSION_KEY))
+    if (!me) throw new ServiceError('Sign in again to delete your account')
+    if (me.hash !== (await hash(password))) throw new ServiceError('Your password is incorrect')
+    // Everything this browser keeps for the person goes: the account, its data, and what the chat and the device settings saved.
+    try {
+      localStorage.setItem(USERS_KEY, JSON.stringify(users.filter((u) => u.id !== me.id)))
+    } catch {
+      throw new ServiceError('Could not delete: browser storage is full or blocked')
+    }
+    for (const store of [localStorage, sessionStorage]) {
+      const mine: string[] = []
+      for (let i = 0; i < store.length; i++) {
+        const k = store.key(i)
+        if (k?.endsWith(`.${me.id}`)) mine.push(k)
+      }
+      mine.forEach((k) => store.removeItem(k))
+    }
+    localStorage.removeItem(SESSION_KEY)
+    emit(null)
+  },
   async changePassword(current, next) {
     const users = readUsers()
     const me = users.find((x) => x.id === localStorage.getItem(SESSION_KEY))
@@ -398,6 +439,19 @@ export function demoData(userId: string): DataService {
       })
     },
     async saveSettings(patch) {
+      // A username belongs to one account: refuse one that another account in this browser already has.
+      const wanted = patch.username?.toLowerCase()
+      if (wanted) {
+        for (const u of readUsers()) {
+          if (u.id === userId) continue
+          try {
+            const theirs = (JSON.parse(localStorage.getItem(dataKey(u.id)) ?? 'null') as Snapshot | null)?.settings.username
+            if (theirs?.toLowerCase() === wanted) throw new ServiceError('That username is taken')
+          } catch (e) {
+            if (e instanceof ServiceError) throw e
+          }
+        }
+      }
       return mutate((s) => {
         s.settings = { ...s.settings, ...patch } as UserSettings
         return s.settings

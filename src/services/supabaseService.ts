@@ -132,6 +132,33 @@ const auth: AuthService = {
     const { error } = await client().auth.signOut()
     if (error) throw new ServiceError('Could not sign out. Try again')
   },
+  async changeEmail(password, newEmail) {
+    const { data } = await client().auth.getUser()
+    const email = data.user?.email
+    if (!email) throw new ServiceError('Sign in again to change your email')
+    const check = await client().auth.signInWithPassword({ email, password })
+    if (check.error) throw new ServiceError(/invalid/i.test(check.error.message) ? 'Your password is incorrect' : 'Could not check your password. Try again')
+    const { error } = await client().auth.updateUser({ email: newEmail })
+    if (error) {
+      if (/registered|exists|already/i.test(error.message)) throw new ServiceError('An account with this email already exists')
+      if (/rate|seconds|too many/i.test(error.message)) throw new ServiceError('Wait a minute before trying again')
+      throw new ServiceError('Could not change the email. Try again')
+    }
+    return 'pending'
+  },
+  async deleteAccount(password) {
+    const { data } = await client().auth.getUser()
+    const email = data.user?.email
+    if (!email) throw new ServiceError('Sign in again to delete your account')
+    const hasPassword = data.user?.app_metadata?.providers?.includes('email')
+    if (hasPassword) {
+      const check = await client().auth.signInWithPassword({ email, password })
+      if (check.error) throw new ServiceError(/invalid/i.test(check.error.message) ? 'Your password is incorrect' : 'Could not check your password. Try again')
+    }
+    const { error } = await client().functions.invoke('delete-account')
+    if (error) throw new ServiceError('Your account could not be deleted right now, and nothing was deleted. Try again in a moment')
+    await client().auth.signOut({ scope: 'local' }).catch(() => undefined) // the account is gone, so there is little left to sign out of
+  },
   async changePassword(current, next) {
     const { data } = await client().auth.getUser()
     const email = data.user?.email
@@ -153,19 +180,19 @@ const auth: AuthService = {
 const TASK_COLS = 'id,list_id,text,is_completed,completed_at,due_at,priority,created_at'
 const SCHED_COLS = 'id,title,kind,starts_at,ends_at,task_id,source'
 const REM_COLS = 'id,task_id,title,remind_at,status'
-const SET_COLS = 'display_name,avatar_url,cover_style,browser_notifications,day_start,day_end,ora_settings'
+const SET_COLS = 'display_name,avatar_url,cover_style,username,phone,browser_notifications,day_start,day_end,ora_settings,preferences'
 const ACT_COLS = 'id,kind,summary,payload,status,error,created_at'
 
 const DEFAULT_SETTINGS: UserSettings = {
-  display_name: null, avatar_url: null, cover_style: null, browser_notifications: false, day_start: '09:00', day_end: '17:00',
+  display_name: null, avatar_url: null, browser_notifications: false, day_start: '09:00', day_end: '17:00',
 }
 const hhmm = (t: string) => t.slice(0, 5)
 
 /** The database column is called ora_settings; the app calls the same thing settings.ora. */
-type SettingsRow = Omit<UserSettings, 'ora'> & { ora_settings?: UserSettings['ora'] | null }
+type SettingsRow = Omit<UserSettings, 'ora' | 'preferences'> & { ora_settings?: UserSettings['ora'] | null; preferences?: UserSettings['preferences'] | null }
 function fromRow(r: SettingsRow): UserSettings {
-  const { ora_settings, ...rest } = r
-  return { ...rest, day_start: hhmm(r.day_start), day_end: hhmm(r.day_end), ...(ora_settings ? { ora: ora_settings } : {}) }
+  const { ora_settings, preferences, ...rest } = r
+  return { ...rest, day_start: hhmm(r.day_start), day_end: hhmm(r.day_end), ...(ora_settings ? { ora: ora_settings } : {}), ...(preferences ? { preferences } : {}) }
 }
 function toRow(patch: Partial<UserSettings>): Record<string, unknown> {
   const { ora, ...rest } = patch
@@ -245,11 +272,10 @@ function dataFor(userId: string): DataService {
       if (error) fail(error, 'Could not remove the reminder')
     },
     async saveSettings(patch) {
-      const row = ok(
-        await db().from('user_settings').upsert({ user_id: userId, ...toRow(patch) }, { onConflict: 'user_id' }).select(SET_COLS).single(),
-        'Could not save your settings',
-      ) as SettingsRow
-      return fromRow(row)
+      const res = await db().from('user_settings').upsert({ user_id: userId, ...toRow(patch) }, { onConflict: 'user_id' }).select(SET_COLS).single()
+      // The one thing in the settings that must be unique is the username.
+      if (res.error?.code === '23505') throw new ServiceError('That username is taken')
+      return fromRow(ok(res, 'Could not save your settings') as SettingsRow)
     },
     async deleteActivity(olderThanDays) {
       let q = db().from('ai_actions').delete().neq('status', 'proposed')

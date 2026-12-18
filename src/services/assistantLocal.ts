@@ -2,7 +2,7 @@ import type { AiAction, ChatMessage, Priority, Snapshot } from '../types'
 import type { AssistantReply, AssistantService, DataService } from './types'
 import { ServiceError } from './types'
 import { buildBriefing } from '../lib/briefing'
-import { addDays, formatDue, isOverdue, startOfDay } from '../lib/dates'
+import { addDays, formatDue, formatTime, isOverdue, startOfDay } from '../lib/dates'
 import { executeAction } from './actions'
 import { blockedReason, decide, normaliseOra } from '../../supabase/functions/_shared/ora'
 
@@ -101,7 +101,7 @@ export function localAssistant(userId: string, data: DataService, store: ActionS
       }
       if (/today|what do i have|schedule|agenda/.test(q) && !/remind|add|need to/.test(q)) {
         const lines: string[] = []
-        b.appointmentsToday.forEach((s) => lines.push(`• ${new Date(s.starts_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}  ${s.title}`))
+        b.appointmentsToday.forEach((s) => lines.push(`• ${formatTime(s.starts_at)}  ${s.title}`))
         b.dueToday.forEach((t) => lines.push(`• Due today: ${t.text}`))
         if (!lines.length) return { reply: `Nothing is scheduled or due today. You have ${b.openCount} open ${b.openCount === 1 ? 'task' : 'tasks'} without a date.`, proposals: [] }
         return { reply: `Today, from your data:\n${lines.join('\n')}`, proposals: [] }

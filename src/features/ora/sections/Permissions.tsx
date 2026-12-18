@@ -1,13 +1,15 @@
 import { Lock } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '../../../components/ui/Button'
-import { Dialog } from '../../../components/ui/Dialog'
+import { ConfirmDialog, Dialog } from '../../../components/ui/Dialog'
 import { Notice } from '../../../components/ui/Notice'
 import { TWIN } from '../../ai-assistant/twin'
 import { useEngine } from '../hooks'
 import { AUTO_LABELS, LEVEL_NAMES } from '../labels'
 import { AUTO_KINDS, type Level } from '../oraSettings'
-import { Checklist, Group, Pill, RadioCards, Row, Rows, SelectRow, useOra } from '../ui'
+import { stopSpeaking } from '../voice'
+import { Group, Pill, RadioCards, Row, Rows, SelectRow, SwitchRow, useOra } from '../ui'
+import { useEmergencyStop } from '../useStop'
 
 const LEVELS: Array<{ value: Level | 4; title: string; text: string; locked?: boolean; tag?: string }> = [
   { value: 1, title: `Level 1: ${LEVEL_NAMES[1]}`, text: `${TWIN.name} prepares changes and shows them to you, but never applies one. Approving does nothing.` },
@@ -20,6 +22,8 @@ export function Permissions() {
   const { account, save } = useOra()
   const engine = useEngine()
   const [raise, setRaise] = useState(false)
+  const stop = useEmergencyStop()
+  const [confirm, setConfirm] = useState(false)
 
   const choose = (level: Level | 4) => {
     if (level === 4 || level === account.level) return
@@ -34,7 +38,7 @@ export function Permissions() {
         <div className="mt-3">
           <RadioCards<Level | 4> label="Permission level" value={account.level} options={LEVELS} onChange={choose} />
         </div>
-        {account.paused && <div className="mt-3"><Notice>{TWIN.name} is paused, which stops everything whatever the level. Resume it in Command execution.</Notice></div>}
+        {account.paused && <div className="mt-3"><Notice>{TWIN.name} is paused, which stops everything whatever the level. Resume it below.</Notice></div>}
         {engine?.kind === 'basic' && (
           <p className="meta mt-3">You are using the basic helper on this device, so these rules are applied by this page of TaskFlow on this computer. With the online assistant they are applied by the server.</p>
         )}
@@ -58,15 +62,16 @@ export function Permissions() {
         )}
       </Group>
 
-      <Group title="It can never">
-        <div className="mt-3"><Checklist kind="never" items={[
-          'Send email or messages, or write as you.',
-          'Make payments or purchases, or book anything.',
-          'Publish, post or share anything.',
-          'Open, change or delete files, or use other apps.',
-          'Change your password, email or sign-in security.',
-          'See anyone else’s tasks or data.',
-        ]} /></div>
+      <Group title="Pause and emergency stop">
+        <Rows>
+          <SwitchRow label={`Pause ${TWIN.name}`} checked={account.paused}
+            onChange={(v) => { if (v) stopSpeaking(); void save({ paused: v }) }}
+            hint="While paused it does not listen for its name, does not answer, and applies nothing, even something you approve. Everything else in TaskFlow works as usual." />
+          <Row label="Emergency stop" hint="Pauses it, silences it, and dismisses every change still waiting for your approval, in one step.">
+            <Button variant="danger" onClick={() => { stop.clear(); setConfirm(true) }}>Stop everything</Button>
+          </Row>
+        </Rows>
+        {stop.report && !confirm && <div className="mt-3"><Notice>{stop.report}</Notice></div>}
       </Group>
 
       {raise && (
@@ -81,6 +86,11 @@ export function Permissions() {
             <p>It will say so in the chat each time. Deleting still always asks. You can go back to Level 2 here at any time.</p>
           </div>
         </Dialog>
+      )}
+      {confirm && (
+        <ConfirmDialog title="Stop everything now?" confirmLabel="Stop everything" busy={stop.busy} error={stop.error} onClose={() => setConfirm(false)}
+          onConfirm={() => void stop.run().then((ok) => { if (ok) setConfirm(false) })}
+          body={<p>This pauses {TWIN.name}, silences it, and dismisses every change waiting for your approval, so none can be approved later by mistake. Changes already saved stay as they are.</p>} />
       )}
     </div>
   )

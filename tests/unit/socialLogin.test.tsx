@@ -44,23 +44,23 @@ describe('account page for someone who signs in through a provider', () => {
   it('shows the provider instead of a password to change', async () => {
     vi.resetModules()
     vi.doMock('../../src/app/AuthProvider', () => ({
-      useAuth: () => ({ user: { id: 'u1', email: 'sam@example.com', provider: 'github' }, changePassword: async () => {} }),
+      useAuth: () => ({ user: { id: 'u1', email: 'sam@example.com', provider: 'github' }, mode: 'supabase', logout: async () => {}, deleteAccount: async () => {}, changePassword: async () => {} }),
     }))
-    const { AccountSecurity } = await import('../../src/features/settings/AccountSecurity')
-    render(<AccountSecurity />)
-    expect(screen.getByText('Through your GitHub account')).toBeInTheDocument()
+    const { AccountCard } = await import('../../src/features/settings/AccountCard')
+    render(<MemoryRouter><AccountCard /></MemoryRouter>)
+    expect(screen.getByText('You sign in with GitHub, so there is no password here to change.')).toBeInTheDocument()
+    expect(screen.getByText('Signed in with GitHub.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Change' })).not.toBeInTheDocument()
-    expect(screen.queryByText('Password')).not.toBeInTheDocument()
     vi.doUnmock('../../src/app/AuthProvider')
   })
 
   it('still offers the password change to email accounts', async () => {
     vi.resetModules()
     vi.doMock('../../src/app/AuthProvider', () => ({
-      useAuth: () => ({ user: { id: 'u2', email: 'sam@example.com', provider: 'email' }, changePassword: async () => {} }),
+      useAuth: () => ({ user: { id: 'u2', email: 'sam@example.com', provider: 'email' }, mode: 'supabase', logout: async () => {}, deleteAccount: async () => {}, changePassword: async () => {} }),
     }))
-    const { AccountSecurity } = await import('../../src/features/settings/AccountSecurity')
-    render(<AccountSecurity />)
+    const { AccountCard } = await import('../../src/features/settings/AccountCard')
+    render(<MemoryRouter><AccountCard /></MemoryRouter>)
     expect(screen.getByRole('button', { name: 'Change' })).toBeInTheDocument()
     vi.doUnmock('../../src/app/AuthProvider')
   })

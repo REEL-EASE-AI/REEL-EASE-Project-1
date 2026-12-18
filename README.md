@@ -21,7 +21,7 @@ Demo test account (demo mode only): `demo@taskflow.test` / `TaskFlow-demo-1`, wi
 ## Full setup with Supabase
 
 1. Create a project at supabase.com.
-2. Apply the schema: paste each file in `supabase/migrations/` into the SQL editor in order (`0001` to `0004`), or run `supabase db push` with the CLI (it applies them in order).
+2. Apply the schema: paste each file in `supabase/migrations/` into the SQL editor in order (`0001` to `0005`), or run `supabase db push` with the CLI (it applies them in order).
 3. Copy `.env.example` to `.env` and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (Project settings, API). The anon key is public by design; RLS protects the data.
 4. Authentication, Providers, Email: keep **Confirm email** switched on, and set **Email OTP length** to 6. Sign-up depends on it: nobody is let in until they enter the 6-digit code from their email. Then, in Authentication, Email Templates, open **Confirm signup** and put the code in the message with `{{ .Token }}` (the default template only has a link). For example: `Your TaskFlow AI code is {{ .Token }}`. If "Confirm email" is off, sign-up refuses with a message instead of letting people in unchecked. "Forgot password?" on the log-in page sends the default **Reset Password** email, which carries a link, so that template needs no change. Do add `<your site>/reset-password` (and `http://localhost:5173/reset-password` for local testing) to Authentication, URL configuration, Redirect URLs: the link only comes back to a page that is on that list.
    - **Google, GitHub and Discord sign-in** (the icons on the log-in page): in Authentication, Providers, enable each one and paste the client ID and secret from its developer console. In each console, set the callback URL to the one Supabase shows on that provider's page. In Authentication, URL configuration, add `http://localhost:5173/login` and your deployed `https://<site>/login` to the redirect URLs. Until a provider is enabled, its button returns an error from Supabase and signs nobody in. In demo mode the buttons say they need the online version.
@@ -34,6 +34,10 @@ Demo test account (demo mode only): `demo@taskflow.test` / `TaskFlow-demo-1`, wi
    ```bash
    supabase functions deploy ai-assistant
    supabase secrets set ANTHROPIC_API_KEY=sk-ant-... ANTHROPIC_MODEL=claude-sonnet-5-5
+   ```
+   Also deploy the function behind **Delete account** (Settings, Account settings). A browser cannot remove an account itself, so this does it with the service key, which Supabase gives every function and which never leaves the server. Until it is deployed, deleting an account online says it could not be done and deletes nothing:
+   ```bash
+   supabase functions deploy delete-account
    ```
 7. The robot check (the last step of sign-up) uses Cloudflare Turnstile:
    - In the Cloudflare dashboard, Turnstile, add a widget for your site's domain (add `localhost` to test locally). Put its **site key** in `.env` as `VITE_TURNSTILE_SITE_KEY` (it is public by design).
@@ -102,13 +106,13 @@ The assistant is called **ORA**. Its name and its picture (the name in letters) 
 
 ### ORA's settings
 
-Settings, ORA settings (`/app/settings/ora`) has ten sections, following the specification: Voice & listening, Voice recognition, Voice & responses, Conversation, Permissions & approvals, Command execution, AI engine, Advanced, Privacy & security, and Activity & logs. Every control does something; where a specification item cannot be done in a web page or is not built, the section says **Not available** and why, instead of showing a switch that does nothing.
+Settings, ORA settings (`/app/settings/ora`) has six sections: Voice & listening, Voice recognition, Voice & responses, Conversation, Permissions & approvals, and Privacy & security. The activity log is still kept and can be opened from the chat, and deleted in Privacy & security. Every control does something; where a specification item cannot be done in a web page or is not built, the section says **Not available** and why, instead of showing a switch that does nothing.
 
 - **Two places settings live.** Choices about this computer (the microphone switch, "Respond when I say ORA", the voice, speed, volume and sound effects) are kept in that browser. Choices about how ORA behaves (language, sensitivity, permission level, what is remembered, and so on) follow the account, in `user_settings.ora_settings` (migration `0004`), and in demo mode in the browser. A change is shown as saved only after storage confirms it; a failed save shows its reason and leaves the control as it was.
 - **Permissions are enforced by the server, not by the model.** Level 1 only suggests, Level 2 (the default) asks for every change, Level 3 applies by itself only the kinds of change the user has chosen, and still asks about everything else. **Deleting a task is never automatic, at any level**, and there is no Level 4. The Edge function reads the settings from the database, never from the request; if they cannot be read it refuses rather than guessing; and two simultaneous approvals cannot apply the same change twice. The rules live in one shared module, `supabase/functions/_shared/ora.ts`, used by both the page and the function. In demo mode the basic helper applies the same rules in the browser.
-- **Conversation** is not a settings page: it shows only what was said between the user and ORA, as the chat has kept it (read-only, and it follows the open chat). Three behaviours that used to be switches are simply built in: speech stops when the user types, dictates or sends; ORA asks one short question when a request is unclear (and never guesses a date or a time); and the model is shown the latest 20 messages. Where the chat is kept, when it ends by itself and clearing it are under Privacy & security, in Chat history. Only the conversation that is currently kept can be shown; older, separate conversations are not archived.
+- **Conversation** is not a settings page: it lists the conversations the user has had with ORA, one line each (named by the first thing they said), newest first. Clicking one shows what was said, and each can be deleted, after a question. A conversation moves into the list when a new chat is started or when it has sat idle for the time chosen in Privacy & security; the latest 30 are kept, each cut to its last 40 messages, in the place the user chose (this tab, or this device; "do not keep it" keeps none). Three behaviours that used to be switches are built in: speech stops when the user types, dictates or sends; ORA asks one short question when a request is unclear (and never guesses a date or a time); and the model is shown the latest 20 messages. Where conversations are kept, when one ends by itself and deleting them all are under Privacy & security, in Chat history. The wait for an answer is a fixed 60 seconds.
 - **Speed, pitch and volume** (Voice & responses) are rotary knobs, kept on this device. They turn by dragging, and from the keyboard with the arrow keys, Page Up and Page Down, Home and End.
-- **Pause and Emergency stop** (Command execution) stop ORA from proposing or applying anything, silence it, and dismiss every change still waiting for approval.
+- **Pause and Emergency stop** (Permissions & approvals) stop ORA from proposing or applying anything, silence it, and dismiss every change still waiting for approval.
 - **Dictation** is always tidied, with no setting for it: filler sounds ("um", "uh", "er", "hmm"; English only, because in some languages they are real words) are taken out, and capitals, spacing and a closing full stop or question mark are added. It also uses the user's own words and corrections. The microphone test uses the same voice detector, at the same rate and sensitivity, as the outline.
 - **Not available, with reasons in the app:** Gemini, ChatGPT and your own key as the model; Level 4; push to talk; listening in the background; choosing a microphone; voice authentication; parallel execution and automatic retries; automation; advanced voice providers.
 
@@ -130,6 +134,7 @@ Settings, ORA settings (`/app/settings/ora`) has ten sections, following the spe
 | Forgot password (log-in page only): emailed reset link, then a page to choose a new password | Built. Demo mode: works, with the link shown on screen. Online: needs the redirect URL in step 4, not verified end to end against a real project |
 | Calling the twin by name (opt-in, per device) | Built. The outline (waves while a voice is heard, plain ring when it stops, gone after 3 seconds, music playing counts as the room) is covered by unit tests and was measured in a real Edge browser with a stand-in speech recogniser, a text-to-speech voice and synthetic music fed in as the microphone. It has not been tried with a real voice, real music and a real microphone, so how well the thresholds suit your microphone, speakers and room is untested; recognising the name itself over music has not been tested at all. Needs Chrome or Edge and microphone permission |
 | ORA settings (voice, recognition, replies, conversation, permissions, commands, privacy, activity) | Built and covered by unit tests, including the rules the Edge function enforces (run against a stand-in database and model, not a real one). **The Edge function has not been deployed or run against a real Supabase project**: deploy it with `supabase functions deploy ai-assistant` and apply migration `0004` before relying on Levels 1 to 3 online. How the voice features behave with a real voice, music and microphone is untested |
+| Profile settings (Settings): personal information, account settings, notifications | Built and covered by unit tests (against the demo backend). **Personal information** (the header): profile picture, cover, full name, username (unique), email address and phone number (kept as written, not verified). **Account settings**: change password, account type, log out, delete account. **Notifications**: task reminders as browser notifications while the app is open, and ORA's waiting dot and bell entry. **Online only, not verified against a real project:** changing the email (it takes effect when the link sent to the new address is opened) and deleting the account (needs the `delete-account` function, step 6). **Shown as not available, with the reason:** email and push notifications. Light or dark is the switch at the foot of the sidebar |
 | Sign in with Google, GitHub or Discord | Built, not verified end to end: needs each provider enabled in Supabase (step 4). Demo mode says it needs the online version |
 | Lists (create, rename, delete with confirmation), tasks (create, edit, complete, reopen, delete), accurate open counts | Works |
 | Daily briefing | Works. Built from your real tasks and schedule. With no dates or priorities it says there is not enough information instead of inventing a plan |
@@ -137,7 +142,7 @@ Settings, ORA settings (`/app/settings/ora`) has ten sections, following the spe
 | Reminders | Works as **browser notifications while the app is open**, with permission granted in Settings |
 | Productivity | Works. Based on completed and open tasks |
 | AI chat, natural-language task creation and editing, daily and weekly plans | Needs the Supabase function and a model key (step 6). Not verified end to end until you deploy it with your key |
-| Email or phone push reminders | Not built |
+| Email or phone push reminders | Not built (shown as not available in Settings, Notifications) |
 | Calendar sync | Not built. Shown as "Not connected" |
 | Restaurant and other bookings | Not built. The assistant says it cannot book and gives next steps |
 
@@ -165,7 +170,7 @@ src/
   types/
 supabase/
   migrations/   schema, constraints, RLS
-  functions/    ai-assistant edge function
+  functions/    ai-assistant, verify-human and delete-account edge functions
 tests/          unit/ and e2e/
 ```
 

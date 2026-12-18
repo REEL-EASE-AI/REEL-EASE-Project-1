@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { useAuth } from '../../app/AuthProvider'
 import { backend } from '../../services'
 import type { AssistantService } from '../../services/types'
@@ -10,18 +10,6 @@ import { useOraAccount, useOraDevice } from './oraSettings'
 export function useEngine(): AssistantService | null {
   const { user } = useAuth()
   return useMemo(() => (user ? backend.assistant(user.id) : null), [user])
-}
-
-export function useOnline(): boolean {
-  const [on, setOn] = useState(typeof navigator === 'undefined' ? true : navigator.onLine)
-  useEffect(() => {
-    const up = () => setOn(true)
-    const down = () => setOn(false)
-    window.addEventListener('online', up)
-    window.addEventListener('offline', down)
-    return () => { window.removeEventListener('online', up); window.removeEventListener('offline', down) }
-  }, [])
-  return on
 }
 
 export interface WakeLive {

@@ -1,4 +1,5 @@
 import type { OraAccount } from '../../supabase/functions/_shared/ora'
+import type { Preferences } from '../lib/preferences'
 
 export type Priority = 'low' | 'medium' | 'high'
 
@@ -55,6 +56,12 @@ export interface UserSettings {
   avatar_url?: string | null
   /** Id of the chosen profile cover (see features/settings/covers.ts). Absent or null means the default. */
   cover_style?: string | null
+  /** A unique name for the account: lowercase letters, digits and underscores. Absent or null means none. */
+  username?: string | null
+  /** A phone number as the person wrote it. Not verified, and nothing is sent to it. */
+  phone?: string | null
+  /** Whether ORA's waiting dot is shown. Absent until it is changed: the default applies. */
+  preferences?: Partial<Preferences>
   /** What the user calls their assistant. Absent or null means "TaskFlow AI". */
   /** The assistant's picture as a small data URL. Absent or null means initials. */
   browser_notifications: boolean

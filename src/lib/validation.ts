@@ -30,6 +30,28 @@ export function checkEmail(raw: string): Checked {
   return { ok: true, value }
 }
 
+export const USERNAME_MIN = 3
+export const USERNAME_MAX = 20
+
+/** A username: lowercase letters, digits and underscores. Typing capitals is allowed and they are lowered. Empty means "none". */
+export function checkUsername(raw: string): Checked {
+  const value = raw.trim().toLowerCase()
+  if (!value) return { ok: true, value }
+  if (value.length < USERNAME_MIN || value.length > USERNAME_MAX) return { ok: false, value, error: `Use ${USERNAME_MIN} to ${USERNAME_MAX} characters` }
+  if (!/^[a-z0-9_]+$/.test(value)) return { ok: false, value, error: 'Use only letters, numbers and underscores' }
+  return { ok: true, value }
+}
+
+/** A phone number as the person writes it: digits, spaces and + ( ) - . only. It is kept as written and not verified. Empty means "none". */
+export function checkPhone(raw: string): Checked {
+  const value = raw.trim()
+  if (!value) return { ok: true, value }
+  if (!/^[0-9+()\-. ]+$/.test(value)) return { ok: false, value, error: 'Use only digits, spaces and + ( ) - .' }
+  const digits = value.replace(/\D/g, '').length
+  if (digits < 5 || digits > 15) return { ok: false, value, error: 'A phone number has 5 to 15 digits' }
+  return { ok: true, value }
+}
+
 export function checkPassword(raw: string, forRegistration: boolean): Checked {
   if (!raw) return { ok: false, value: raw, error: 'Enter your password' }
   if (forRegistration && raw.length < 8) return { ok: false, value: raw, error: 'Use at least 8 characters' }
