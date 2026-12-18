@@ -64,12 +64,11 @@ describe('the Terms of Service, which hold the privacy section, use the new name
     expect(WHOLE).not.toMatch(/Taskflo AI(?! \(ORA\))/) // "Taskflo AI" is only ever the assistant's name, so it is never without "(ORA)"
   })
 
-  it('show on the page as written, with the date they last changed', () => {
+  it('show on the page as written', () => {
     render(<MemoryRouter><AuthProvider><TermsPage /></AuthProvider></MemoryRouter>)
     expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument()
     expect(document.body.textContent).not.toContain('TaskFlow')
     expect(document.body.textContent).toContain(FULL)
-    expect(document.body.textContent).toContain('18 December 2026')
     cleanup()
   })
 })

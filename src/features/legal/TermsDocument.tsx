@@ -5,7 +5,7 @@ function BlockView({ block }: { block: Block }) {
   if ('list' in block) return <ul className="list-disc space-y-1.5 pl-5">{block.list.map((item) => <li key={item}>{item}</li>)}</ul>
   const { head, rows } = block.table
   return (
-    <div className="overflow-x-auto rounded-control border border-line">
+    <div className="slim-scroll overflow-x-auto rounded-control border border-line">
       <table className="w-full border-collapse text-left text-[14px] leading-6">
         <thead className="bg-raised text-ink">
           <tr>{head.map((h) => <th key={h} scope="col" className="px-3 py-2.5 font-semibold sm:px-3.5">{h}</th>)}</tr>

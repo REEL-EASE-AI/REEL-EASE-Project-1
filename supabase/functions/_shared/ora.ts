@@ -2,8 +2,9 @@
 // two cannot disagree about what is allowed. It imports nothing, so it runs in both.
 //
 // What the server does with these (see ai-assistant/index.ts): it reads them from the user's own row, never from the request,
-// and applies a change only when the person approves it: ORA proposes, the person decides, and the model has no say in either. The
-// browser uses the same module to show what will happen, but the server is the one that enforces it.
+// and makes a change only when the app asks for it (op 'apply'), and never while ORA is paused: the model only records what it was
+// asked to change, and has no say in whether it is made. The browser uses the same module to show what will happen, but the server
+// is the one that enforces it.
 
 export const STYLES = ['professional', 'natural', 'friendly', 'concise'] as const
 export const LENGTHS = ['short', 'balanced', 'detailed'] as const
@@ -134,4 +135,10 @@ export function promptNotes(ora: OraAccount): string {
     ora.vocabulary.length ? `The user's own names and terms, to be spelled exactly like this: ${ora.vocabulary.join('; ')}.` : '',
   ].filter(Boolean)
   return lines.join('\n- ')
+}
+
+/** The first word of the name the person gave in Settings, tidied, or an empty string: a name is never made up, and never taken from an email address. */
+export function firstName(v: unknown): string {
+  const word = (typeof v === 'string' ? v : '').trim().split(/\s+/)[0] ?? ''
+  return word.replace(/[^\p{L}\p{M}'’-]/gu, '').slice(0, 30)
 }

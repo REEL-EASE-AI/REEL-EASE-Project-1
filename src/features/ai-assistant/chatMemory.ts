@@ -19,7 +19,7 @@ const TITLE_MAX = 40
 
 /** Sent on the window when the chat is cleared from somewhere else (ORA settings), so an open chat empties too. */
 export const CHAT_CLEARED = 'taskflow:chat-cleared'
-/** Sent on the window whenever the conversation is written, so a page showing it (Settings, ORA, Conversation) stays current. */
+/** Sent on the window whenever the conversation is written, so a page showing it (Settings, ORA, History) stays current. */
 export const CHAT_SAVED = 'taskflow:chat-saved'
 
 interface Stored { at: number; messages: ChatMessage[] }

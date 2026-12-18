@@ -46,7 +46,8 @@ describe('the top bar on a desktop screen', () => {
     const crumbs = screen.getByRole('navigation', { name: 'You are here' })
     expect(within(crumbs).getByText('Dashboard')).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('textbox', { name: 'Search tasks and lists' })).toHaveAttribute('placeholder', 'Search...')
-    expect(screen.getByText('Ctrl K')).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Search tasks and lists' }).parentElement!.querySelector('kbd')).toBeNull() // no key hint drawn in the box
+    expect(screen.queryByText(/Ctrl|⌘/)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Help' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Notifications/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Your account' })).toBeInTheDocument()
@@ -58,34 +59,60 @@ describe('the top bar on a desktop screen', () => {
     await waitFor(() => expect(within(crumbs).getByText('Website launch')).toHaveAttribute('aria-current', 'page'))
     expect(within(crumbs).getByRole('link', { name: 'My Tasks' })).toHaveAttribute('href', '/app/tasks')
     cleanup()
-    await show('/app/settings')
-    // Their own page is named for them: the username if they have one, else their name.
-    expect(await within(await screen.findByRole('navigation', { name: 'You are here' })).findByText('Demo user')).toBeInTheDocument()
-    cleanup()
     await show('/app/settings', (id) => backend.data(id).saveSettings({ username: 'sandra_m' }))
-    expect(await within(await screen.findByRole('navigation', { name: 'You are here' })).findByText('sandra_m')).toHaveAttribute('aria-current', 'page')
-    expect(within(screen.getByRole('navigation', { name: 'You are here' })).queryByText('Settings')).not.toBeInTheDocument()
+    // The settings page says Settings, whatever the person's username or name is.
+    const here = await within(await screen.findByRole('navigation', { name: 'You are here' })).findByText('Settings')
+    expect(here).toHaveAttribute('aria-current', 'page')
+    expect(within(screen.getByRole('navigation', { name: 'You are here' })).queryByText(/sandra_m|Demo user/)).not.toBeInTheDocument()
   })
 
-  it('keeps "Settings" for ORA\'s own settings pages, which are not about the person', async () => {
-    await show('/app/settings/ora/voice')
-    expect(within(await screen.findByRole('navigation', { name: 'You are here' })).getByText('Settings')).toHaveAttribute('aria-current', 'page')
+  it('goes one level deeper in ORA\'s own settings pages, which are not about the person: Settings / ORA settings', async () => {
+    for (const path of ['/app/settings/ora', '/app/settings/ora/voice', '/app/settings/ora/privacy']) {
+      await show(path)
+      const crumbs = await screen.findByRole('navigation', { name: 'You are here' })
+      expect(within(crumbs).getByText('ORA settings')).toHaveAttribute('aria-current', 'page')
+      expect(within(crumbs).getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/app/settings') // and Settings leads back
+      cleanup()
+    }
   })
 
-  it('jumps to the search with Ctrl+K from anywhere, finds a list, and opens it with Enter', async () => {
+  it('jumps to the search with the / key from anywhere, finds a list, and opens it with Enter', async () => {
     const user = userEvent.setup()
     await show('/app')
     const box = await screen.findByRole('textbox', { name: 'Search tasks and lists' })
     expect(box).not.toHaveFocus()
+    expect(box).toHaveAttribute('aria-keyshortcuts', '/')
     await user.keyboard('{Control>}k{/Control}')
+    expect(box).not.toHaveFocus() // Ctrl+K is no longer the key
+    await user.keyboard('/')
     expect(box).toHaveFocus()
-    expect(screen.queryByText('Ctrl K')).not.toBeInTheDocument() // the hint makes way while you type
+    expect(box).toHaveValue('') // the / itself is not typed into the box
     await user.keyboard('website')
     expect(await screen.findByRole('option', { name: /Website launch/ })).toBeInTheDocument()
     await user.keyboard('{Enter}')
     await waitFor(() => expect(screen.getByTestId('where').textContent).toMatch(/^\/app\/tasks\//))
     expect(box).toHaveValue('')
     expect(box).not.toHaveFocus()
+  })
+
+  it('leaves a / alone while typing in a field, with Ctrl or ⌘ held, or behind a pop-up card', async () => {
+    const user = userEvent.setup()
+    await show('/app')
+    const box = await screen.findByRole('textbox', { name: 'Search tasks and lists' })
+    await user.click(box)
+    await user.keyboard('a/b')
+    expect(box).toHaveValue('a/b') // typed as it is
+    await user.keyboard('{Escape}')
+    expect(box).not.toHaveFocus()
+    await user.keyboard('{Control>}/{/Control}')
+    expect(box).not.toHaveFocus()
+    const card = document.body.appendChild(document.createElement('div'))
+    card.setAttribute('aria-modal', 'true')
+    await user.keyboard('/')
+    expect(box).not.toHaveFocus()
+    card.remove()
+    await user.keyboard('/')
+    expect(box).toHaveFocus()
   })
 
   it('says so when nothing matches', async () => {
@@ -111,7 +138,7 @@ describe('the top bar on a desktop screen', () => {
     expect(await within(menu).findByText('Demo user')).toBeInTheDocument() // their name, and under it their email
     expect(within(menu).getByText(DEMO_EMAIL)).toBeInTheDocument()
     expect(within(menu).getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['My profile', 'ORA', expect.stringMatching(/^TimezoneAuto \(/), 'Log out'])
-    expect(within(menu).getByRole('menuitem', { name: 'ORA' })).toHaveAttribute('href', '/app/settings/ora/voice')
+    expect(within(menu).getByRole('menuitem', { name: 'ORA' })).not.toHaveAttribute('href') // it opens the chat (tested with the menu), it is not a link
     expect(within(menu).getByRole('group', { name: 'Theme' })).toBeInTheDocument()
     expect(within(menu).getAllByRole('menuitemradio').map((r) => r.textContent)).toEqual(['System', 'Dark', 'Light'])
     expect(menu).not.toHaveTextContent(/upgrade|pro\b|plan/i)

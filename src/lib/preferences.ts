@@ -5,7 +5,7 @@ import { isValidZone } from './timezones'
  * value means the default and never breaks a screen.
  */
 export interface Preferences {
-  /** A dot on ORA's button, and an entry in the bell, while a change waits for approval. */
+  /** No longer used: ORA makes a change as soon as it is asked, so nothing waits for approval and there is nothing to call out. Kept so what was saved earlier still reads. */
   oraNotify: boolean
   /** Whether a reminder that falls due is announced (by a notification on this device, or by email: each also needs its own switch). */
   reminderNotify: boolean

@@ -61,12 +61,11 @@ describe('Terms of Service at sign-up', () => {
   it('shows the ReelEase Terms in full to anyone, signed in or not', async () => {
     screens('/terms')
     expect(await screen.findByRole('heading', { level: 1, name: 'Terms of Service' })).toBeInTheDocument()
-    // the header block of the document, without the old banner line above the title
+    // no old banner line above the title, and no details card (Product, Project, Development Team, Last Updated) under it
     expect(screen.queryByText(/Prototype legal documentation/i)).not.toBeInTheDocument()
-    expect(screen.getByText('African Technology Forum (ATF) AI Challenge', { selector: 'dd' })).toBeInTheDocument()
-    expect(screen.getByText('ReelEase', { selector: 'dd' })).toBeInTheDocument()
-    expect(screen.getByText('Last Updated')).toBeInTheDocument()
-    expect(screen.getByText(TERMS_UPDATED)).toBeInTheDocument()
+    expect(document.querySelector('dl')).toBeNull()
+    expect(screen.queryByText('Last Updated')).not.toBeInTheDocument()
+    expect(screen.queryByText(TERMS_UPDATED)).not.toBeInTheDocument()
     // all twenty numbered sections, and nothing after them but the read-and-agree box
     const headings = screen.getAllByRole('heading', { level: 2 })
     expect(headings).toHaveLength(20)

@@ -3,19 +3,20 @@ import type { AssistantReply, AssistantService } from './types'
 import { ServiceError } from './types'
 import { activeZone } from '../lib/dates'
 import type { UiAction } from '../../supabase/functions/_shared/brain'
+import { firstName } from '../../supabase/functions/_shared/ora'
 
 interface ProposalStore { add(a: AiAction): void }
 
-const AI_DESCRIBE = 'Answers from your own tasks and schedule. Changes need your approval.'
+const AI_DESCRIBE = 'Answers from your own tasks and schedule. Changes are made at once, and you can undo them for 30 seconds.'
 
 /**
  * Demo mode with a real model. Demo data lives in this browser, so the model cannot be reached from here directly (and its key must
  * never be in the browser). When the dev server on this computer has a key (see server/oraDev.ts), each message goes to it together
- * with a copy of the person's own tasks and schedule; the model reads that copy and proposes changes, and the proposals come back to
- * wait in the same place as any other. With no key, or no such server (a plain static copy of the site), everything goes to the basic
+ * with a copy of the person's own tasks and schedule; the model reads that copy and asks for changes, and they come back to be
+ * made by the chat (and logged) in the same way as any other. With no key, or no such server (a plain static copy of the site), everything goes to the basic
  * helper instead, and says so.
  *
- * Applying and dismissing are the basic helper's own: they run through the normal data service, so approval works the same either way.
+ * Making and undoing a change are the basic helper's own: they run through the normal data service, so a change works the same either way.
  */
 export function withDemoModel(basic: AssistantService, store: ProposalStore, fetchImpl: typeof fetch = (...a) => fetch(...a)): AssistantService {
   let live = false
@@ -51,6 +52,7 @@ export function withDemoModel(basic: AssistantService, store: ProposalStore, fet
             ora: snap.settings.ora,
             day_start: snap.settings.day_start,
             day_end: snap.settings.day_end,
+            name: firstName(snap.settings.display_name), // only the first word: enough to be addressed by, never the email
             snapshot: { lists: snap.lists, tasks: snap.tasks, schedule: snap.schedule, reminders: snap.reminders },
           }),
         })
@@ -73,6 +75,7 @@ export function withDemoModel(basic: AssistantService, store: ProposalStore, fet
     },
     apply: (id, snap) => basic.apply(id, snap),
     reject: (id) => basic.reject(id),
+    markUndone: (ids) => basic.markUndone(ids),
   }
   return service
 }

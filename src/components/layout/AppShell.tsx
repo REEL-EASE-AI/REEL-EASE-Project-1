@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { NavLink, Outlet, useMatch, useNavigate } from 'react-router-dom'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { NavLink, Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom'
 import { CalendarDays, ChartNoAxesColumn, LayoutGrid, ListChecks, LogOut, Settings } from 'lucide-react'
 import { useAuth } from '../../app/AuthProvider'
 import { useStore } from '../../app/DataProvider'
@@ -34,6 +34,15 @@ function Body() {
   const nav = useNavigate()
   const isDashboard = !!useMatch({ path: '/app', end: true })
   useReminderNotifier()
+
+  // Every page opens at its top. The area that scrolls is the same element from one page to the next, so without this a page
+  // would open at wherever the last one was scrolled to (ORA settings, opened from the bottom of Settings, started halfway down).
+  const { pathname } = useLocation()
+  const main = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    if (main.current) main.current.scrollTop = 0
+    if (window.scrollY > 0) window.scrollTo(0, 0) // on a phone the window itself scrolls
+  }, [pathname])
 
   // The sidebar is a slim icon rail that opens while the pointer is over it (or while the keyboard is inside it)
   // and closes the moment the pointer leaves. A click leaves focus behind, which is why only keyboard focus counts.
@@ -71,7 +80,6 @@ function Body() {
               expanded ? 'w-[268px] shadow-float' : 'w-14',
             )}>
             <div className="px-2 pb-4 pt-4">
-              <p className={cn('meta mb-3 px-[11px] tracking-[0.04em] transition-opacity duration-150', !expanded && 'opacity-0')}>Menu</p>
               <nav aria-label="Main" className="space-y-1">
                 {NAV.map((n) => (
                   <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => row(isActive)}>
@@ -80,7 +88,6 @@ function Body() {
                 ))}
               </nav>
               <div className="my-4 border-t border-line" />
-              <p className={cn('meta mb-3 px-[11px] tracking-[0.04em] transition-opacity duration-150', !expanded && 'opacity-0')}>General</p>
               <NavLink to="/app/settings" className={({ isActive }) => row(isActive)}>
                 <Settings size={18} strokeWidth={1.5} className="shrink-0" aria-hidden="true" /><span className={cn('whitespace-nowrap transition-opacity duration-150', !expanded && 'opacity-0')}>Settings</span>
               </NavLink>
@@ -101,7 +108,7 @@ function Body() {
 
           <TopBar />
 
-          <main className={cn('slim-scroll min-h-0 flex-1 bg-page', isDashboard ? 'lg:flex lg:flex-col lg:overflow-hidden' : 'overflow-y-auto px-4 pb-28 pt-6 sm:px-6 lg:px-8 lg:pb-10 lg:pt-8')}>
+          <main ref={main} className={cn('rail-scroll relative min-h-0 flex-1 bg-page', isDashboard ? 'lg:flex lg:flex-col lg:overflow-hidden' : 'overflow-y-auto px-4 pb-28 pt-6 sm:px-6 lg:px-8 lg:pb-10 lg:pt-8')}>
             {content}
           </main>
         </div>

@@ -92,7 +92,8 @@ export interface AiAction {
   kind: ActionKind
   summary: string
   payload: Record<string, unknown>
-  status: 'proposed' | 'applied' | 'rejected' | 'failed'
+  /** `proposed` is a change not yet made (rare now: it is made as soon as it is asked for); `undone` is one the person took back within 30 seconds. */
+  status: 'proposed' | 'applied' | 'rejected' | 'failed' | 'undone'
   error: string | null
   created_at: string
 }

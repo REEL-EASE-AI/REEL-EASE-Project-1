@@ -66,7 +66,7 @@ export function MicTestPanel() {
             {t.state === 'starting' ? 'Waiting for the microphone. If your browser asks, choose Allow.'
               : t.state === 'listening' ? (t.voice ? <span className="text-accent">Hearing a voice. The outline would wave now.</span> : `Say something. ${t.left} s left.`)
                 : t.verdict === 'voice' ? <span className="text-accent">Your microphone works and {TWIN.full} can tell your voice from the room.</span>
-                  : t.verdict === 'sound-only' ? 'It hears sound, but never clearly a voice. Speak closer to the microphone, or set Hearing to “Quieter voices” in Voice recognition.'
+                  : t.verdict === 'sound-only' ? 'It hears sound, but never clearly a voice. Speak closer to the microphone, or set Hearing to “Quieter voices” in Personalize Voice.'
                     : t.verdict === 'silent' ? 'It heard nothing. Check that the right microphone is the system default and is not muted.'
                       : null}
           </p>

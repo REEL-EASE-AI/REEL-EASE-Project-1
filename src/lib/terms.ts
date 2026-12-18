@@ -4,5 +4,5 @@
  */
 export const TERMS_VERSION = '2026-12-18-prototype-3'
 
-/** Shown as "Last Updated" on the Terms. Keep it in step with TERMS_VERSION. */
+/** The date of this version of the Terms (the page no longer shows it). Keep it in step with TERMS_VERSION. */
 export const TERMS_UPDATED = '18 December 2026'

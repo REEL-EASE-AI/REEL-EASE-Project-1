@@ -1,4 +1,9 @@
+import type { CSSProperties } from 'react'
+
 // Shared by the landing page and its sections.
+
+/** Marks a block for the scroll animation (see src/lib/scrollReveal.ts). `step` staggers blocks that arrive together, 90 ms each. */
+export const reveal = (step = 0) => ({ 'data-reveal': '', style: { '--reveal-delay': `${step * 90}ms` } as CSSProperties })
 
 /** The buttons: the brand blue for the main step, and a dark outlined one for the other. */
 export const MAIN = 'inline-flex items-center justify-center rounded-md bg-accent font-medium text-white transition-colors hover:bg-accent-hover'

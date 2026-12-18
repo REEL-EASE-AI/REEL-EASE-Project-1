@@ -29,7 +29,7 @@ async function call<T>(client: SupabaseClient, body: Record<string, unknown>): P
 export function remoteAssistant(client: SupabaseClient): AssistantService {
   return {
     kind: 'ai',
-    describe: 'Answers from your own tasks and schedule. Changes need your approval.',
+    describe: 'Answers from your own tasks and schedule. Changes are made at once, and you can undo them for 30 seconds.',
     async send(history: ChatMessage[]): Promise<AssistantReply> {
       const messages = history.map((m) => ({ role: m.role, content: m.content }))
       return call<AssistantReply>(client, {
@@ -42,6 +42,10 @@ export function remoteAssistant(client: SupabaseClient): AssistantService {
     async apply(actionId: string): Promise<AiAction> {
       const res = await call<{ action: AiAction }>(client, { op: 'apply', action_id: actionId })
       return res.action
+    },
+    async markUndone(actionIds: string[]): Promise<AiAction[]> {
+      const res = await call<{ actions: AiAction[] }>(client, { op: 'undone', action_ids: actionIds })
+      return res.actions
     },
     async reject(actionId: string): Promise<AiAction> {
       const res = await call<{ action: AiAction }>(client, { op: 'reject', action_id: actionId })

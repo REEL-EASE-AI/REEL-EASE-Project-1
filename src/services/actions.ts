@@ -5,7 +5,7 @@ import { ServiceError } from './types'
 type P = Record<string, unknown>
 const str = (v: unknown) => (typeof v === 'string' ? v : '')
 
-/** Runs an approved action through the normal data service, so validation and ownership still apply. */
+/** Makes what ORA was asked to change, through the normal data service, so validation and ownership still apply. */
 export async function executeAction(data: DataService, action: AiAction, snap: Snapshot): Promise<void> {
   const p = action.payload as P
   switch (action.kind) {

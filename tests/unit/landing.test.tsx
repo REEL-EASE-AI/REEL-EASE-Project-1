@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from '../../src/app/AuthProvider'
@@ -8,6 +8,9 @@ import { LandingPage } from '../../src/features/landing/LandingPage'
 import { LoginPage } from '../../src/features/auth/LoginPage'
 import { backend } from '../../src/services'
 import { DEMO_EMAIL, DEMO_PASSWORD } from '../../src/services/demoService'
+
+const assistant = vi.hoisted(() => ({ open: vi.fn(), close: vi.fn(), isOpen: false }))
+vi.mock('../../src/features/ai-assistant/AssistantProvider', () => ({ useAssistantUi: () => assistant }))
 
 /** The public landing page, signed out, or (with `signedIn`) for the demo person. */
 async function show({ signedIn = false } = {}) {
@@ -21,13 +24,54 @@ async function show({ signedIn = false } = {}) {
 afterEach(cleanup)
 
 describe('landing page, signed in', () => {
-  it('offers the dashboard and the profile in the corner, instead of Log in and Create account', async () => {
+  it('offers the dashboard and the account in the corner, instead of Log in and Create account', async () => {
     await show({ signedIn: true })
     const header = within(screen.getByRole('banner'))
     expect(header.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/app')
-    expect(header.getByRole('link', { name: 'Your profile and settings' })).toHaveAttribute('href', '/app/settings')
+    expect(header.getByRole('button', { name: 'Your account' })).toBeInTheDocument()
+    expect(header.queryByRole('link', { name: 'Your profile and settings' })).not.toBeInTheDocument() // the picture is not a link straight to the profile
     expect(header.queryByRole('link', { name: 'Log in' })).not.toBeInTheDocument()
     expect(header.queryByRole('link', { name: 'Create account' })).not.toBeInTheDocument()
+  })
+
+  it('opens the account menu when the picture is clicked, without the profile and ORA rows, instead of going to the profile', async () => {
+    const user = userEvent.setup()
+    await show({ signedIn: true })
+    const header = within(screen.getByRole('banner'))
+    await user.click(header.getByRole('button', { name: 'Your account' }))
+    const menu = within(await screen.findByRole('menu', { name: 'Your account' }))
+    expect(menu.queryByRole('menuitem', { name: 'My profile' })).not.toBeInTheDocument() // not offered on this page
+    expect(menu.queryByRole('menuitem', { name: 'ORA' })).not.toBeInTheDocument()
+    expect(menu.getByRole('menuitem', { name: 'Log out' })).toBeInTheDocument()
+    expect(menu.getByRole('group', { name: 'Theme' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  })
+
+  it('logging out here keeps the person on the landing page, now in its signed-out form, and does not send them to the log-in page', async () => {
+    const user = userEvent.setup()
+    localStorage.clear()
+    await backend.auth.login(DEMO_EMAIL, DEMO_PASSWORD)
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <AuthProvider><DataProvider>
+          <Routes>
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/login" element={<p>The log-in page</p>} />
+          </Routes>
+        </DataProvider></AuthProvider>
+      </MemoryRouter>,
+    )
+    await screen.findByRole('heading', { level: 1 })
+    await user.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Your account' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Log out' }))
+    const header = within(screen.getByRole('banner'))
+    expect(await header.findByRole('link', { name: 'Log in' })).toBeInTheDocument()
+    expect(header.getByRole('link', { name: 'Create account' })).toBeInTheDocument()
+    expect(header.queryByRole('button', { name: 'Your account' })).not.toBeInTheDocument()
+    expect(screen.queryByText('The log-in page')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Write it down.')
+    expect(await backend.auth.getUser()).toBeNull()
   })
 
   it('has one way into the app up front, and no invitation to sign up', async () => {
@@ -105,10 +149,12 @@ describe('landing page', () => {
     const row = within(screen.getByRole('region', { name: 'What is in it' }))
     for (const title of ['My Tasks', 'My Schedule', 'Reminders', 'Productivity']) expect(row.getByRole('heading', { name: title })).toBeInTheDocument()
     const control = within(screen.getByRole('region', { name: 'You stay in control' }))
-    for (const title of ['Sign in your way', 'You approve every change', 'Say ORA', 'Your conversations', 'Your data']) {
+    for (const title of ['Sign in your way', 'You can take it back', 'Say ORA', 'Your conversations', 'Your data']) {
       expect(control.getByRole('heading', { name: title })).toBeInTheDocument()
     }
-    expect(control.getAllByText('Waiting for you')).toHaveLength(3) // three changes, each waiting for the person
+    expect(control.getAllByText('Done')).toHaveLength(3) // three changes, each already made
+    expect(control.getByText(/Say “undo” within 30 seconds/)).toBeInTheDocument()
+    expect(control.queryByText(/approve/i)).not.toBeInTheDocument()
     expect(control.queryByText(/Level \d/)).not.toBeInTheDocument()
   })
 
@@ -121,7 +167,9 @@ describe('landing page', () => {
     await user.click(ask.getByRole('tab', { name: 'Set a reminder' }))
     expect(ask.getByRole('heading', { level: 2 })).toHaveTextContent('Ask Taskflo AI (ORA) to set a reminder')
     expect(ask.getByRole('tabpanel')).toHaveTextContent('Call Sandra · Friday, 15:00')
-    expect(ask.getByRole('tabpanel')).toHaveTextContent('Nothing is saved until you approve it.')
+    expect(ask.getByRole('tabpanel')).toHaveTextContent('Ok Ada, that is done. Anything else?')
+    expect(ask.queryByRole('button', { name: /approve|dismiss/i })).not.toBeInTheDocument()
+    expect(ask.queryByText(/approve/i)).not.toBeInTheDocument()
     await user.keyboard('{ArrowRight}')
     expect(ask.getByRole('tab', { selected: true })).toHaveTextContent('Plan the day')
     expect(ask.getByRole('tab', { selected: true })).toHaveFocus()
@@ -147,12 +195,43 @@ describe('landing page', () => {
   })
 
   describe('the menus along the top', () => {
-    it('are Product, Assistant and Your data, with Terms as a plain link: nothing that does not exist, such as pricing, docs or a blog', async () => {
+    it('are Product, Assistant and Your data and nothing else along the top: no Terms link, and nothing that does not exist, such as pricing, docs or a blog', async () => {
       await show()
       const nav = within(screen.getByRole('navigation', { name: 'Main' }))
       expect(nav.getAllByRole('button').map((b) => b.textContent)).toEqual(['Product', 'Assistant', 'Your data'])
-      expect(nav.getByRole('link', { name: 'Terms' })).toHaveAttribute('href', '/terms')
+      expect(nav.queryByRole('link', { name: 'Terms' })).not.toBeInTheDocument() // the Terms are in the footer
       expect(nav.queryByText(/pricing|docs|blog|developers|solutions/i)).not.toBeInTheDocument()
+    })
+
+    it('open by themselves when the pointer is over a name, switch to the next name, and close when the pointer leaves', async () => {
+      const user = userEvent.setup()
+      await show()
+      const nav = within(screen.getByRole('navigation', { name: 'Main' }))
+      const product = nav.getByRole('button', { name: 'Product' })
+      await user.hover(product)
+      expect(product).toHaveAttribute('aria-expanded', 'true')
+      await user.hover(nav.getByRole('button', { name: 'Assistant' })) // the next name opens its own menu instead
+      expect(product).toHaveAttribute('aria-expanded', 'false')
+      const undo = nav.getByRole('link', { name: 'Undo' })
+      await user.hover(undo) // the pointer can go down into the list
+      expect(nav.getByRole('link', { name: 'Undo' })).toBeInTheDocument()
+      await user.unhover(undo)
+      await waitFor(() => expect(nav.queryByRole('link', { name: 'Undo' })).not.toBeInTheDocument())
+    })
+
+    it('stay open after a click on a name, even when the pointer leaves, until that name is clicked again', async () => {
+      const user = userEvent.setup()
+      await show()
+      const nav = within(screen.getByRole('navigation', { name: 'Main' }))
+      const product = nav.getByRole('button', { name: 'Product' })
+      await user.hover(product)
+      await user.click(product) // it opened under the pointer: the click keeps it
+      expect(product).toHaveAttribute('aria-expanded', 'true')
+      await user.unhover(product)
+      await new Promise((r) => setTimeout(r, 400))
+      expect(product).toHaveAttribute('aria-expanded', 'true')
+      await user.click(product)
+      expect(product).toHaveAttribute('aria-expanded', 'false')
     })
 
     it('open on a click, one at a time, and close on Escape, on a click elsewhere, and when a choice is made', async () => {
@@ -163,12 +242,12 @@ describe('landing page', () => {
       expect(product).toHaveAttribute('aria-expanded', 'false')
       await user.click(product)
       expect(product).toHaveAttribute('aria-expanded', 'true')
-      expect(nav.getAllByRole('link').map((a) => a.textContent)).toEqual(['Lists and tasks', 'Schedule', 'Reminders', 'Productivity', 'Terms'])
+      expect(nav.getAllByRole('link').map((a) => a.textContent)).toEqual(['Lists and tasks', 'Schedule', 'Reminders', 'Productivity'])
       await user.click(nav.getByRole('button', { name: 'Assistant' })) // another menu: the first one closes
       expect(product).toHaveAttribute('aria-expanded', 'false')
-      expect(nav.getByRole('link', { name: 'Approvals' })).toBeInTheDocument()
+      expect(nav.getByRole('link', { name: 'Undo' })).toBeInTheDocument()
       await user.keyboard('{Escape}')
-      expect(nav.queryByRole('link', { name: 'Approvals' })).not.toBeInTheDocument()
+      expect(nav.queryByRole('link', { name: 'Undo' })).not.toBeInTheDocument()
       expect(nav.getByRole('button', { name: 'Assistant' })).toHaveFocus() // back where the person was
       await user.click(nav.getByRole('button', { name: 'Your data' }))
       await user.click(screen.getByRole('heading', { level: 1 })) // anywhere else
@@ -193,6 +272,51 @@ describe('landing page', () => {
         await user.keyboard('{Escape}')
       }
       expect(checked).toBe(10)
+    })
+  })
+
+  it('marks its blocks for the scroll animation, and hides none of them where that cannot run', async () => {
+    await show()
+    const marked = document.querySelectorAll('[data-reveal]')
+    expect(marked.length).toBeGreaterThanOrEqual(15)
+    expect(document.querySelectorAll('[data-reveal="out"]')).toHaveLength(0) // no IntersectionObserver here: everything stays shown
+  })
+
+  it('draws the three dots of every picture window red, yellow and green, not grey', async () => {
+    await show()
+    const windows = [...document.querySelectorAll('div[aria-hidden="true"]')].filter((w) => w.querySelectorAll(':scope > div:first-child > span.rounded-full').length === 3)
+    expect(windows.length).toBeGreaterThanOrEqual(1)
+    for (const w of windows) {
+      const dots = [...w.querySelectorAll(':scope > div:first-child > span.rounded-full')]
+      expect(dots.map((d) => d.className.match(/bg-\[#[0-9a-f]{6}\]/i)?.[0])).toEqual(['bg-[#ff5f57]', 'bg-[#febc2e]', 'bg-[#28c840]'])
+      expect(dots.every((d) => !/bg-ink/.test(d.className))).toBe(true)
+    }
+  })
+
+  describe('the Contact section before the footer', () => {
+    afterEach(() => vi.unstubAllEnvs())
+
+    it('is the last thing before the footer, with its button greyed out and saying so while no address is set', async () => {
+      vi.stubEnv('VITE_SUPPORT_EMAIL', '')
+      await show()
+      const contact = screen.getByRole('region', { name: 'Contact' })
+      expect(contact.parentElement!.nextElementSibling).toBe(screen.getByRole('contentinfo')) // main, then the footer
+      expect(contact.nextElementSibling).toBeNull() // nothing between it and the end of main
+      expect(within(contact).getByRole('heading', { level: 2 })).toHaveTextContent('A question, or an idea? Write to the team.')
+      const button = within(contact).getByRole('button', { name: 'Email the team' })
+      expect(button).toBeDisabled()
+      expect(contact).toHaveTextContent('The contact address is not set up yet.')
+      expect(within(contact).queryByRole('link')).not.toBeInTheDocument()
+      expect(within(contact).queryByRole('textbox')).not.toBeInTheDocument() // no form that would send nothing
+    })
+
+    it('writes to the support address when one is set, and shows it', async () => {
+      vi.stubEnv('VITE_SUPPORT_EMAIL', 'team@example.org')
+      await show()
+      const contact = screen.getByRole('region', { name: 'Contact' })
+      expect(within(contact).getByRole('link', { name: 'Email the team' })).toHaveAttribute('href', 'mailto:team@example.org?subject=Taskflo%20support')
+      expect(contact).toHaveTextContent('team@example.org')
+      expect(within(contact).queryByRole('button')).not.toBeInTheDocument()
     })
   })
 

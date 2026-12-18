@@ -1,8 +1,9 @@
-import { Check, ChevronRight, LogOut, Search, Sparkles, UserRound, type LucideIcon } from 'lucide-react'
+import { Check, ChevronRight, Search, Sparkles, UserRound, type LucideIcon } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../app/AuthProvider'
 import { useStore } from '../../app/DataProvider'
+import { useAssistantUi } from '../../features/ai-assistant/AssistantProvider'
 import { TWIN } from '../../features/ai-assistant/twin'
 import { type Theme, useTheme } from '../../hooks/useTheme'
 import { useAction } from '../../hooks/useAction'
@@ -29,11 +30,16 @@ const CLOSE_AFTER_MS = 250
  * The person's picture in the corner, and what opens from it: who they are (name and email), where their own pages are, light or
  * dark, the time zone, and logging out. The choice of theme stays open so it can be tried; anything else closes the menu.
  */
-export function AccountMenu() {
+export function AccountMenu({ withLinks = true }: {
+  /** Off on the landing page, where the profile and the chat are not offered: it keeps the name, the theme, the time zone and logging out. */
+  withLinks?: boolean
+}) {
   const { user, logout } = useAuth()
   const { settings } = useStore()
   const { theme, setTheme } = useTheme()
+  const chat = useAssistantUi()
   const nav = useNavigate()
+  const { pathname } = useLocation()
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const name = settings.display_name || user?.email.split('@')[0] || 'You'
@@ -51,12 +57,13 @@ export function AccountMenu() {
   const signOut = async () => {
     setOpen(false)
     await logout()
-    nav('/login', { replace: true })
+    // Inside the app a signed-out person has nothing to see, so they go to the login page. Anywhere else (the landing page) they
+    // stay where they are: the page simply turns into its signed-out version.
+    if (pathname.startsWith('/app')) nav('/login', { replace: true })
   }
 
   const links: Array<[string, string, LucideIcon]> = [
     ['My profile', '/app/settings', UserRound],
-    [TWIN.name, '/app/settings/ora/voice', Sparkles],
   ]
 
   return (
@@ -73,13 +80,17 @@ export function AccountMenu() {
             <p className="truncate text-[13px] text-ink2" title={user?.email}>{user?.email}</p>
           </div>
 
-          <div className={SECTION}>
+          {withLinks && <div className={SECTION}>
             {links.map(([label, to, Icon]) => (
               <Link key={to} role="menuitem" to={to} onClick={() => setOpen(false)} className={ROW}>
                 <Icon size={15} strokeWidth={1.5} aria-hidden="true" />{label}
               </Link>
             ))}
-          </div>
+            {/* ORA is a person to talk to, not a page: this opens the chat. Its settings are under Settings. */}
+            <button type="button" role="menuitem" onClick={() => { setOpen(false); chat.open() }} className={ROW}>
+              <Sparkles size={15} strokeWidth={1.5} aria-hidden="true" />{TWIN.name}
+            </button>
+          </div>}
 
           <div role="group" aria-label="Theme" className={SECTION}>
             <p className="px-3 pb-0.5 pt-1 text-[13px] text-ink3">Theme</p>
@@ -99,7 +110,7 @@ export function AccountMenu() {
 
           <div className={SECTION}>
             <button type="button" role="menuitem" onClick={() => void signOut()} className={ROW}>
-              <LogOut size={15} strokeWidth={1.5} aria-hidden="true" />Log out
+              <span aria-hidden="true" className="h-[15px] w-[15px] shrink-0" />Log out
             </button>
           </div>
         </div>
@@ -191,7 +202,7 @@ function TimezoneRow() {
               aria-activedescendant={shown[active] ? `tz-${shown[active]!.id || 'auto'}` : undefined}
               className="h-9 min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-ink3" />
           </div>
-          <ul ref={scroller} id="timezone-list" role="listbox" aria-label="Timezone" style={{ maxHeight: fit.rows }} className="slim-scroll overflow-y-auto p-1">
+          <ul ref={scroller} id="timezone-list" role="listbox" aria-label="Timezone" style={{ maxHeight: fit.rows }} className="rail-scroll overflow-y-auto p-1">
             {shown.map((z, i) => {
               const on = z.id === chosen
               return (

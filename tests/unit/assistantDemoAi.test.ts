@@ -24,6 +24,7 @@ const basic = (): AssistantService => ({
   send: vi.fn(async () => basicReply),
   apply: vi.fn(async (id: string) => ({ id, status: 'applied' }) as unknown as AiAction),
   reject: vi.fn(async (id: string) => ({ id, status: 'rejected' }) as unknown as AiAction),
+  markUndone: vi.fn(async () => [] as AiAction[]),
 })
 
 const jsonRes = (status: number, body: unknown, type = 'application/json') =>
@@ -58,7 +59,7 @@ describe('finding out what answers', () => {
     const a = withDemoModel(basic(), { add: vi.fn() }, fetchImpl)
     expect(await a.detect!()).toBe('ai')
     expect(a.kind).toBe('ai')
-    expect(a.describe).toMatch(/approval/)
+    expect(a.describe).toMatch(/undo them for 30 seconds/)
   })
 })
 
@@ -71,7 +72,7 @@ describe('sending a message', () => {
     expect(b.send).toHaveBeenCalled()
   })
 
-  it('sends the conversation with a copy of the person’s own data, and nothing about who they are', async () => {
+  it('sends the conversation with a copy of the person’s own data, and who they are only by first name', async () => {
     answers['/api/ora/status'] = () => jsonRes(200, { configured: true })
     answers['/api/ora/chat'] = () => jsonRes(200, { reply: 'Hi.', proposals: [] })
     const a = withDemoModel(basic(), { add: vi.fn() }, fetchImpl)
@@ -84,11 +85,12 @@ describe('sending a message', () => {
     expect(body.ora).toEqual({ style: 'concise' })
     expect(body).toMatchObject({ day_start: '08:30', day_end: '17:30' })
     expect(typeof body.tz).toBe('string')
-    expect(Object.keys(body).sort()).toEqual(['day_end', 'day_start', 'messages', 'now', 'ora', 'snapshot', 'tz'])
+    expect(Object.keys(body).sort()).toEqual(['day_end', 'day_start', 'messages', 'name', 'now', 'ora', 'snapshot', 'tz'])
+    expect(body.name).toBe('A')
     expect(JSON.stringify(body)).not.toContain('display_name')
   })
 
-  it('keeps what the model proposes waiting in the same place as any other proposal', async () => {
+  it('records what the model asks to change in the same log as any other change, for the chat to make', async () => {
     answers['/api/ora/status'] = () => jsonRes(200, { configured: true })
     answers['/api/ora/chat'] = () => jsonRes(200, { reply: "I've proposed it.", proposals: [proposal] })
     const store = { add: vi.fn() }

@@ -177,7 +177,7 @@ describe('when a provider fails', () => {
 
 describe('answering in fewer calls', () => {
   const proposeCall = (text: string | null) => reply({ choices: [{ message: { content: text, tool_calls: [{ id: 'c1', type: 'function', function: { name: 'propose_create_tasks', arguments: '{"tasks":[{"text":"x"}]}' } }] } }] })
-  const recorded = async () => 'Proposal recorded. Waiting for user approval.'
+  const recorded = async () => 'Change recorded. The app makes it right after your reply, and the user can undo it for 30 seconds.'
 
   it('stops after a proposal that was recorded when the model already wrote its reply in the same turn', async () => {
     script = [proposeCall("I've proposed adding it.")]
@@ -248,7 +248,7 @@ describe('answering in fewer calls', () => {
 describe('a reply that says something was done when nothing was', () => {
   const say = (text: string) => reply({ choices: [{ message: { content: text } }] })
   const listCall = reply({ choices: [{ message: { content: "I've proposed creating the list.", tool_calls: [{ id: 'c1', type: 'function', function: { name: 'propose_create_list', arguments: '{"name":"Errands"}' } }] } }] })
-  const recorded = async () => 'Proposal recorded. Waiting for user approval.'
+  const recorded = async () => 'Change recorded. The app makes it right after your reply, and the user can undo it for 30 seconds.'
 
   it('recognises the model saying it did something itself, and not other talk', () => {
     for (const said of ["I've proposed creating a list.", 'I have added it to your tasks.', 'I opened the schedule.', "I've switched to dark mode.", 'I just renamed it.', "I'\nve proposed updating your hours.", 'I\u2019ve opened it.']) expect(claimsDone(said), said).toBe(true)
@@ -260,13 +260,13 @@ describe('a reply that says something was done when nothing was', () => {
     const out = await converse({ providers: [provider('openai')], system: 's', history, runTool: recorded, fetchImpl: stand })
     expect(out.reply).toBe("I've proposed creating the list.")
     expect(sent).toHaveLength(2)
-    expect(JSON.stringify(sent[1]!.body.messages)).toContain('nothing has been proposed or changed')
+    expect(JSON.stringify(sent[1]!.body.messages)).toContain('nothing has been changed')
   })
 
   it('tells the person the truth when the model still claims it after being told', async () => {
     script = [say("I've proposed creating a list."), say("I've proposed it, really.")]
     const out = await converse({ providers: [provider('openai')], system: 's', history, runTool: recorded, fetchImpl: stand })
-    expect(out.reply).toMatch(/nothing has been proposed or changed/)
+    expect(out.reply).toMatch(/nothing has been changed/)
     expect(out.reply).not.toMatch(/I've proposed/)
     expect(sent).toHaveLength(2) // asked once more, not in a loop
   })

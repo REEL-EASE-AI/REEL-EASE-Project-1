@@ -153,7 +153,7 @@ export function ConfirmEmailDialog({ email, onClose, onDone }: { email: string; 
   const proceed = () => { onDone(); holdRedirect(false) }
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-end bg-ink/30 sm:place-items-center sm:p-4"
+    <div className="fixed inset-0 z-50 grid place-items-end bg-scrim sm:place-items-center sm:p-4"
       onMouseDown={(e) => e.target === e.currentTarget && phase === 'typing' && onClose()}>
       <div role="dialog" aria-modal="true" aria-labelledby={titleId}
         className="relative w-full max-w-[400px] animate-rise rounded-t-panel bg-card px-6 pb-6 pt-7 text-center shadow-float sm:rounded-panel">

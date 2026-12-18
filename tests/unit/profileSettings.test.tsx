@@ -248,49 +248,17 @@ describe('Account settings', () => {
     await expect(backend.auth.login(DEMO_EMAIL, 'Another-pass-2')).resolves.toBeTruthy()
   })
 
-  it('has password, log out and delete account, and no account type; and logs out to the home page', async () => {
+  it('has password and log out, and no account type and no way to delete the account; and logs out to the home page', async () => {
     const user = userEvent.setup()
     await open()
     const account = card('Account settings')
-    expect(account.getAllByRole('listitem').map((li) => li.querySelector('p')?.textContent)).toEqual(['Password', 'Log out', 'Delete account'])
+    expect(account.getAllByRole('listitem').map((li) => li.querySelector('p')?.textContent)).toEqual(['Password', 'Log out'])
+    expect(screen.queryByRole('button', { name: /delete (my )?account/i })).not.toBeInTheDocument()
+    expect(screen.queryByText(/delete account/i)).not.toBeInTheDocument()
     expect(account.queryByText('Account type')).not.toBeInTheDocument()
     await user.click(account.getByRole('button', { name: 'Log out' }))
     expect(await screen.findByText('The home page')).toBeInTheDocument()
     expect(await backend.auth.getUser()).toBeNull()
-  })
-
-  it('deletes the account only when the password is right and DELETE has been typed, and then goes home', async () => {
-    const user = userEvent.setup()
-    await open({ as: 'sam' })
-    await user.click(card('Account settings').getByRole('button', { name: 'Delete account' }))
-    const dialog = screen.getByRole('dialog', { name: 'Delete your account?' })
-    const confirm = within(dialog).getByRole('button', { name: 'Delete my account' })
-    expect(confirm).toBeDisabled()
-    await user.type(within(dialog).getByLabelText('Your password'), 'wrong-password')
-    await user.type(within(dialog).getByLabelText('Type DELETE to confirm'), 'delete') // capitals matter
-    expect(confirm).toBeDisabled()
-    await user.clear(within(dialog).getByLabelText('Type DELETE to confirm'))
-    await user.type(within(dialog).getByLabelText('Type DELETE to confirm'), 'DELETE')
-    expect(confirm).toBeEnabled()
-    await user.click(confirm)
-    expect(await within(dialog).findByText('Your password is incorrect')).toBeInTheDocument()
-    expect(await backend.auth.getUser()).not.toBeNull() // nothing was deleted
-
-    await user.clear(within(dialog).getByLabelText('Your password'))
-    await user.type(within(dialog).getByLabelText('Your password'), PASSWORD)
-    await user.click(confirm)
-    expect(await screen.findByText('The home page')).toBeInTheDocument()
-    expect(await backend.auth.getUser()).toBeNull()
-    await expect(backend.auth.login(SAM, PASSWORD)).rejects.toThrow('Email or password is incorrect')
-  })
-
-  it('lets Cancel close the question without deleting anything', async () => {
-    const user = userEvent.setup()
-    await open({ as: 'sam' })
-    await user.click(card('Account settings').getByRole('button', { name: 'Delete account' }))
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(await backend.auth.getUser()).not.toBeNull()
   })
 })
 
@@ -302,11 +270,11 @@ describe('Notifications', () => {
     return ask
   }
 
-  it('has the four switches in order, and nothing marked as not available', async () => {
+  it('has the three switches in order, and nothing marked as not available', async () => {
     browser('granted')
     await open()
     const notifications = card('Notifications')
-    expect(notifications.getAllByRole('switch').map((s) => s.getAttribute('aria-label'))).toEqual(['Email notifications', 'Push notifications', 'Task reminders', 'Taskflo AI (ORA) notifications'])
+    expect(notifications.getAllByRole('switch').map((s) => s.getAttribute('aria-label'))).toEqual(['Email notifications', 'Push notifications', 'Task reminders'])
     expect(notifications.queryByText(/not available/i)).not.toBeInTheDocument()
     expect(notifications.queryByText(/shows notifications|tell me when|a dot on|emails you/i)).not.toBeInTheDocument() // no secondary text under any of them
   })
@@ -388,15 +356,10 @@ describe('Notifications', () => {
     expect(screen.getByRole('switch', { name: 'Push notifications' }).closest('span[title]')).toHaveAttribute('title', 'This browser does not support notifications.')
   })
 
-  it('turns ORA notifications off and on, with the account', async () => {
-    const user = userEvent.setup()
+  it('has no switch for ORA notifications: ORA makes changes as soon as it is asked, so nothing waits to be called out', async () => {
     browser('granted')
-    const me = await open()
-    expect(screen.getByRole('switch', { name: 'Taskflo AI (ORA) notifications' })).toBeChecked() // on until turned off
-    await user.click(screen.getByRole('switch', { name: 'Taskflo AI (ORA) notifications' }))
-    await waitFor(async () => expect((await stored(me.id)).preferences).toEqual({ oraNotify: false }))
-    expect(screen.getByRole('switch', { name: 'Taskflo AI (ORA) notifications' })).not.toBeChecked()
-    await user.click(screen.getByRole('switch', { name: 'Taskflo AI (ORA) notifications' }))
-    await waitFor(async () => expect((await stored(me.id)).preferences).toEqual({ oraNotify: true }))
+    await open()
+    expect(screen.queryByRole('switch', { name: 'Taskflo AI (ORA) notifications' })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('switch').map((s) => s.getAttribute('aria-label') ?? s.textContent)).not.toContain('Taskflo AI (ORA) notifications')
   })
 })

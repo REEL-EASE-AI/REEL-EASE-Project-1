@@ -5,7 +5,6 @@ import { Notice } from '../../components/ui/Notice'
 import { useAction } from '../../hooks/useAction'
 import { normalisePreferences } from '../../lib/preferences'
 import { backend } from '../../services'
-import { TWIN } from '../ai-assistant/twin'
 import { Lines, SettingsCard, ToggleLine } from './ui'
 
 /** What may tell you something, and what about. */
@@ -43,8 +42,6 @@ export function NotificationsCard() {
           why="This browser does not support notifications." />
 
         <ToggleLine label="Task reminders" checked={prefs.reminderNotify} disabled={choice.busy} onChange={(on) => setChoice({ reminderNotify: on })} />
-
-        <ToggleLine label={`${TWIN.full} notifications`} checked={prefs.oraNotify} disabled={choice.busy} onChange={(on) => setChoice({ oraNotify: on })} />
       </Lines>
       {(email.error || push.error || choice.error) && <div className="mt-3"><Notice tone="error">{email.error ?? push.error ?? choice.error}</Notice></div>}
     </SettingsCard>

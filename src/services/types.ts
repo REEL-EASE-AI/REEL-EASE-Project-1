@@ -7,7 +7,7 @@ import type { UiAction } from '../../supabase/functions/_shared/brain'
 export class ServiceError extends Error {
   /** Set when the caller must react in a particular way, for example 'email_not_confirmed'. */
   readonly code?: string
-  /** For a refused or failed change: the proposal as the server now has it (dismissed, or failed), so the card can say so. */
+  /** For a refused or failed change: the entry as the server now has it (not applied, or failed), so the card can say so. */
   readonly action?: AiAction
   constructor(message: string, code?: string, action?: AiAction) {
     super(message)
@@ -92,7 +92,7 @@ export interface DataService {
 export interface AssistantReply {
   reply: string
   proposals: AiAction[]
-  /** Things for the page to do now: open a page, switch light or dark. They change no saved data, so they need no approval. */
+  /** Things for the page to do now: open a page, switch light or dark. They change no saved data, so there is nothing to undo. */
   ui?: UiAction[]
 }
 
@@ -106,9 +106,11 @@ export interface AssistantService {
    */
   detect?(): Promise<'ai' | 'basic'>
   send(history: ChatMessage[], snapshot: Snapshot): Promise<AssistantReply>
-  /** Performs an approved proposal. Resolves only once the database confirms it. */
+  /** Makes a change ORA recorded. Resolves only once the database confirms it. */
   apply(actionId: string, snapshot: Snapshot): Promise<AiAction>
   reject(actionId: string): Promise<AiAction>
+  /** Records in the activity log that changes were taken back (the app has already put the data back). Only changes that were applied. */
+  markUndone(actionIds: string[]): Promise<AiAction[]>
 }
 
 export interface NotifyService {

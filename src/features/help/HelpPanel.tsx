@@ -1,14 +1,17 @@
-import { ChevronDown, ChevronLeft, ChevronRight, KeyRound, ListChecks, MessageSquare, Mic, RefreshCw, Sparkles, X, type LucideIcon } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, KeyRound, ListChecks, MessageSquare, Mail, Mic, Sparkles, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../app/AuthProvider'
-import { Button } from '../../components/ui/Button'
 import { cn } from '../../lib/cn'
+import { supportEmail, supportMailto } from '../../lib/support'
 import { useAssistantUi } from '../ai-assistant/AssistantProvider'
 import { TOPICS } from './content'
 
 const ICONS: Record<string, LucideIcon> = { signin: KeyRound, tasks: ListChecks, ora: Sparkles, voice: Mic }
 
+const BUTTON = 'inline-flex h-8 items-center rounded-control border border-line bg-card px-3 text-[13px] font-medium transition-colors hover:bg-raised'
+/** Email support is a bar: the width of the panel's text, and low. */
+const BAR = 'w-full justify-center'
 const ROW = 'flex w-full items-center gap-4 px-5 py-5 text-left transition-colors duration-150 ease-calm hover:bg-raised'
 
 /**
@@ -23,6 +26,7 @@ export function HelpPanel({ onClose, opener }: { onClose: (restoreFocus: boolean
   const panel = useRef<HTMLElement>(null)
   const title = useRef<HTMLHeadingElement>(null)
   const topic = TOPICS.find((t) => t.id === topicId) ?? null
+  const support = supportEmail() // empty when no support address has been set
 
   useEffect(() => {
     const outside = (e: MouseEvent) => {
@@ -41,7 +45,8 @@ export function HelpPanel({ onClose, opener }: { onClose: (restoreFocus: boolean
   const issues = topic?.issues.filter((i) => !i.only || (i.only === 'demo') === (mode === 'demo')) ?? []
 
   return (
-    <aside ref={panel} role="dialog" aria-label="Help & Support" className="fixed bottom-0 right-0 top-14 z-40 flex w-full max-w-[400px] flex-col overflow-y-auto border-l border-line bg-card shadow-float">
+    <aside ref={panel} role="dialog" aria-label="Help & Support" className="fixed bottom-0 right-0 top-14 z-40 flex w-full max-w-[400px] flex-col border-l border-line bg-card shadow-float">
+      <div className="rail-scroll flex min-h-0 flex-1 flex-col overflow-y-auto">
       <div className="flex items-center justify-between gap-3 px-5 py-4">
         <h2 className="text-[15px] font-medium">Help &amp; Support</h2>
         <button type="button" aria-label="Close help" onClick={() => onClose(true)} className="grid h-8 w-8 place-items-center rounded-full text-ink3 transition-colors hover:bg-raised hover:text-ink">
@@ -80,12 +85,22 @@ export function HelpPanel({ onClose, opener }: { onClose: (restoreFocus: boolean
             </li>
           </ul>
 
-          <div className="mt-auto border-t border-line p-5">
+          <div className="border-t border-line p-5">
             <h3 className="text-[15px] font-medium">Still stuck?</h3>
-            <p className="mt-1 text-[13px] leading-5 text-ink2">Most problems clear up after reloading the page, or logging out and back in. Taskflo has no support desk yet: see section 11 of the Terms of Service.</p>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <Button variant="secondary" size="sm" onClick={() => window.location.reload()}><RefreshCw size={14} strokeWidth={1.5} aria-hidden="true" />Reload page</Button>
-              <Link to="/terms" onClick={() => onClose(false)} className="inline-flex h-8 items-center rounded-control border border-line bg-card px-3 text-[13px] font-medium transition-colors hover:bg-raised">Terms of Service</Link>
+            <p className="mt-1 text-[13px] leading-5 text-ink2">
+              {support
+                ? <>Most problems clear up after reloading the page, or logging out and back in. If you are still stuck, email the support team at {support}.</>
+                : <>Most problems clear up after reloading the page, or logging out and back in. Taskflo has no support desk yet: see section 11 of the Terms of Service.</>}
+            </p>
+            <div className="mt-4 flex flex-col items-start gap-2">
+              {/* Always there. Until a support address is set it is greyed out and says so, so it is never a button that does nothing. */}
+              {support ? (
+                <a href={supportMailto(support)} className={cn(BUTTON, BAR)}><Mail size={14} strokeWidth={1.5} className="mr-1.5" aria-hidden="true" />Email support</a>
+              ) : (
+                <button type="button" disabled title="Support email is not set up yet" className={cn(BUTTON, BAR, 'cursor-not-allowed opacity-50 hover:bg-card')}>
+                  <Mail size={14} strokeWidth={1.5} className="mr-1.5" aria-hidden="true" />Email support
+                </button>
+              )}
             </div>
           </div>
         </>
@@ -119,6 +134,7 @@ export function HelpPanel({ onClose, opener }: { onClose: (restoreFocus: boolean
           </ul>
         </>
       )}
+      </div>
     </aside>
   )
 }

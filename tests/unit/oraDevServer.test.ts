@@ -127,7 +127,7 @@ describe('chat', () => {
     expect(JSON.stringify(modelCalls[2].body.contents)).toContain('Call Sam')
   })
 
-  it('turns “add this” into a proposal that waits, and changes nothing itself', async () => {
+  it('turns “add this” into a recorded change for the app to make, and changes nothing itself', async () => {
     script = [callTool('propose_create_tasks', { tasks: [{ text: 'Call Sandra', due_at: '2026-12-19T09:00:00+01:00' }] }), say("I've proposed adding it.")]
     const r = await ask(handler(), chatBody('Remind me to call Sandra tomorrow at 9'))
     const body = r.json()
@@ -153,6 +153,22 @@ describe('chat', () => {
     const names = modelCalls[0].body.tools[0].functionDeclarations.map((t: any) => t.name as string)
     expect(names.every((n: string) => n.startsWith('list_') || n.startsWith('propose_') || n === 'open_page' || n === 'set_theme')).toBe(true)
     expect(names).toEqual(expect.arrayContaining(['propose_create_list', 'propose_create_event', 'propose_settings', 'propose_delete_reminder']))
+  })
+
+  it('tells the model the person’s first name and nothing else about who they are', async () => {
+    script = [say('ok')]
+    await ask(handler(), chatBody('hi', { name: 'Ada Lovelace', email: 'ada@example.com', display_name: 'Ada Lovelace' }))
+    const system = modelCalls[0].body.systemInstruction.parts[0].text as string
+    expect(system).toContain('first name is Ada')
+    expect(system).not.toMatch(/Lovelace|ada@example/)
+  })
+
+  it('does not guess a name when none is sent', async () => {
+    script = [say('ok')]
+    await ask(handler(), chatBody('hi'))
+    const system = modelCalls[0].body.systemInstruction.parts[0].text as string
+    expect(system).toContain('do not guess one')
+    expect(system).not.toMatch(/first name is/)
   })
 
   it('applies the person’s tone and language notes, and only those', async () => {

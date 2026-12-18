@@ -6,7 +6,9 @@ import hero from '../../assets/auth-hero.png'
 export function AuthLayout({ title, sub, children, footer }: { title: string; sub: string; children: ReactNode; footer: ReactNode }) {
   return (
     <div className="grid min-h-screen lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <div className="flex flex-col px-5 py-6 sm:px-10">
+      {/* Beside the picture the form side scrolls by itself, so its scroll bar sits on the line between the two sides, not at the
+          edge of the window. On a phone there is one column and the page scrolls. */}
+      <div className="rail-scroll flex flex-col px-5 py-6 sm:px-10 lg:h-screen lg:overflow-y-auto">
         <Link to="/" aria-label="Taskflo home"><Logo /></Link>
         <div className="mx-auto flex w-full max-w-[380px] flex-1 flex-col justify-center py-12">
           <h1 className="text-[34px] font-semibold leading-[1.15]">{title}</h1>
