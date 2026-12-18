@@ -3,6 +3,7 @@ import { NavLink, Outlet, useMatch, useNavigate } from 'react-router-dom'
 import { CalendarDays, ChartNoAxesColumn, LayoutGrid, ListChecks, LogOut, Settings } from 'lucide-react'
 import { useAuth } from '../../app/AuthProvider'
 import { useStore } from '../../app/DataProvider'
+import { normalisePreferences } from '../../lib/preferences'
 import { Logo } from '../ui/Logo'
 import { Avatar } from '../ui/Avatar'
 import { Notice } from '../ui/Notice'
@@ -28,6 +29,7 @@ const row = (active: boolean) => cn(
 function Body() {
   const { logout, user } = useAuth()
   const { loading, loadError, reload, settings } = useStore()
+  const zone = normalisePreferences(settings.preferences).timeZone // pages start afresh when the time zone changes, so none is left on the old one
   const myName = settings.display_name || user?.email.split('@')[0] || 'You'
   const nav = useNavigate()
   const isDashboard = !!useMatch({ path: '/app', end: true })
@@ -49,7 +51,7 @@ function Body() {
   ) : loading ? (
     <div className="grid place-items-center py-24"><Spinner /></div>
   ) : (
-    <Outlet />
+    <Outlet key={zone} />
   )
 
   return (

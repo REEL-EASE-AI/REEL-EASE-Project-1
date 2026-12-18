@@ -117,7 +117,7 @@ beforeEach(() => {
 })
 
 describe('chat', () => {
-  it('records a proposal and changes nothing at the default level', async () => {
+  it('records a proposal and changes nothing until it is approved', async () => {
     modelProposes('propose_create_tasks', { tasks: [{ text: 'Buy milk' }] })
     const r = await ask()
     expect(r.status).toBe(200)
@@ -126,67 +126,37 @@ describe('chat', () => {
     expect(tables.tasks).toHaveLength(0)
   })
 
-  it('does not ask the model at all while paused', async () => {
-    setOra({ paused: true, level: 3 })
-    const r = await ask()
-    expect(r.body.reply).toMatch(/paused/i)
-    expect(r.body.proposals).toEqual([])
-    expect(modelCalls).toHaveLength(0)
-  })
-
-  it('applies by itself, at Level 3, only what the rules say to, and says so in the proposal it returns', async () => {
-    setOra({ level: 3 }) // default rules: adding tasks is automatic
-    modelProposes('propose_create_tasks', { tasks: [{ text: 'Buy milk' }] })
-    const r = await ask()
-    expect(r.body.proposals[0].status).toBe('applied')
-    expect(tables.tasks.map((t) => t.text)).toEqual(['Buy milk'])
-    expect(tables.ai_actions[0]!.status).toBe('applied')
-  })
-
-  it('still asks, at Level 3, for a kind whose rule says ask', async () => {
-    setOra({ level: 3 })
+  it('never applies anything by itself, whatever an older save said: not adding, not editing, and not a deletion', async () => {
+    setOra({ level: 3, rules: { create_tasks: 'auto', complete_task: 'auto', update_task: 'auto', delete_task: 'auto' } })
     addTask(ID(1))
-    modelProposes('propose_complete_task', { task_id: ID(1) })
-    const r = await ask()
-    expect(r.body.proposals[0].status).toBe('proposed')
+    for (const [tool, input] of [
+      ['propose_create_tasks', { tasks: [{ text: 'Buy milk' }] }],
+      ['propose_complete_task', { task_id: ID(1) }],
+      ['propose_delete_task', { task_id: ID(1) }],
+    ] as const) {
+      modelProposes(tool, input)
+      const r = await ask()
+      expect(r.body.proposals[0].status).toBe('proposed')
+    }
+    expect(tables.tasks.map((t) => t.text)).not.toContain('Buy milk')
+    expect(tables.tasks).toHaveLength(1)
     expect(tables.tasks[0]!.is_completed).toBe(false)
   })
 
-  it('never applies a deletion by itself, even if the stored rules were edited by hand to say so', async () => {
-    setOra({ level: 3, rules: { delete_task: 'auto', create_tasks: 'auto', update_task: 'auto' } })
-    addTask(ID(1))
-    modelProposes('propose_delete_task', { task_id: ID(1) })
-    const r = await ask()
-    expect(r.body.proposals[0].status).toBe('proposed')
-    expect(tables.tasks).toHaveLength(1)
-  })
-
-  it('applies nothing by itself at Level 2 or Level 1, whatever the rules say', async () => {
-    for (const level of [1, 2]) {
-      tables.ai_actions = []
-      tables.tasks = []
-      setOra({ level, rules: { create_tasks: 'auto' } })
-      modelProposes('propose_create_tasks', { tasks: [{ text: 'Buy milk' }] })
-      const r = await ask()
-      expect(r.body.proposals[0].status).toBe('proposed')
-      expect(tables.tasks).toHaveLength(0)
-    }
-  })
-
-  it('reports a failed automatic change as failed, with the reason, and saves nothing', async () => {
-    setOra({ level: 3 })
-    insertFails = true
+  it('is not stopped by a pause an older save left behind: ORA answers as usual', async () => {
+    setOra({ paused: true })
     modelProposes('propose_create_tasks', { tasks: [{ text: 'Buy milk' }] })
     const r = await ask()
-    expect(r.body.proposals[0].status).toBe('failed')
-    expect(r.body.proposals[0].error).toMatch(/did not confirm/i)
+    expect(r.body.reply).not.toMatch(/paused/i)
+    expect(r.body.proposals).toHaveLength(1)
+    expect(modelCalls.length).toBeGreaterThan(0) // the model was asked
   })
 
-  it('ignores settings sent in the request: only the saved ones count', async () => {
-    setOra({ paused: true })
-    const r = await ask({ ora: { paused: false, level: 3 }, level: 3, paused: false })
-    expect(r.body.reply).toMatch(/paused/i)
-    expect(modelCalls).toHaveLength(0)
+  it('ignores settings sent in the request: nothing in it can make a change apply by itself', async () => {
+    modelProposes('propose_create_tasks', { tasks: [{ text: 'Buy milk' }] })
+    const r = await ask({ ora: { level: 3, rules: { create_tasks: 'auto' } }, level: 3, auto: true })
+    expect(r.body.proposals[0].status).toBe('proposed')
+    expect(tables.tasks).toHaveLength(0)
   })
 
   it('shows the model only the latest 20 messages, and adds the tone notes and the ask-when-unclear note without any permissions', async () => {
@@ -244,25 +214,13 @@ describe('apply and reject', () => {
     expect(tables.tasks.map((t) => t.text)).toEqual(['Buy milk'])
   })
 
-  it('refuses at Suggest only, and leaves the proposal waiting; dismissing still works', async () => {
-    setOra({ level: 1 })
+  it('applies what the person approved, whatever an older save said about suggesting only or pausing', async () => {
+    setOra({ level: 1, paused: true })
     const id = await propose()
     const a = await call({ op: 'apply', action_id: id })
-    expect(a.status).toBe(403)
-    expect(a.body.error).toMatch(/suggest only/i)
-    expect(tables.tasks).toHaveLength(0)
-    expect(tables.ai_actions[0]!.status).toBe('proposed')
-    const r = await call({ op: 'reject', action_id: id })
-    expect(r.status).toBe(200)
-    expect(r.body.action.status).toBe('rejected')
-  })
-
-  it('refuses while paused, even something that was proposed before, and still lets it be dismissed', async () => {
-    const id = await propose()
-    setOra({ paused: true })
-    expect((await call({ op: 'apply', action_id: id })).status).toBe(403)
-    expect(tables.tasks).toHaveLength(0)
-    expect((await call({ op: 'reject', action_id: id })).status).toBe(200)
+    expect(a.status).toBe(200)
+    expect(tables.tasks.map((t) => t.text)).toEqual(['Buy milk'])
+    expect(tables.ai_actions[0]!.status).toBe('applied')
   })
 
   it('accepts an approval however long the proposal waited: approvals do not expire, whatever an older save said', async () => {
@@ -291,6 +249,103 @@ describe('apply and reject', () => {
 
   it('rejects a bad id', async () => {
     expect((await call({ op: 'apply', action_id: 'nope' })).status).toBe(400)
+  })
+})
+
+describe('what ORA can do in the app', () => {
+  const propose = async (kind: string, payload: Row, summary = 'x') => {
+    const id = crypto.randomUUID()
+    tables.ai_actions.push({ id, kind, summary, payload, status: 'proposed', resolved_at: null, error: null, created_at: new Date().toISOString() })
+    return id
+  }
+  const approve = (id: string) => call({ op: 'apply', action_id: id })
+
+  it('hands the model the person’s data with their message, so it can answer without asking for it', async () => {
+    addTask(ID(1), 'Water the plants')
+    script = [{ content: [{ type: 'text', text: 'You have one task.' }], stop_reason: 'end_turn' }]
+    await ask()
+    expect(modelCalls).toHaveLength(1)
+    expect(modelCalls[0]!.system).toContain('Water the plants')
+    expect(modelCalls[0]!.system).toContain('Open tasks (1)')
+  })
+
+  it('still answers when the snapshot cannot be read: the model asks through its tools', async () => {
+    script = [{ content: [{ type: 'text', text: 'ok' }], stop_reason: 'end_turn' }]
+    const real = tables.tasks
+    Object.defineProperty(tables, 'tasks', { get() { throw new Error('boom') }, configurable: true })
+    try { expect((await ask()).status).toBe(200) } finally { Object.defineProperty(tables, 'tasks', { value: real, writable: true, configurable: true, enumerable: true }) }
+  })
+
+  it('proposes a list, an appointment, and a settings change, and still saves none of them', async () => {
+    script = [
+      { content: [
+        { type: 'tool_use', id: 'a', name: 'propose_create_list', input: { name: 'Holiday' } },
+        { type: 'tool_use', id: 'b', name: 'propose_create_event', input: { events: [{ title: 'Flight', starts_at: '2026-12-20T08:00:00Z', ends_at: '2026-12-20T10:00:00Z' }] } },
+        { type: 'tool_use', id: 'c', name: 'propose_settings', input: { day_start: '08:00' } },
+      ], stop_reason: 'tool_use' },
+      { content: [{ type: 'text', text: "I've proposed them." }], stop_reason: 'end_turn' },
+    ]
+    const r = await ask()
+    expect(r.body.proposals.map((p: any) => p.kind)).toEqual(['create_list', 'create_event', 'update_settings'])
+    expect(tables.lists).toHaveLength(1)
+    expect(tables.schedule_items ?? []).toHaveLength(0)
+    expect(tables.user_settings ?? []).toHaveLength(0)
+  })
+
+  it('tells the page to open a page or switch light and dark, which changes no saved data', async () => {
+    script = [
+      { content: [{ type: 'tool_use', id: 'a', name: 'open_page', input: { page: 'productivity' } }, { type: 'tool_use', id: 'b', name: 'set_theme', input: { theme: 'light' } }], stop_reason: 'tool_use' },
+      { content: [{ type: 'text', text: 'Done.' }], stop_reason: 'end_turn' },
+    ]
+    const r = await ask()
+    expect(r.body.ui).toEqual([{ type: 'navigate', to: '/app/productivity', label: 'the productivity page' }, { type: 'theme', value: 'light' }])
+    expect(r.body.proposals).toEqual([])
+  })
+
+  it('creates, renames and deletes a list when the person approves', async () => {
+    expect((await approve(await propose('create_list', { name: 'Holiday' }))).status).toBe(200)
+    expect(tables.lists.map((l) => l.name)).toEqual(['Inbox', 'Holiday'])
+    expect((await approve(await propose('rename_list', { list_id: ID(9), name: 'Household' }))).status).toBe(200)
+    expect(tables.lists[0]!.name).toBe('Household')
+    expect((await approve(await propose('delete_list', { list_id: ID(9) }))).status).toBe(200)
+    expect(tables.lists.map((l) => l.name)).toEqual(['Holiday'])
+  })
+
+  it('adds appointments marked as the assistant’s, and removes an appointment and a reminder when approved', async () => {
+    const a = await approve(await propose('create_event', { events: [{ title: 'Flight', kind: 'appointment', starts_at: '2026-12-20T08:00:00Z', ends_at: '2026-12-20T10:00:00Z', task_id: null }] }))
+    expect(a.status).toBe(200)
+    expect(tables.schedule_items).toMatchObject([{ title: 'Flight', kind: 'appointment', source: 'ai' }])
+    const item = tables.schedule_items[0]!.id as string
+    expect((await approve(await propose('delete_event', { item_id: item }))).status).toBe(200)
+    expect(tables.schedule_items).toHaveLength(0)
+    tables.reminders.push({ id: ID(4), title: 'Call Sam', status: 'pending' })
+    expect((await approve(await propose('delete_reminder', { reminder_id: ID(4) }))).status).toBe(200)
+    expect(tables.reminders).toHaveLength(0)
+  })
+
+  it('changes the person’s own settings: edits their row, and makes one the first time, keeping the other preferences', async () => {
+    tables.user_settings = [{ user_id: 'u1', display_name: 'Old', preferences: { oraNotify: false } }]
+    const a = await approve(await propose('update_settings', { patch: { display_name: 'Sam', day_start: '08:00', time_zone: 'Europe/Paris' } }))
+    expect(a.status).toBe(200)
+    expect(tables.user_settings[0]).toMatchObject({ display_name: 'Sam', day_start: '08:00', preferences: { oraNotify: false, timeZone: 'Europe/Paris' } })
+    expect(tables.user_settings[0]).not.toHaveProperty('time_zone')
+    tables.user_settings = []
+    const b = await approve(await propose('update_settings', { patch: { day_end: '18:00' } }))
+    expect(b.status).toBe(200)
+    expect(tables.user_settings).toMatchObject([{ day_end: '18:00' }])
+  })
+
+  it('says nothing was saved when the database finds no such list', async () => {
+    const r = await approve(await propose('delete_list', { list_id: ID(5) }))
+    expect(r.status).toBe(422)
+    expect(r.body.action.status).toBe('failed')
+  })
+
+  it('moves a task to another list when the person approves an edit that names one', async () => {
+    addTask(ID(1))
+    const r = await approve(await propose('update_task', { task_id: ID(1), patch: { list_id: ID(9) } }))
+    expect(r.status).toBe(200)
+    expect(tables.tasks[0]!.list_id).toBe(ID(9))
   })
 })
 

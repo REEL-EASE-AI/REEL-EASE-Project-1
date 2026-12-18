@@ -49,7 +49,7 @@ describe('account page for someone who signs in through a provider', () => {
     const { AccountCard } = await import('../../src/features/settings/AccountCard')
     render(<MemoryRouter><AccountCard /></MemoryRouter>)
     expect(screen.getByText('You sign in with GitHub, so there is no password here to change.')).toBeInTheDocument()
-    expect(screen.getByText('Signed in with GitHub.')).toBeInTheDocument()
+    expect(screen.queryByText('Account type')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Change' })).not.toBeInTheDocument()
     vi.doUnmock('../../src/app/AuthProvider')
   })

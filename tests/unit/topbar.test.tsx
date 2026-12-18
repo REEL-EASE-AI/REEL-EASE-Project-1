@@ -22,9 +22,10 @@ function screenIs(desktop: boolean) {
 
 function Where() { return <p data-testid="where">{useLocation().pathname}</p> }
 
-async function show(path = '/app') {
+async function show(path = '/app', setup?: (userId: string) => Promise<unknown>) {
   localStorage.clear()
   const me = await backend.auth.login(DEMO_EMAIL, DEMO_PASSWORD)
+  await setup?.(me.id)
   const lists = (await backend.data(me.id).load()).lists
   const target = path === 'LIST' ? `/app/tasks/${lists.find((l) => l.name === 'Website launch')!.id}` : path
   render(
@@ -41,7 +42,7 @@ afterEach(() => cleanup())
 describe('the top bar on a desktop screen', () => {
   it('has the logo and the page you are on on the left, and search, help, notifications and your account on the right', async () => {
     await show('/app')
-    expect(await screen.findByRole('link', { name: 'TaskFlow AI home' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Taskflo home' })).toBeInTheDocument()
     const crumbs = screen.getByRole('navigation', { name: 'You are here' })
     expect(within(crumbs).getByText('Dashboard')).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('textbox', { name: 'Search tasks and lists' })).toHaveAttribute('placeholder', 'Search...')
@@ -58,7 +59,17 @@ describe('the top bar on a desktop screen', () => {
     expect(within(crumbs).getByRole('link', { name: 'My Tasks' })).toHaveAttribute('href', '/app/tasks')
     cleanup()
     await show('/app/settings')
-    expect(within(await screen.findByRole('navigation', { name: 'You are here' })).getByText('Settings')).toBeInTheDocument()
+    // Their own page is named for them: the username if they have one, else their name.
+    expect(await within(await screen.findByRole('navigation', { name: 'You are here' })).findByText('Demo user')).toBeInTheDocument()
+    cleanup()
+    await show('/app/settings', (id) => backend.data(id).saveSettings({ username: 'sandra_m' }))
+    expect(await within(await screen.findByRole('navigation', { name: 'You are here' })).findByText('sandra_m')).toHaveAttribute('aria-current', 'page')
+    expect(within(screen.getByRole('navigation', { name: 'You are here' })).queryByText('Settings')).not.toBeInTheDocument()
+  })
+
+  it('keeps "Settings" for ORA\'s own settings pages, which are not about the person', async () => {
+    await show('/app/settings/ora/voice')
+    expect(within(await screen.findByRole('navigation', { name: 'You are here' })).getByText('Settings')).toHaveAttribute('aria-current', 'page')
   })
 
   it('jumps to the search with Ctrl+K from anywhere, finds a list, and opens it with Enter', async () => {
@@ -92,16 +103,44 @@ describe('the top bar on a desktop screen', () => {
     expect(assistant.open).not.toHaveBeenCalled()
   })
 
-  it('the picture opens a menu with My profile and Log out, and never shows the email', async () => {
+  it('the picture opens a menu: who you are, your pages, light or dark, and Log out', async () => {
+    const user = userEvent.setup()
+    await show('/app')
+    await user.click(await screen.findByRole('button', { name: 'Your account' }))
+    const menu = screen.getByRole('menu', { name: 'Your account' })
+    expect(await within(menu).findByText('Demo user')).toBeInTheDocument() // their name, and under it their email
+    expect(within(menu).getByText(DEMO_EMAIL)).toBeInTheDocument()
+    expect(within(menu).getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['My profile', 'ORA', expect.stringMatching(/^TimezoneAuto \(/), 'Log out'])
+    expect(within(menu).getByRole('menuitem', { name: 'ORA' })).toHaveAttribute('href', '/app/settings/ora/voice')
+    expect(within(menu).getByRole('group', { name: 'Theme' })).toBeInTheDocument()
+    expect(within(menu).getAllByRole('menuitemradio').map((r) => r.textContent)).toEqual(['System', 'Dark', 'Light'])
+    expect(menu).not.toHaveTextContent(/upgrade|pro\b|plan/i)
+    expect(within(menu).queryByRole('menuitem', { name: /terms/i })).not.toBeInTheDocument()
+    await user.click(within(menu).getByRole('menuitem', { name: 'My profile' }))
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/app/settings'))
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  })
+
+  it('names the person in the menu by their username when they have one', async () => {
+    const user = userEvent.setup()
+    await show('/app', (id) => backend.data(id).saveSettings({ username: 'sandra_m' }))
+    await user.click(await screen.findByRole('button', { name: 'Your account' }))
+    expect(await within(screen.getByRole('menu')).findByText('sandra_m')).toBeInTheDocument()
+  })
+
+  it('switches light and dark from the menu, marks the one in use, and keeps the menu open to try the others', async () => {
     const user = userEvent.setup()
     await show('/app')
     await user.click(await screen.findByRole('button', { name: 'Your account' }))
     const menu = screen.getByRole('menu')
-    expect(within(menu).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['My profile', 'Log out'])
-    expect(menu.textContent).not.toContain('@')
-    await user.click(within(menu).getByRole('menuitem', { name: 'My profile' }))
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/app/settings'))
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    await user.click(within(menu).getByRole('menuitemradio', { name: 'Dark' }))
+    expect(document.documentElement).toHaveClass('dark')
+    expect(within(menu).getByRole('menuitemradio', { name: 'Dark' })).toHaveAttribute('aria-checked', 'true')
+    expect(within(menu).getByRole('menuitemradio', { name: 'Light' })).toHaveAttribute('aria-checked', 'false')
+    expect(screen.getByRole('menu')).toBeInTheDocument() // still open
+    await user.click(within(menu).getByRole('menuitemradio', { name: 'Light' }))
+    expect(document.documentElement).not.toHaveClass('dark')
+    expect(localStorage.getItem('taskflow.theme')).toBe('light')
   })
 
   it('Log out ends the session and goes to the log-in page; Escape just closes the menu', async () => {

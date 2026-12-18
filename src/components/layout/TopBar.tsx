@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useMatch, useNavigate } from 'react-router-dom'
-import { CircleHelp, LogOut, Search, UserRound } from 'lucide-react'
+import { CircleHelp, Search } from 'lucide-react'
 import { useAuth } from '../../app/AuthProvider'
 import { useStore } from '../../app/DataProvider'
 import { useMedia } from '../../hooks/useMedia'
 import { cn } from '../../lib/cn'
-import { Avatar } from '../ui/Avatar'
 import { Logo } from '../ui/Logo'
 import { HelpPanel } from '../../features/help/HelpPanel'
+import { AccountMenu } from './AccountMenu'
+import { FeedbackButton } from './FeedbackButton'
 import { NotificationsBell } from './NotificationsBell'
 
 /** From here the sidebar rail and the slim top bar are used; below it the tab bar and the small header. Matches Tailwind's lg. */
@@ -88,15 +89,21 @@ function SearchBox({ pill }: { pill?: boolean }) {
 
 const iconButton = 'relative grid h-9 w-9 shrink-0 place-items-center rounded-full border border-line bg-card text-ink transition-colors duration-150 ease-calm hover:bg-raised'
 
-/** Where the person is, as in "logo / Dashboard". On a list it goes one deeper: "My Tasks / Errands". */
+/**
+ * Where the person is, as in "logo / Dashboard". On a list it goes one deeper: "My Tasks / Errands". On their own profile page it is
+ * their username (or, without one, their name), because that page is about them.
+ */
 function Crumbs() {
   const { pathname } = useLocation()
-  const { lists } = useStore()
+  const { user } = useAuth()
+  const { lists, settings } = useStore()
   const onList = useMatch('/app/tasks/:listId')
+  const onProfile = useMatch({ path: '/app/settings', end: true })
   const page = pathname.startsWith('/app/tasks') ? 'My Tasks'
     : pathname.startsWith('/app/schedule') ? 'My Schedule'
       : pathname.startsWith('/app/productivity') ? 'Productivity'
-        : pathname.startsWith('/app/settings') ? 'Settings' : 'Dashboard'
+        : onProfile ? (settings.username || settings.display_name || user?.email.split('@')[0] || 'Settings')
+          : pathname.startsWith('/app/settings') ? 'Settings' : 'Dashboard'
   const list = onList ? lists.find((l) => l.id === onList.params.listId)?.name : null
   return (
     <nav aria-label="You are here" className="flex min-w-0 items-center gap-2.5 text-[14px]">
@@ -127,50 +134,6 @@ function HelpButton() {
   )
 }
 
-/** The person's picture in the corner. It opens their profile and Log out. */
-function AccountMenu() {
-  const { user, logout } = useAuth()
-  const { settings } = useStore()
-  const nav = useNavigate()
-  const [open, setOpen] = useState(false)
-  const box = useRef<HTMLDivElement>(null)
-  const name = settings.display_name || user?.email.split('@')[0] || 'You'
-
-  useEffect(() => {
-    if (!open) return
-    const onDown = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
-    document.addEventListener('mousedown', onDown)
-    document.addEventListener('keydown', onKey)
-    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey) }
-  }, [open])
-
-  const signOut = async () => {
-    setOpen(false)
-    await logout()
-    nav('/login', { replace: true })
-  }
-
-  return (
-    <div ref={box} className="relative shrink-0">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open} aria-label="Your account"
-        className="grid h-9 w-9 place-items-center rounded-full ring-1 ring-line transition-shadow duration-150 ease-calm hover:ring-ink/25">
-        <Avatar name={name} size={36} src={settings.avatar_url} />
-      </button>
-      {open && (
-        <div role="menu" className="absolute right-0 top-12 z-40 w-48 animate-rise rounded-card border border-line bg-card p-1.5 shadow-float">
-          <Link role="menuitem" to="/app/settings" onClick={() => setOpen(false)} className="flex h-10 w-full items-center gap-3 rounded-control px-3 text-[14px] text-ink2 hover:bg-raised hover:text-ink">
-            <UserRound size={16} strokeWidth={1.5} aria-hidden="true" />My profile
-          </Link>
-          <button role="menuitem" onClick={() => void signOut()} className="flex h-10 w-full items-center gap-3 rounded-control px-3 text-[14px] text-ink2 hover:bg-raised hover:text-ink">
-            <LogOut size={16} strokeWidth={1.5} aria-hidden="true" />Log out
-          </button>
-        </div>
-      )}
-    </div>
-  )
-}
-
 /** Desktop: one slim bar across the top. The logo and where you are on the left; search, help, notifications and your account on the right. */
 export function AppHeader() {
   // Only one of the two bars is built at a time: this one on a desktop screen, TopBar below it.
@@ -178,10 +141,11 @@ export function AppHeader() {
   return (
     <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-line bg-card px-4">
       <div className="flex min-w-0 items-center gap-2.5">
-        <Link to="/app" aria-label="TaskFlow AI home" className="shrink-0 rounded-control"><Logo mark size={20} /></Link>
+        <Link to="/app" aria-label="Taskflo home" className="shrink-0 rounded-control"><Logo mark size={20} /></Link>
         <Crumbs />
       </div>
       <div className="flex shrink-0 items-center gap-2.5">
+        <FeedbackButton />
         <SearchBox pill />
         <HelpButton />
         <NotificationsBell />
@@ -196,6 +160,7 @@ export function TopBar() {
   if (useMedia(DESKTOP)) return null
   return (
     <div className="flex h-[85px] items-center gap-3 border-b border-line px-4 sm:gap-5">
+      <FeedbackButton compact />
       <SearchBox />
       <NotificationsBell />
     </div>

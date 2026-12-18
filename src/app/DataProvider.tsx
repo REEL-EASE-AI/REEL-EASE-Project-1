@@ -4,6 +4,8 @@ import type { DataService } from '../services/types'
 import type {
   NewScheduleInput, NewTaskInput, Reminder, ScheduleItem, Snapshot, Task, TaskList, TaskPatch, UserSettings,
 } from '../types'
+import { setTimeZone } from '../lib/dates'
+import { normalisePreferences } from '../lib/preferences'
 import { useAuth } from './AuthProvider'
 
 const EMPTY: Snapshot = {
@@ -32,6 +34,8 @@ interface Store extends Snapshot {
   saveSettings(patch: Partial<UserSettings>): Promise<void>
   /** Deletes ORA's finished activity entries (optionally only older than N days). Resolves with how many were deleted. */
   deleteActivity(olderThanDays?: number): Promise<number>
+  /** Sends the team a message from the person. Resolves once it is stored. */
+  sendFeedback(message: string, page: string): Promise<void>
 }
 
 const Ctx = createContext<Store | null>(null)
@@ -43,6 +47,8 @@ const Ctx = createContext<Store | null>(null)
 export function DataProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth()
   const [snap, setSnap] = useState<Snapshot>(EMPTY)
+  // Days and times are read in the zone the person chose. This is set while rendering, so everything drawn in this pass uses it.
+  setTimeZone(normalisePreferences(snap.settings.preferences).timeZone)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const svc = useRef<DataService | null>(null)
@@ -147,6 +153,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       const settings = await s().saveSettings(patch)
       setSnap((p) => ({ ...p, settings }))
     },
+    sendFeedback: (message, page) => s().sendFeedback(message, page),
     async deleteActivity(olderThanDays) {
       const count = await s().deleteActivity(olderThanDays)
       const cutoff = olderThanDays ? Date.now() - olderThanDays * 86_400_000 : Infinity

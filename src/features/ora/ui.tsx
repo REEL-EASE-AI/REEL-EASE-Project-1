@@ -138,7 +138,7 @@ export function KnobRow({ label, hint, value, min, max, step, format, onChange, 
 export function RadioCards<T extends string | number>({ label, value, options, onChange, disabled }: {
   label: string
   value: T
-  options: ReadonlyArray<{ value: T; title: string; text: string; locked?: boolean; tag?: string }>
+  options: ReadonlyArray<{ value: T; title: string; text: string; tag?: string }>
   onChange: (next: T) => void
   disabled?: boolean
 }) {
@@ -151,8 +151,8 @@ export function RadioCards<T extends string | number>({ label, value, options, o
           <label key={String(o.value)}
             className={cn('flex cursor-pointer items-start gap-3 rounded-control border p-3.5 transition-colors duration-150 ease-calm',
               on ? 'border-accent bg-accent-soft' : 'border-line hover:bg-raised',
-              (disabled || o.locked) && 'cursor-not-allowed opacity-60')}>
-            <input type="radio" name={name} className="mt-1 accent-[rgb(var(--accent))]" checked={on} disabled={disabled || o.locked}
+              disabled && 'cursor-not-allowed opacity-60')}>
+            <input type="radio" name={name} className="mt-1 accent-[rgb(var(--accent))]" checked={on} disabled={disabled}
               onChange={() => onChange(o.value)} />
             <span className="min-w-0">
               <span className="block text-[14px] font-medium leading-5">{o.title}{o.tag && <span className="ml-2 text-[12px] font-normal text-ink3">{o.tag}</span>}</span>
@@ -169,16 +169,6 @@ export function RadioCards<T extends string | number>({ label, value, options, o
 // Status
 // ---------------------------------------------------------------------------------------------------------------------
 
-export type Tone = 'ok' | 'warn' | 'off'
-const TONES: Record<Tone, string> = {
-  ok: 'border-accent/30 bg-accent-soft text-accent',
-  warn: 'border-danger/30 bg-danger/10 text-danger',
-  off: 'border-line bg-raised text-ink2',
-}
-export function Pill({ tone = 'off', children }: { tone?: Tone; children: ReactNode }) {
-  return <span className={cn('inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[12px] font-medium leading-5', TONES[tone])}>{children}</span>
-}
-
 /** What the browser says about microphone access, as plain text (red when it is blocked, so a problem still stands out). */
 export function PermissionText({ permission, supported = true }: { permission: MicPermission; supported?: boolean }) {
   if (!supported) return <span className="text-danger">This browser cannot open a microphone</span>
@@ -186,19 +176,6 @@ export function PermissionText({ permission, supported = true }: { permission: M
   if (permission === 'denied') return <span className="text-danger">Blocked</span>
   if (permission === 'prompt') return <>Not asked yet</>
   return <>Unknown: this browser does not say</>
-}
-
-/** A thing the specification asks for that this app does not do, said plainly, with the reason, instead of a switch that does nothing. */
-export function NotAvailable({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="flex items-start justify-between gap-4 py-3.5">
-      <div className="min-w-0 sm:max-w-[30rem]">
-        <p className="text-[14px] leading-5 text-ink2">{title}</p>
-        <p className="meta mt-1 !leading-[18px]">{children}</p>
-      </div>
-      <Pill>Not available</Pill>
-    </div>
-  )
 }
 
 /** Plain facts as a list: name on the left, value on the right. */

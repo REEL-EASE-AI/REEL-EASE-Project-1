@@ -15,7 +15,7 @@ export const DELETE_WORD = 'DELETE'
 
 /** Password, what kind of account it is, logging out, and deleting it. */
 export function AccountCard() {
-  const { user, mode, logout } = useAuth()
+  const { user, logout } = useAuth()
   const nav = useNavigate()
   const [deleting, setDeleting] = useState(false)
   const out = useAction()
@@ -26,16 +26,12 @@ export function AccountCard() {
       <Lines>
         {outside ? <Line label="Password" hint={`You sign in with ${outside}, so there is no password here to change.`} /> : <ChangePassword />}
 
-        <Line label="Account type" hint={outside ? `Signed in with ${outside}.` : 'Signed in with email and password.'}>
-          <span title={mode === 'demo' ? 'Demo mode: this account lives in this browser only' : undefined}>Personal</span>
-        </Line>
-
-        <Line label="Log out" hint="Ends your session on this device." note={out.error ?? undefined}>
+        <Line label="Log out" note={out.error ?? undefined}>
           <Button variant="secondary" size="sm" disabled={out.busy} onClick={() => void out.run(async () => { await logout(); nav('/', { replace: true }) })}>Log out</Button>
         </Line>
 
-        <Line label="Delete account" hint="Deletes your account and everything in it. This cannot be undone.">
-          <Button variant="danger" size="sm" onClick={() => setDeleting(true)}>Delete account</Button>
+        <Line label="Delete account">
+          <button type="button" onClick={() => setDeleting(true)} className="h-8 rounded-control text-[13px] font-medium text-danger transition-colors duration-150 ease-calm hover:underline">Delete account</button>
         </Line>
       </Lines>
 
@@ -73,7 +69,7 @@ function ChangePassword() {
 
   return (
     <>
-      <Line label="Password" hint="Use at least 8 characters." note={saved && !open ? 'Password updated' : undefined}>
+      <Line label="Password" note={saved && !open ? 'Password updated' : undefined}>
         {!open && <Button variant="secondary" size="sm" onClick={() => { setSaved(false); setOpen(true) }}>Change</Button>}
       </Line>
       {open && (
@@ -114,7 +110,7 @@ function DeleteAccount({ needsPassword, onClose }: { needsPassword: boolean; onC
       <Dialog title="Delete your account?" onClose={onClose}
         footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" variant="danger" disabled={!ready || action.busy}>Delete my account</Button></>}>
         <div className="space-y-4">
-          <p className="text-ink2">This permanently deletes your account and everything in it: your lists, tasks, schedule and reminders, and everything ORA has kept for you. It cannot be undone, and nobody can bring it back.</p>
+          <p className="text-ink2">This permanently deletes your account and everything in it: your lists, tasks, schedule and reminders, and everything Taskflo AI (ORA) has kept for you. It cannot be undone, and nobody can bring it back.</p>
           {needsPassword && <Field label="Your password" type="password" autoComplete="current-password" data-autofocus value={password} onChange={(e) => setPassword(e.target.value)} />}
           <Field label={`Type ${DELETE_WORD} to confirm`} autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} data-autofocus={needsPassword ? undefined : true} />
           {action.error && <Notice tone="error">{action.error}</Notice>}

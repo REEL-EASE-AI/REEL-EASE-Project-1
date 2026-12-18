@@ -6,7 +6,7 @@ import { Notice } from '../../components/ui/Notice'
 import { useAction } from '../../hooks/useAction'
 import { EventDialog } from '../schedule/EventDialog'
 import { useStore } from '../../app/DataProvider'
-import { addDays, formatTime, sameDay, startOfDay } from '../../lib/dates'
+import { addDays, atTime, atWall, dateText, dayOfMonth, formatTime, monthName, monthOf, nextFullHour, sameDay, startOfDay, yearOf } from '../../lib/dates'
 import { cn } from '../../lib/cn'
 
 const COL = 128 // px per day
@@ -32,9 +32,9 @@ export function CalendarTimeline() {
   const today = startOfDay(new Date())
   const [first, setFirst] = useState(() => addDays(today, -2))
   const mid = addDays(first, 3)
-  const thisYear = today.getFullYear()
+  const thisYear = yearOf(today)
   const years = Array.from({ length: 16 }, (_, i) => thisYear - 10 + i)
-  const jump = (year: number, month: number) => setFirst(new Date(year, month, 1))
+  const jump = (year: number, month: number) => setFirst(atWall(year, month, 1))
   const days = Array.from({ length: DAYS }, (_, i) => addDays(first, i))
   const winStart = first.getTime()
   const px = (ms: number) => ((ms - winStart) / 86_400_000) * COL
@@ -65,15 +65,15 @@ export function CalendarTimeline() {
         <div className="flex flex-wrap items-center gap-2 py-2">
           <button aria-label="Previous week" onClick={() => setFirst(addDays(first, -7))} className="grid h-9 w-9 place-items-center rounded-control border border-line text-ink2 transition-colors duration-150 ease-calm hover:bg-raised"><ChevronLeft size={16} strokeWidth={1.5} /></button>
           <label className="sr-only" htmlFor="cal-month">Month</label>
-          <select id="cal-month" value={mid.getMonth()} onChange={(e) => jump(mid.getFullYear(), Number(e.target.value))} className="h-9 rounded-control border border-line bg-card px-2 text-[13px] font-semibold">
-            {Array.from({ length: 12 }, (_, m) => <option key={m} value={m}>{new Date(2000, m, 1).toLocaleDateString([], { month: 'long' })}</option>)}
+          <select id="cal-month" value={monthOf(mid)} onChange={(e) => jump(yearOf(mid), Number(e.target.value))} className="h-9 rounded-control border border-line bg-card px-2 text-[13px] font-semibold">
+            {Array.from({ length: 12 }, (_, m) => <option key={m} value={m}>{monthName(m)}</option>)}
           </select>
           <label className="sr-only" htmlFor="cal-year">Year</label>
-          <select id="cal-year" value={mid.getFullYear()} onChange={(e) => jump(Number(e.target.value), mid.getMonth())} className="h-9 rounded-control border border-line bg-card px-2 text-[13px] font-semibold">
-            {(years.includes(mid.getFullYear()) ? years : [...years, mid.getFullYear()].sort()).map((y) => <option key={y} value={y}>{y}</option>)}
+          <select id="cal-year" value={yearOf(mid)} onChange={(e) => jump(Number(e.target.value), monthOf(mid))} className="h-9 rounded-control border border-line bg-card px-2 text-[13px] font-semibold">
+            {(years.includes(yearOf(mid)) ? years : [...years, yearOf(mid)].sort()).map((y) => <option key={y} value={y}>{y}</option>)}
           </select>
           <button aria-label="Next week" onClick={() => setFirst(addDays(first, 7))} className="grid h-9 w-9 place-items-center rounded-control border border-line text-ink2 transition-colors duration-150 ease-calm hover:bg-raised"><ChevronRight size={16} strokeWidth={1.5} /></button>
-          <button onClick={() => { const x = new Date(); x.setHours(x.getHours() + 1, 0, 0, 0); setAdding(x) }} className="inline-flex h-9 items-center gap-1.5 rounded-control bg-accent px-3 text-[13px] font-semibold text-white transition-colors duration-150 ease-calm hover:bg-accent-hover"><Plus size={14} strokeWidth={1.75} aria-hidden="true" />Add event</button>
+          <button onClick={() => setAdding(nextFullHour())} className="inline-flex h-9 items-center gap-1.5 rounded-control bg-accent px-3 text-[13px] font-semibold text-white transition-colors duration-150 ease-calm hover:bg-accent-hover"><Plus size={14} strokeWidth={1.75} aria-hidden="true" />Add event</button>
         </div>
       </div>
       <div className="no-scrollbar overflow-x-auto border-t border-line">
@@ -83,17 +83,17 @@ export function CalendarTimeline() {
               const isToday = sameDay(d, today)
               return (
                 <div key={d.toISOString()} style={{ width: COL }} className="py-3 text-center">
-                  {(d.getDate() === 1 || d === days[0]) && <p className="text-[10px] font-semibold leading-3 text-ink3">{d.toLocaleDateString([], { month: 'short', year: d.getFullYear() !== today.getFullYear() ? 'numeric' : undefined })}</p>}
-                  <p className={cn('tnum text-[16px] font-semibold leading-5', isToday ? 'text-accent' : 'text-ink')}>{d.getDate()}</p>
-                  <p className={cn('text-[11px] leading-4', isToday ? 'font-semibold text-accent' : 'text-ink3')}>{d.toLocaleDateString([], { weekday: 'short' })}</p>
+                  {(dayOfMonth(d) === 1 || d === days[0]) && <p className="text-[10px] font-semibold leading-3 text-ink3">{dateText(d, { month: 'short', year: yearOf(d) !== yearOf(today) ? 'numeric' : undefined })}</p>}
+                  <p className={cn('tnum text-[16px] font-semibold leading-5', isToday ? 'text-accent' : 'text-ink')}>{dayOfMonth(d)}</p>
+                  <p className={cn('text-[11px] leading-4', isToday ? 'font-semibold text-accent' : 'text-ink3')}>{dateText(d, { weekday: 'short' })}</p>
                 </div>
               )
             })}
           </div>
           <div className="relative" style={{ width: COL * DAYS, height }}>
             {days.map((d, i) => (
-              <button key={d.toISOString()} aria-label={`Add an event on ${d.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}`}
-                onClick={() => { const x = new Date(d); x.setHours(9, 0, 0, 0); setAdding(x) }}
+              <button key={d.toISOString()} aria-label={`Add an event on ${dateText(d, { weekday: 'long', month: 'long', day: 'numeric' })}`}
+                onClick={() => setAdding(atTime(d, 9))}
                 className="absolute bottom-0 top-0 border-l border-line transition-colors duration-150 ease-calm hover:bg-accent/5" style={{ left: i * COL, width: COL }} />
             ))}
             {bars.map((b) => (
@@ -115,7 +115,7 @@ export function CalendarTimeline() {
           footer={<><Button variant="secondary" onClick={() => setSelected(null)}>Close</Button>
             <Button variant="danger" disabled={del.busy} onClick={async () => { const ok = await del.run(async () => { await deleteScheduleItem(chosen.id); return true }); if (ok) setSelected(null) }}><Trash2 size={14} strokeWidth={1.5} aria-hidden="true" />Delete</Button></>}>
           <p className="text-ink2">{chosen.kind === 'block' ? 'Time block' : 'Appointment'}</p>
-          <p className="mt-1">{new Date(chosen.starts_at).toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</p>
+          <p className="mt-1">{dateText(new Date(chosen.starts_at), { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</p>
           <p className="tnum text-ink2">{formatTime(chosen.starts_at)} to {formatTime(chosen.ends_at)}</p>
           {del.error && <div className="mt-3"><Notice tone="error">{del.error}</Notice></div>}
         </Dialog>

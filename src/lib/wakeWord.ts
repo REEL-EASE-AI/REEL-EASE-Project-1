@@ -1,4 +1,4 @@
-/** Letters and numbers only, lower case, accents gone: "TaskFlow AI", "task flow A.I." and "Täsk-Flow ai" all look alike. */
+/** Letters and numbers only, lower case, accents gone: "Taskflo AI", "task flo A.I." and "Täsk-Flo ai" all look alike. */
 const plain = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '')
 const wordsOf = (s: string) => plain(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
 
@@ -10,7 +10,7 @@ export const WAKE_NAMES = ['ORA', 'Aura', 'Orah', 'Ohra', 'Oura', 'Orra']
 
 /** Too short a name would fire on ordinary speech ("Al", "Bo"), so such a name is never matched. */
 export const MIN_WAKE_LENGTH = 3
-/** A name said without its tail ("TaskFlow" for "TaskFlow AI") must still be this long, or it is too common a word to react to. */
+/** A name said without its tail ("Taskflo" for "Taskflo AI") must still be this long, or it is too common a word to react to. */
 const MIN_CORE_LENGTH = 5
 /** Only a name this long may be spread over several words ("task flow ai"). A short one must be one word: "or a" must never wake "ORA". */
 const MIN_JOINED_LENGTH = 6
@@ -32,7 +32,7 @@ function spellings(name: string): string[] {
 
 /**
  * Did the speech contain the name, said as a whole word? A long name may be run together from several words, because
- * speech recognition decides for itself where the spaces go (it may hear "TaskFlow AI" as "task flow A I"). Whole words
+ * speech recognition decides for itself where the spaces go (it may hear "Taskflo AI" as "task flo A I"). Whole words
  * only: the name "Max" is not heard in "maximum".
  */
 export function heardName(transcript: string, name: string): boolean {
@@ -48,6 +48,20 @@ export function heardName(transcript: string, name: string): boolean {
     }
   }
   return false
+}
+
+/**
+ * What was said after the name: "Aura, what is on today" gives "what is on today". An empty string when only the name was said, and
+ * null when the name is not in it at all. Only names written as one word can be found this way (ORA, Aura and the rest of WAKE_NAMES).
+ */
+export function afterName(transcript: string, names: readonly string[]): string | null {
+  const own = (s: string) => plain(s).replace(/[^\p{L}\p{N}]/gu, '')
+  const targets = names.map(own).filter((n) => n.length >= MIN_WAKE_LENGTH)
+  const words = transcript.trim().split(/\s+/).filter(Boolean)
+  for (let i = 0; i < words.length; i++) {
+    if (targets.includes(own(words[i]!))) return words.slice(i + 1).join(' ').replace(/^[\s,.:;!?-]+/, '').trim()
+  }
+  return null
 }
 
 /** True if the speech contains any of these ways of writing the name. */

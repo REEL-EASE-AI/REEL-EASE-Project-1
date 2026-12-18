@@ -6,7 +6,7 @@ import { Dialog } from '../../components/ui/Dialog'
 import { Notice } from '../../components/ui/Notice'
 import { useAction } from '../../hooks/useAction'
 import { listNameOf } from '../../lib/briefing'
-import { formatDay, formatDue, formatTime, fromLocalInput, isOverdue, longDate, sameDay, toLocalInput } from '../../lib/dates'
+import { formatDay, formatDue, formatTime, fromLocalInput, isOverdue, longDate, nextFullHour, sameDay, toLocalInput } from '../../lib/dates'
 import { checkTaskText, TASK_TEXT_MAX } from '../../lib/validation'
 import { cn } from '../../lib/cn'
 import { TWIN } from '../ai-assistant/twin'
@@ -135,8 +135,7 @@ function TodayCard({ task, list, onToggle }: { task: Task; list: string; onToggl
 
 function NewTaskDialog({ onClose }: { onClose: () => void }) {
   const { lists, createTask } = useStore()
-  const nextHour = new Date()
-  nextHour.setHours(nextHour.getHours() + 1, 0, 0, 0)
+  const nextHour = nextFullHour()
   const [text, setText] = useState('')
   const [listId, setListId] = useState(lists[0]?.id ?? '')
   const [due, setDue] = useState(toLocalInput(nextHour.toISOString()))

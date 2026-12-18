@@ -2,20 +2,8 @@
 // two cannot disagree about what is allowed. It imports nothing, so it runs in both.
 //
 // What the server does with these (see ai-assistant/index.ts): it reads them from the user's own row, never from the request,
-// and refuses to apply a change when `decide` says 'blocked', or auto-applies one only when `decide` says 'auto'. The model
-// has no say in either. The browser uses the same functions to show what will happen, but the server is the one that enforces it.
-
-/** The kinds of change ORA proposes that can be set to apply on their own. Deleting is not one of them, ever. */
-export const AUTO_KINDS = ['create_tasks', 'create_reminder', 'update_task', 'complete_task', 'reopen_task', 'accept_plan'] as const
-export type AutoKind = (typeof AUTO_KINDS)[number]
-
-/**
- * 1 Suggest only: ORA prepares changes and never applies them. 2 Approval required: it applies one only after you approve it.
- * 3 Conditional autonomy: it applies by itself the kinds you chose, and asks for the rest. There is no level 4: nothing
- * is ever applied without a rule or an approval, and a deletion always needs an approval.
- */
-export type Level = 1 | 2 | 3
-export type RuleChoice = 'auto' | 'ask'
+// and applies a change only when the person approves it: ORA proposes, the person decides, and the model has no say in either. The
+// browser uses the same module to show what will happen, but the server is the one that enforces it.
 
 export const STYLES = ['professional', 'natural', 'friendly', 'concise'] as const
 export const LENGTHS = ['short', 'balanced', 'detailed'] as const
@@ -37,12 +25,6 @@ export const MAX_PRONUNCIATIONS = 50
 export interface Pronunciation { heard: string; write: string }
 
 export interface OraAccount {
-  // Permissions and approvals
-  level: Level
-  rules: Record<AutoKind, RuleChoice>
-  /** Minutes after which a proposal nobody answered can no longer be approved. 0 = never. */
-  /** Everything stopped: nothing listens, nothing is applied, nothing new is asked of the model. Resumed by the person. */
-  paused: boolean
   // Listening and recognition
   /** Speech recognition language, a tag such as "en-NG". Empty means the browser's own. */
   language: string
@@ -63,14 +45,7 @@ export interface OraAccount {
   activityKeepDays: number
 }
 
-export const DEFAULT_RULES: Record<AutoKind, RuleChoice> = {
-  create_tasks: 'auto', create_reminder: 'auto', update_task: 'ask', complete_task: 'ask', reopen_task: 'ask', accept_plan: 'ask',
-}
-
 export const DEFAULT_ORA: OraAccount = {
-  level: 2,
-  rules: DEFAULT_RULES,
-  paused: false,
   language: '',
   sensitivity: 'normal',
   noiseReduction: false,
@@ -95,10 +70,6 @@ const tag = (v: unknown) => (typeof v === 'string' && TAG.test(v.trim()) ? v.tri
 /** Takes whatever was stored (or sent) and gives back settings that are valid, whatever was wrong with it. */
 export function normaliseOra(raw: unknown): OraAccount {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
-  const rawRules = (r.rules && typeof r.rules === 'object' ? r.rules : {}) as Record<string, unknown>
-  const rules = { ...DEFAULT_RULES }
-  for (const k of AUTO_KINDS) rules[k] = pick(rawRules[k], ['auto', 'ask'] as const, DEFAULT_RULES[k])
-
   const seen = new Set<string>()
   const vocabulary: string[] = []
   for (const v of Array.isArray(r.vocabulary) ? r.vocabulary : []) {
@@ -114,9 +85,6 @@ export function normaliseOra(raw: unknown): OraAccount {
   }
 
   return {
-    level: pickNum(r.level, [1, 2, 3] as const, DEFAULT_ORA.level),
-    rules,
-    paused: bool(r.paused, false),
     language: tag(r.language),
     sensitivity: pick(r.sensitivity, SENSITIVITIES, DEFAULT_ORA.sensitivity),
     noiseReduction: bool(r.noiseReduction, DEFAULT_ORA.noiseReduction),
@@ -130,25 +98,6 @@ export function normaliseOra(raw: unknown): OraAccount {
     chatKeep: pick(r.chatKeep, CHAT_KEEPS, DEFAULT_ORA.chatKeep),
     activityKeepDays: pickNum(r.activityKeepDays, KEEP_DAYS, DEFAULT_ORA.activityKeepDays),
   }
-}
-
-/**
- * What may happen to a proposal of this kind, under these settings.
- *   blocked  it may not be applied at all (ORA is paused, or the level is Suggest only)
- *   ask      it may be applied only after the person approves it
- *   auto     it is applied as soon as it is proposed
- * Deleting is never 'auto', whatever the rules say, and an unknown kind is never 'auto' either.
- */
-export type Decision = 'blocked' | 'ask' | 'auto'
-export function decide(ora: OraAccount, kind: string): Decision {
-  if (ora.paused || ora.level === 1) return 'blocked'
-  if (ora.level === 3 && (AUTO_KINDS as readonly string[]).includes(kind) && ora.rules[kind as AutoKind] === 'auto') return 'auto'
-  return 'ask'
-}
-
-/** Why a blocked proposal is blocked, in words for the person. */
-export function blockedReason(ora: OraAccount): string {
-  return ora.paused ? 'ORA is paused. Resume it in Settings, ORA, then approve again.' : 'ORA is set to suggest only. Change its permission level in Settings, ORA, to let it apply changes.'
 }
 
 /** How many of the latest messages ORA is shown with a new one. Enough to understand "change it to Friday". Not a setting. */

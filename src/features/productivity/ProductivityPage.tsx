@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useStore } from '../../app/DataProvider'
 import { PageHeader } from '../../components/ui/PageHeader'
-import { addDays, isOverdue, sameDay, startOfDay } from '../../lib/dates'
+import { addDays, dateText, isOverdue, sameDay, startOfDay } from '../../lib/dates'
 
 const DAYS = 7
 const DONE_COLOR = '#5b57f5'
@@ -98,7 +98,7 @@ export function ProductivityPage() {
 
               <ul className="absolute inset-0 flex" aria-label={`Completed and added tasks for each of the last ${DAYS} days`}>
                 {m.series.map((s, i) => {
-                  const label = i === DAYS - 1 ? 'Today' : s.day.toLocaleDateString([], { weekday: 'long' })
+                  const label = i === DAYS - 1 ? 'Today' : dateText(s.day, { weekday: 'long' })
                   const tallest = Math.max(s.done, s.added)
                   return (
                     <li
@@ -136,7 +136,7 @@ export function ProductivityPage() {
             <ul className="mt-4 flex" aria-hidden="true">
               {m.series.map((s, i) => (
                 <li key={s.day.toISOString()} className="flex-1 text-center text-[14px] text-ink3">
-                  {i === DAYS - 1 ? 'Today' : s.day.toLocaleDateString([], { weekday: 'short' })}
+                  {i === DAYS - 1 ? 'Today' : dateText(s.day, { weekday: 'short' })}
                 </li>
               ))}
             </ul>

@@ -60,12 +60,6 @@ export function ProfileHeader() {
   }
 
   const since = user?.created_at ? new Date(user.created_at).toLocaleDateString([], { month: 'long', year: 'numeric' }) : null
-  const removePhoto = async () => {
-    setPhotoNote(null)
-    const ok = await photo.run(async () => { await saveSettings({ avatar_url: null }); return true })
-    if (ok) setPhotoNote('Profile picture removed')
-  }
-
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     const u = checkUsername(username)
@@ -144,23 +138,17 @@ export function ProfileHeader() {
           <Dialog title="Edit profile" onClose={closeEditing}
             footer={<><Button variant="secondary" onClick={closeEditing}>Cancel</Button><Button type="submit" disabled={save.busy}>Save changes</Button></>}>
             <div className="space-y-4">
-              {savedPhoto && (
-                <div className="flex items-center justify-between gap-3">
-                  <span className="inline-flex items-center gap-3"><Avatar name={shownName} size={40} src={savedPhoto} /><span className="text-[14px]">Profile picture</span></span>
-                  <Button variant="ghost" size="sm" onClick={() => void removePhoto()} disabled={photo.busy}>Remove picture</Button>
-                </div>
-              )}
               <Field label="Full name" data-autofocus value={name} maxLength={NAME_MAX} placeholder={user?.email.split('@')[0]}
-                onChange={(e) => setName(e.target.value)} hint="Shown in the sidebar and used by ORA. Leave it empty to use the first part of your email." />
+                onChange={(e) => setName(e.target.value)} />
               <Field label="Username" value={username} maxLength={20} error={errors.username} placeholder="Choose one"
                 onChange={(e) => setUsername(e.target.value)} hint="Letters, numbers and underscores, 3 to 20. Each username belongs to one account." />
               <div>
                 <Field label="Email address" value={user?.email ?? ''} readOnly className="text-ink2"
-                  hint={outside ? `You sign in with ${outside}, so ${outside} holds your email address.` : 'This is how you log in, and where codes and links are sent.'} />
+                  hint={outside ? `You sign in with ${outside}, so ${outside} holds your email address.` : undefined} />
                 {!outside && <Button variant="secondary" size="sm" className="mt-2" onClick={() => { setEditing(false); setChangingEmail(true) }}>Change email</Button>}
               </div>
               <Field label="Phone number" value={phone} maxLength={30} inputMode="tel" error={errors.phone} placeholder="Add a number"
-                onChange={(e) => setPhone(e.target.value)} hint="Kept as you wrote it. It is not verified, and TaskFlow sends nothing to it." />
+                onChange={(e) => setPhone(e.target.value)} />
               {save.error && <Notice tone="error">{save.error}</Notice>}
             </div>
           </Dialog>

@@ -2,6 +2,7 @@ import type {
   AiAction, ChatMessage, NewScheduleInput, NewTaskInput, Reminder, ScheduleItem, Snapshot,
   Task, TaskList, TaskPatch, User, UserSettings,
 } from '../types'
+import type { UiAction } from '../../supabase/functions/_shared/brain'
 
 export class ServiceError extends Error {
   /** Set when the caller must react in a particular way, for example 'email_not_confirmed'. */
@@ -81,21 +82,42 @@ export interface DataService {
    * Proposals still waiting are never deleted by this. Resolves with how many were deleted, once storage confirms it.
    */
   deleteActivity(olderThanDays?: number): Promise<number>
+  /**
+   * Sends the team a message from the person, with the page they were on. Resolves only once it has been stored, and rejects with a
+   * ServiceError otherwise. In demo mode there is no server, so it is only kept in this browser.
+   */
+  sendFeedback(message: string, page: string): Promise<void>
 }
 
 export interface AssistantReply {
   reply: string
   proposals: AiAction[]
+  /** Things for the page to do now: open a page, switch light or dark. They change no saved data, so they need no approval. */
+  ui?: UiAction[]
 }
 
 export interface AssistantService {
   /** 'ai' = server-side model. 'basic' = built-in commands only, no model. */
   kind: 'ai' | 'basic'
   describe: string
+  /**
+   * Finds out what is really answering, when that is not known until asked (demo mode, where a model is used only if this computer has a
+   * key for one). Resolves with the kind, and the object's own `kind` is updated to match.
+   */
+  detect?(): Promise<'ai' | 'basic'>
   send(history: ChatMessage[], snapshot: Snapshot): Promise<AssistantReply>
   /** Performs an approved proposal. Resolves only once the database confirms it. */
   apply(actionId: string, snapshot: Snapshot): Promise<AiAction>
   reject(actionId: string): Promise<AiAction>
+}
+
+export interface NotifyService {
+  /**
+   * Whether this server can really send email reminders: the function that sends them is deployed and its email service is set up.
+   * Demo mode has no server, so it never can. Turning email reminders on is refused unless this is true, so the switch is never on
+   * for something that would not happen.
+   */
+  emailReady(): Promise<boolean>
 }
 
 export interface Backend {
@@ -103,4 +125,5 @@ export interface Backend {
   auth: AuthService
   data(userId: string): DataService
   assistant(userId: string): AssistantService
+  notify: NotifyService
 }

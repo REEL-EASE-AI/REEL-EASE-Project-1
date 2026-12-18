@@ -20,7 +20,7 @@ export function Responses() {
         {!can && <div className="mt-2"><Notice>This browser cannot speak text aloud, so the voice settings below have no effect here.</Notice></div>}
         <Rows>
           <SwitchRow label="Read replies aloud" checked={device.readAloud} disabled={!can} onChange={(v) => setDevice({ readAloud: v })} />
-          <SelectRow label={`${TWIN.name}'s voice`} value={device.voiceURI} disabled={!can}
+          <SelectRow label={`${TWIN.full}'s voice`} value={device.voiceURI} disabled={!can}
             options={[
               { value: '', label: 'Best match for the language' },
               ...voices.map((v) => ({ value: v.voiceURI, label: `${v.name} (${v.lang})` })),

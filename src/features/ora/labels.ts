@@ -1,15 +1,4 @@
-import type { AutoKind, ChatKeep, Length, Level, Style } from './oraSettings'
-
-export const LEVEL_NAMES: Record<Level, string> = { 1: 'Suggest only', 2: 'Approval required', 3: 'Conditional autonomy' }
-
-export const AUTO_LABELS: Record<AutoKind, { title: string; hint: string }> = {
-  create_tasks: { title: 'Add tasks', hint: 'New tasks in your lists.' },
-  create_reminder: { title: 'Set reminders', hint: 'A reminder at a time you gave.' },
-  update_task: { title: 'Edit tasks', hint: 'Change a task’s text, date or priority.' },
-  complete_task: { title: 'Mark tasks done', hint: 'Tick a task off.' },
-  reopen_task: { title: 'Reopen tasks', hint: 'Bring a finished task back.' },
-  accept_plan: { title: 'Add a plan to your schedule', hint: 'Time blocks ORA suggested for your day.' },
-}
+import type { ChatKeep, Length, Style } from './oraSettings'
 
 export const STYLE_OPTIONS: Array<{ value: Style; label: string }> = [
   { value: 'professional', label: 'Professional' }, { value: 'natural', label: 'Natural' },

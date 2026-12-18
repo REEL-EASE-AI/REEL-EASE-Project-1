@@ -11,20 +11,16 @@ const STATUS_TEXT: Record<AiAction['status'], string> = {
   failed: 'Not saved',
 }
 
-export function ProposalCard({ action, busy, auto, blocked, schedule, tasks, onApprove, onReject }: {
+export function ProposalCard({ action, busy, schedule, tasks, onApprove, onReject }: {
   action: AiAction
   busy: boolean
-  /** It was applied the moment it was proposed, because the person's own ORA settings allow that. */
-  auto?: boolean
-  /** Why it cannot be approved at the moment (ORA is paused, or set to suggest only). Dismissing is still possible. */
-  blocked?: string | null
   schedule: ScheduleItem[]
   tasks: Task[]
   onApprove: () => void
   onReject: () => void
 }) {
   const p = action.payload as Record<string, unknown>
-  const destructive = action.kind === 'delete_task'
+  const destructive = (['delete_task', 'delete_list', 'delete_event', 'delete_reminder'] as const).includes(action.kind as never)
   const blocks = (p.blocks as NewScheduleInput[] | undefined) ?? []
   const conflicts = action.kind === 'accept_plan' ? conflictsWithExisting(blocks, schedule) : []
   const target = tasks.find((t) => t.id === p.task_id)
@@ -50,6 +46,15 @@ export function ProposalCard({ action, busy, auto, blocked, schedule, tasks, onA
         {action.kind === 'create_reminder' && (
           <li className="flex justify-between gap-3 py-2"><span>{String(p.title)}</span><span className="meta">{p.remind_at ? formatDue(String(p.remind_at)) : ''}</span></li>
         )}
+        {action.kind === 'create_event' && ((p.events as NewScheduleInput[] | undefined) ?? []).map((e, i) => (
+          <li key={i} className="flex justify-between gap-3 py-2">
+            <span>{e.title}<span className="meta ml-3">{e.kind === 'block' ? 'Time block' : 'Appointment'}</span></span>
+            <span className="meta shrink-0">{formatDay(e.starts_at)} {formatTime(e.starts_at)} to {formatTime(e.ends_at)}</span>
+          </li>
+        ))}
+        {action.kind === 'update_settings' && (
+          <li className="py-2"><span className="meta">{describePatch(p.patch as Record<string, unknown>)}</span></li>
+        )}
         {action.kind === 'accept_plan' && blocks.map((b, i) => (
           <li key={i} className="flex justify-between gap-3 py-2">
             <span>{b.title}</span>
@@ -66,14 +71,13 @@ export function ProposalCard({ action, busy, auto, blocked, schedule, tasks, onA
 
       {action.status === 'proposed' ? (
         <div className="mt-4">
-        {blocked && <p role="status" className="mb-3 rounded-control bg-raised px-3 py-2 text-[13px] leading-5 text-ink2">{blocked}</p>}
         <div className="flex gap-2">
-          <Button size="sm" variant={destructive ? 'danger' : 'primary'} onClick={onApprove} disabled={busy || Boolean(blocked)}><Check size={14} strokeWidth={1.5} />{destructive ? 'Delete' : 'Approve'}</Button>
+          <Button size="sm" variant={destructive ? 'danger' : 'primary'} onClick={onApprove} disabled={busy}><Check size={14} strokeWidth={1.5} />{destructive ? 'Delete' : 'Approve'}</Button>
           <Button size="sm" variant="secondary" onClick={onReject} disabled={busy}><X size={14} strokeWidth={1.5} />Dismiss</Button>
         </div>
         </div>
       ) : (
-        <p className="meta mt-3">{action.status === 'applied' && auto ? 'Saved automatically, as your ORA settings allow' : STATUS_TEXT[action.status]}{action.error ? `: ${action.error}` : ''}</p>
+        <p className="meta mt-3">{STATUS_TEXT[action.status]}{action.error ? `: ${action.error}` : ''}</p>
       )}
     </div>
   )

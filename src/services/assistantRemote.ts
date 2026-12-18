@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { AiAction, ChatMessage } from '../types'
 import type { AssistantReply, AssistantService } from './types'
+import { activeZone } from '../lib/dates'
 import { ServiceError } from './types'
 
 async function call<T>(client: SupabaseClient, body: Record<string, unknown>): Promise<T> {
@@ -35,7 +36,7 @@ export function remoteAssistant(client: SupabaseClient): AssistantService {
         op: 'chat',
         messages,
         now: new Date().toISOString(),
-        tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        tz: activeZone(),
       })
     },
     async apply(actionId: string): Promise<AiAction> {

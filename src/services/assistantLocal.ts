@@ -2,9 +2,8 @@ import type { AiAction, ChatMessage, Priority, Snapshot } from '../types'
 import type { AssistantReply, AssistantService, DataService } from './types'
 import { ServiceError } from './types'
 import { buildBriefing } from '../lib/briefing'
-import { addDays, formatDue, formatTime, isOverdue, startOfDay } from '../lib/dates'
+import { addDays, atTime, formatDue, formatTime, isOverdue, startOfDay, wallOf } from '../lib/dates'
 import { executeAction } from './actions'
-import { blockedReason, decide, normaliseOra } from '../../supabase/functions/_shared/ora'
 
 interface ActionStore {
   add(a: AiAction): void
@@ -21,7 +20,7 @@ export function parseDay(text: string, now = new Date()): Date | null {
   if (/\btomorrow\b/.test(t)) return addDays(startOfDay(now), 1)
   for (let i = 0; i < 7; i++) {
     if (new RegExp(`\\b${DAYS[i]}\\b`).test(t)) {
-      const diff = (i - now.getDay() + 7) % 7 || 7
+      const diff = (i - wallOf(now).weekday + 7) % 7 || 7
       return addDays(startOfDay(now), diff)
     }
   }
@@ -71,9 +70,6 @@ export function localAssistant(userId: string, data: DataService, store: ActionS
     describe: 'Basic helper, not an AI model. It answers from your tasks and can draft tasks from simple sentences.',
     async send(history: ChatMessage[], snap: Snapshot): Promise<AssistantReply> {
       void userId
-      // The same rules the server applies, from the person's own saved settings: see supabase/functions/_shared/ora.ts.
-      const ora = normaliseOra(snap.settings.ora)
-      if (ora.paused) return { reply: 'ORA is paused, so it has not answered. Resume it in Settings, ORA, then ask again.', proposals: [] }
       const text = history[history.length - 1]?.content.trim() ?? ''
       const q = text.toLowerCase()
       const now = new Date()
@@ -123,9 +119,7 @@ export function localAssistant(userId: string, data: DataService, store: ActionS
           const time = parseTime(p)
           let due: string | null = null
           if (day) {
-            const d = new Date(day)
-            if (time) d.setHours(time.h, time.m, 0, 0)
-            due = d.toISOString()
+            due = (time ? atTime(day, time.h, time.m) : day).toISOString()
           }
           const pr: Priority | null = /high priority|urgent/i.test(p) ? 'high' : null
           return { text: cleanTitle(p), due_at: due, priority: pr, list_id: list.id }
@@ -138,23 +132,7 @@ export function localAssistant(userId: string, data: DataService, store: ActionS
           { tasks },
         )
         const note = undated ? `\n${undated} without a date, since you did not give one.` : ''
-        const decision = decide(ora, a.kind)
-        if (decision === 'auto') {
-          // Your settings let it add tasks by itself: it does, and says so, and says plainly if that did not work.
-          try {
-            await executeAction(data, a, snap)
-            return { reply: 'Here is what I understood. It is saved, because your ORA settings let it add tasks by itself.' + note, proposals: [store.update(a.id, { status: 'applied', error: null })] }
-          } catch (e) {
-            const failed = store.update(a.id, { status: 'failed', error: e instanceof Error ? e.message : 'Failed' })
-            return { reply: 'Here is what I understood, but it could not be saved.' + note, proposals: [failed] }
-          }
-        }
-        return {
-          reply: decision === 'blocked'
-            ? 'Here is what I understood. ORA is set to suggest only, so it will not save this. You can change that in Settings, ORA.' + note
-            : `Here is what I understood. Nothing is saved until you approve it.` + note,
-          proposals: [a],
-        }
+        return { reply: `Here is what I understood. Nothing is saved until you approve it.` + note, proposals: [a] }
       }
 
       return {
@@ -166,8 +144,6 @@ export function localAssistant(userId: string, data: DataService, store: ActionS
       const a = store.get(actionId)
       if (!a) throw new ServiceError('That proposal no longer exists')
       if (a.status !== 'proposed') throw new ServiceError('That proposal was already handled')
-      const ora = normaliseOra(snap.settings.ora)
-      if (decide(ora, a.kind) === 'blocked') throw new ServiceError(blockedReason(ora))
       try {
         await executeAction(data, a, snap)
         return store.update(actionId, { status: 'applied', error: null })

@@ -7,7 +7,7 @@ export function AuthLayout({ title, sub, children, footer }: { title: string; su
   return (
     <div className="grid min-h-screen lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="flex flex-col px-5 py-6 sm:px-10">
-        <Link to="/" aria-label="TaskFlow AI home"><Logo /></Link>
+        <Link to="/" aria-label="Taskflo home"><Logo /></Link>
         <div className="mx-auto flex w-full max-w-[380px] flex-1 flex-col justify-center py-12">
           <h1 className="text-[34px] font-semibold leading-[1.15]">{title}</h1>
           <p className="mt-2 text-ink2">{sub}</p>

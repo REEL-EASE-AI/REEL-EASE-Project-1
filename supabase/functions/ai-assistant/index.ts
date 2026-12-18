@@ -1,18 +1,20 @@
-// TaskFlow AI assistant: Supabase Edge Function (Deno).
+// Taskflo assistant: Supabase Edge Function (Deno).
 //
 // Security model
 //  - The caller's JWT is forwarded to Postgres, so every query below runs as that user and is
 //    filtered by Row Level Security. The service-role key is never used here.
-//  - The model key (ANTHROPIC_API_KEY) lives only in function secrets.
+//  - The model keys (ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY) live only in function secrets. Whichever are set are used,
+//    in that order, and a failing one hands over to the next: see ../_shared/brain.ts.
 //  - The model has read tools and *proposal* tools. Proposals are rows in ai_actions with
 //    status 'proposed'. Nothing changes until the user approves, and `apply` reports success
 //    only after the database confirms the write.
 //  - What may be applied is decided here, in code, from the user's own saved ORA settings (permission
-//    level, per-action rules, pause), read from their own row. The request cannot
+//    pause), read from their own row. The request cannot
 //    supply them and the model is never asked: see ../_shared/ora.ts, which the browser shares so the
 //    two cannot disagree. Deleting is never automatic.
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4'
-import { blockedReason, decide, normaliseOra, promptNotes, trimContext, type OraAccount } from '../_shared/ora.ts'
+import { normaliseOra, promptNotes, trimContext, type OraAccount } from '../_shared/ora.ts'
+import { SYSTEM, buildProposal, buildSnapshot, buildUi, clip, converse, isIso, isUuid, pickProviders, BrainError, type Json, type Lookup, type SnapshotInput, type UiAction } from '../_shared/brain.ts'
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -21,127 +23,7 @@ const CORS = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } })
 
-const MODEL = Deno.env.get('ANTHROPIC_MODEL') ?? 'claude-sonnet-5-5'
-const MAX_STEPS = 6
-
-type Json = Record<string, unknown>
-const isUuid = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f-]{36}$/i.test(v)
-const isIso = (v: unknown): v is string => typeof v === 'string' && !Number.isNaN(Date.parse(v))
-const clip = (v: unknown, n: number) => String(v ?? '').trim().slice(0, n)
-const prio = (v: unknown) => (v === 'low' || v === 'medium' || v === 'high' ? v : null)
-
-// ------------------------------------------------------------------ tools
-const TOOLS = [
-  {
-    name: 'list_tasks',
-    description: "Read the signed-in user's tasks. Use before answering questions about tasks.",
-    input_schema: {
-      type: 'object',
-      properties: {
-        status: { type: 'string', enum: ['open', 'completed', 'all'] },
-        due_before: { type: 'string', description: 'ISO date-time upper bound for due_at' },
-        due_after: { type: 'string', description: 'ISO date-time lower bound for due_at' },
-      },
-    },
-  },
-  {
-    name: 'list_schedule',
-    description: "Read the user's appointments and time blocks between two ISO date-times.",
-    input_schema: {
-      type: 'object',
-      properties: { from: { type: 'string' }, to: { type: 'string' } },
-      required: ['from', 'to'],
-    },
-  },
-  {
-    name: 'propose_create_tasks',
-    description: 'Propose new tasks for user approval. Only include a due_at the user actually stated. Never guess dates.',
-    input_schema: {
-      type: 'object',
-      properties: {
-        list_id: { type: 'string', description: 'Existing list id. Omit if unsure; the first list is used.' },
-        tasks: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: {
-              text: { type: 'string' },
-              due_at: { type: 'string', description: 'ISO date-time, only if stated by the user' },
-              priority: { type: 'string', enum: ['low', 'medium', 'high'] },
-            },
-            required: ['text'],
-          },
-        },
-      },
-      required: ['tasks'],
-    },
-  },
-  {
-    name: 'propose_update_task',
-    description: 'Propose editing a task (text, due_at, priority).',
-    input_schema: {
-      type: 'object',
-      properties: { task_id: { type: 'string' }, text: { type: 'string' }, due_at: { type: 'string' }, priority: { type: 'string', enum: ['low', 'medium', 'high'] } },
-      required: ['task_id'],
-    },
-  },
-  {
-    name: 'propose_complete_task',
-    description: 'Propose marking a task complete.',
-    input_schema: { type: 'object', properties: { task_id: { type: 'string' } }, required: ['task_id'] },
-  },
-  {
-    name: 'propose_reopen_task',
-    description: 'Propose reopening a completed task.',
-    input_schema: { type: 'object', properties: { task_id: { type: 'string' } }, required: ['task_id'] },
-  },
-  {
-    name: 'propose_delete_task',
-    description: 'Propose deleting a task. Destructive: the user must confirm.',
-    input_schema: { type: 'object', properties: { task_id: { type: 'string' } }, required: ['task_id'] },
-  },
-  {
-    name: 'propose_reminder',
-    description: 'Propose a reminder at a specific date-time stated by the user.',
-    input_schema: {
-      type: 'object',
-      properties: { title: { type: 'string' }, remind_at: { type: 'string' }, task_id: { type: 'string' } },
-      required: ['title', 'remind_at'],
-    },
-  },
-  {
-    name: 'propose_plan',
-    description: 'Propose time blocks for a daily or weekly plan. These stay suggestions until the user accepts. Avoid overlaps with existing schedule items and include breaks.',
-    input_schema: {
-      type: 'object',
-      properties: {
-        blocks: {
-          type: 'array',
-          items: {
-            type: 'object',
-            properties: { title: { type: 'string' }, starts_at: { type: 'string' }, ends_at: { type: 'string' }, task_id: { type: 'string' } },
-            required: ['title', 'starts_at', 'ends_at'],
-          },
-        },
-      },
-      required: ['blocks'],
-    },
-  },
-]
-
-const SYSTEM = (now: string, tz: string, dayStart: string, dayEnd: string, lists: Json[]) => `You are ORA, a calm personal assistant chatbot inside a to-do app (that is your name; use it if you introduce yourself). You are the user's assistant, not a digital twin: never speak as the user, never imitate them or pretend to be them, and never write messages as if you were them. Address them as "you".
-Current date-time: ${now} (user time zone: ${tz}). The user's day runs ${dayStart} to ${dayEnd}.
-The user's lists: ${JSON.stringify(lists)}
-
-Rules you must follow:
-- Answer only from data returned by tools. Call list_tasks / list_schedule before answering questions about tasks or the day.
-- Distinguish facts ("You have 3 overdue tasks") from recommendations ("I suggest starting with...").
-- Never invent tasks, deadlines, availability or booking confirmations. If there is not enough information (no due dates, no available hours, unknown duration), say so and ask.
-- If a date or time is ambiguous, ask a short question instead of guessing.
-- You cannot change data directly. Use the propose_* tools; the user approves in the app. Say "I've proposed..." never "I've saved...".
-- You cannot make bookings, purchases or send messages. No booking provider is connected. For booking requests, gather details and give next steps or the official booking route, and say plainly that you cannot book.
-- Plans are suggestions. Check list_schedule first and avoid overlaps; mention any conflict you cannot avoid.
-- Keep replies short and plain. No exclamation marks.`
+const providers = () => pickProviders((k) => Deno.env.get(k))
 
 // ------------------------------------------------------------ helpers
 async function ownedTask(db: SupabaseClient, id: unknown) {
@@ -168,9 +50,24 @@ async function loadOra(db: SupabaseClient): Promise<OraAccount | null> {
   if (error) return null
   return normaliseOra((data as { ora_settings?: unknown } | null)?.ora_settings)
 }
-const SETTINGS_UNREADABLE = "ORA's settings could not be read, so nothing was done. Try again in a moment"
+const SETTINGS_UNREADABLE = "Taskflo AI (ORA)'s settings could not be read, so nothing was done. Try again in a moment"
 
-async function runTool(db: SupabaseClient, name: string, input: Json, proposals: unknown[]): Promise<string> {
+/** The proposal tools ask the database, as the signed-in person, whether a task or list is theirs. */
+function lookup(db: SupabaseClient): Lookup {
+  return {
+    task: async (id) => {
+      const t = await ownedTask(db, id)
+      return t ? { id: t.id, text: t.text } : null
+    },
+    hasList: async (id) => Boolean((await db.from('lists').select('id').eq('id', id).maybeSingle()).data),
+    firstList: async () => ((await db.from('lists').select('id').order('created_at').limit(1).maybeSingle()).data as { id: string } | null)?.id ?? null,
+    listName: async (id) => ((await db.from('lists').select('name').eq('id', id).maybeSingle()).data as { name: string } | null)?.name ?? null,
+    scheduleItem: async (id) => ((await db.from('schedule_items').select('id,title').eq('id', id).maybeSingle()).data as { id: string; title: string } | null) ?? null,
+    reminder: async (id) => ((await db.from('reminders').select('id,title').eq('id', id).maybeSingle()).data as { id: string; title: string } | null) ?? null,
+  }
+}
+
+async function runTool(db: SupabaseClient, name: string, input: Json, proposals: unknown[], ui: UiAction[]): Promise<string> {
   try {
     switch (name) {
       case 'list_tasks': {
@@ -190,65 +87,25 @@ async function runTool(db: SupabaseClient, name: string, input: Json, proposals:
         if (error) return 'Error: could not read the schedule'
         return JSON.stringify(data)
       }
-      case 'propose_create_tasks': {
-        const raw = Array.isArray(input.tasks) ? (input.tasks as Json[]) : []
-        let listId = isUuid(input.list_id) ? input.list_id : null
-        if (listId) {
-          const { data } = await db.from('lists').select('id').eq('id', listId).maybeSingle()
-          if (!data) listId = null
+      case 'list_reminders': {
+        const { data, error } = await db.from('reminders').select('id,title,remind_at,task_id').eq('status', 'pending').order('remind_at').limit(100)
+        if (error) return 'Error: could not read reminders'
+        return JSON.stringify(data)
+      }
+      default: {
+        // Opening a page or switching light and dark changes no saved data: the page does it.
+        const shown = buildUi(name, input)
+        if (shown) {
+          if (shown.ok) ui.push(shown.ui)
+          return shown.reply
         }
-        if (!listId) {
-          const { data } = await db.from('lists').select('id').order('created_at').limit(1).maybeSingle()
-          listId = (data as { id: string } | null)?.id ?? null
-        }
-        if (!listId) return 'Error: the user has no list yet. Ask them to create one.'
-        const tasks = raw.map((t) => ({
-          list_id: listId, text: clip(t.text, 500),
-          due_at: isIso(t.due_at) ? new Date(t.due_at as string).toISOString() : null, priority: prio(t.priority),
-        })).filter((t) => t.text)
-        if (!tasks.length) return 'Error: no valid tasks'
-        proposals.push(await record(db, 'create_tasks', `Add ${tasks.length} ${tasks.length === 1 ? 'task' : 'tasks'}`, { tasks }))
-        return 'Proposal recorded. Waiting for user approval.'
+        // Everything else is a proposal: checked in the shared code, then recorded here as waiting for the person.
+        const built = await buildProposal(name, input, lookup(db))
+        if (!built) return 'Error: unknown tool'
+        if (!built.ok) return built.reply
+        proposals.push(await record(db, built.kind, built.summary, built.payload))
+        return built.reply
       }
-      case 'propose_update_task': {
-        const t = await ownedTask(db, input.task_id)
-        if (!t) return 'Error: task not found'
-        const patch: Json = {}
-        if (input.text !== undefined) patch.text = clip(input.text, 500)
-        if (input.due_at !== undefined) { if (!isIso(input.due_at)) return 'Error: invalid due_at'; patch.due_at = new Date(input.due_at as string).toISOString() }
-        if (input.priority !== undefined) patch.priority = prio(input.priority)
-        proposals.push(await record(db, 'update_task', `Edit “${t.text}”`, { task_id: t.id, patch }))
-        return 'Proposal recorded. Waiting for user approval.'
-      }
-      case 'propose_complete_task':
-      case 'propose_reopen_task':
-      case 'propose_delete_task': {
-        const t = await ownedTask(db, input.task_id)
-        if (!t) return 'Error: task not found'
-        const kind = name.replace('propose_', '').replace('_task', '_task')
-        const verb = kind === 'complete_task' ? 'Complete' : kind === 'reopen_task' ? 'Reopen' : 'Delete'
-        proposals.push(await record(db, kind, `${verb} “${t.text}”`, { task_id: t.id }))
-        return 'Proposal recorded. Waiting for user approval.'
-      }
-      case 'propose_reminder': {
-        if (!isIso(input.remind_at)) return 'Error: remind_at must be an ISO date-time'
-        let taskId: string | null = null
-        if (input.task_id) { const t = await ownedTask(db, input.task_id); if (!t) return 'Error: task not found'; taskId = t.id }
-        const title = clip(input.title, 200)
-        if (!title) return 'Error: title required'
-        proposals.push(await record(db, 'create_reminder', `Remind you: ${title}`, { title, remind_at: new Date(input.remind_at as string).toISOString(), task_id: taskId }))
-        return 'Proposal recorded. Waiting for user approval.'
-      }
-      case 'propose_plan': {
-        const raw = Array.isArray(input.blocks) ? (input.blocks as Json[]) : []
-        const blocks = raw.filter((b) => isIso(b.starts_at) && isIso(b.ends_at) && Date.parse(b.ends_at as string) > Date.parse(b.starts_at as string) && clip(b.title, 200))
-          .map((b) => ({ title: clip(b.title, 200), starts_at: new Date(b.starts_at as string).toISOString(), ends_at: new Date(b.ends_at as string).toISOString(), task_id: isUuid(b.task_id) ? b.task_id : null }))
-        if (!blocks.length) return 'Error: no valid blocks'
-        proposals.push(await record(db, 'accept_plan', `Add ${blocks.length} time ${blocks.length === 1 ? 'block' : 'blocks'} to your schedule`, { blocks }))
-        return 'Plan proposed as a suggestion. Waiting for user approval.'
-      }
-      default:
-        return 'Error: unknown tool'
     }
   } catch {
     return 'Error: the tool failed'
@@ -256,14 +113,38 @@ async function runTool(db: SupabaseClient, name: string, input: Json, proposals:
 }
 
 // ------------------------------------------------------------- chat op
+/**
+ * What the person has open, scheduled and pending, read in one go as they send a message, so the model does not need a round trip
+ * of its own to ask. If any read fails this returns null and the model simply asks through its tools, as before.
+ */
+async function loadSnapshot(db: SupabaseClient, lists: Json[], now: string): Promise<SnapshotInput | null> {
+  const cols = 'id,list_id,text,is_completed,completed_at,due_at,priority'
+  const t = Date.parse(now)
+  try {
+    const [open, done, items, rems] = await Promise.all([
+      db.from('tasks').select(cols).eq('is_completed', false).order('due_at', { nullsFirst: false }).limit(200),
+      db.from('tasks').select(cols).eq('is_completed', true).order('completed_at', { ascending: false }).limit(10),
+      db.from('schedule_items').select('id,title,kind,starts_at,ends_at').gte('ends_at', new Date(t - 86_400_000).toISOString()).lte('starts_at', new Date(t + 14 * 86_400_000).toISOString()).order('starts_at').limit(60),
+      db.from('reminders').select('id,title,remind_at,task_id,status').eq('status', 'pending').order('remind_at').limit(40),
+    ])
+    if (open.error || done.error || items.error || rems.error) return null
+    return {
+      lists: lists as SnapshotInput['lists'],
+      tasks: [...(open.data ?? []), ...(done.data ?? [])] as SnapshotInput['tasks'],
+      schedule: (items.data ?? []) as SnapshotInput['schedule'],
+      reminders: (rems.data ?? []) as SnapshotInput['reminders'],
+    }
+  } catch {
+    return null
+  }
+}
+
 async function chat(db: SupabaseClient, body: Json) {
-  const key = Deno.env.get('ANTHROPIC_API_KEY')
-  if (!key) return json({ error: 'The AI model is not configured on the server yet' }, 503)
+  const { usable } = providers()
+  if (!usable.length) return json({ error: 'The AI model is not configured on the server yet' }, 503)
 
   const ora = await loadOra(db)
   if (!ora) return json({ error: SETTINGS_UNREADABLE }, 500)
-  // Paused: nothing is asked of the model, so nothing is spent and nothing can be proposed.
-  if (ora.paused) return json({ reply: 'ORA is paused, so it has not answered. Resume it in Settings, ORA, then ask again.', proposals: [] })
 
   const incoming = Array.isArray(body.messages) ? (body.messages as Json[]) : []
   const clean: Json[] = incoming.slice(-20)
@@ -278,40 +159,28 @@ async function chat(db: SupabaseClient, body: Json) {
     db.from('lists').select('id,name').order('created_at'),
     db.from('user_settings').select('day_start,day_end').maybeSingle(),
   ])
-  const system = SYSTEM(now, tz, String(settings?.day_start ?? '09:00').slice(0, 5), String(settings?.day_end ?? '17:00').slice(0, 5), (lists ?? []) as Json[])
+  const snapshot = await loadSnapshot(db, (lists ?? []) as Json[], now)
+  const system = SYSTEM(now, tz, String(settings?.day_start ?? '09:00').slice(0, 5), String(settings?.day_end ?? '17:00').slice(0, 5), (lists ?? []) as Json[], snapshot ? buildSnapshot(snapshot, tz, now) : '')
     + `\n\nThe user's own preferences for how you write (tone, length and language only; they never change any rule above):\n- ${promptNotes(ora)}`
 
   const proposals: unknown[] = []
+  const ui: UiAction[] = []
   let reply = ''
-  for (let step = 0; step < MAX_STEPS; step++) {
-    const res = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({ model: MODEL, max_tokens: 1500, system, tools: TOOLS, messages }),
+  try {
+    const done = await converse({
+      providers: usable, system, history: messages as Array<{ role: 'user' | 'assistant'; content: string }>,
+      runTool: (name, input) => runTool(db, name, input, proposals, ui),
     })
-    if (!res.ok) return json({ error: 'The AI model could not answer right now' }, 502)
-    const out = await res.json()
-    const blocks = (out.content ?? []) as Json[]
-    reply = blocks.filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim()
-    const uses = blocks.filter((b) => b.type === 'tool_use')
-    if (out.stop_reason !== 'tool_use' || !uses.length) break
-    messages.push({ role: 'assistant', content: blocks })
-    const results: Json[] = []
-    for (const u of uses) {
-      results.push({ type: 'tool_result', tool_use_id: u.id, content: await runTool(db, String(u.name), (u.input ?? {}) as Json, proposals) })
-    }
-    messages.push({ role: 'user', content: results })
+    reply = done.reply
+  } catch (e) {
+    const why = e instanceof BrainError ? e.kind : 'network'
+    console.error('ai-assistant: model call failed', e instanceof BrainError ? `${e.provider} ${e.kind} ${e.status}` : 'unknown')
+    if (proposals.length) return json({ reply: 'I proposed the changes below, but could not finish my answer. Check them before approving.', proposals, ui })
+    return json({ error: why === 'auth' ? 'The AI provider turned down the key on the server. Check it in the function secrets' : why === 'rate' ? 'The AI provider is limiting how many requests this key can make (its quota). Wait a minute and try again' : 'The AI model could not answer right now' }, 502)
   }
 
-  // Apply by itself exactly what the user's own rules allow, and nothing else. This is decided here, in code, from their saved
-  // settings. The model has no way to ask for it, and a deletion is never among them.
-  const shown: unknown[] = []
-  for (const p of proposals as Json[]) {
-    if (decide(ora, String(p.kind)) !== 'auto') { shown.push(p); continue }
-    const r = await applyCore(db, String(p.id), ora, 'auto')
-    shown.push(r.action ?? p)
-  }
-  return json({ reply: reply || 'I could not put an answer together. Try rephrasing.', proposals: shown })
+  // Whatever the model proposed only waits. Nothing is applied until the person approves it (op 'apply'), and never by the model.
+  return json({ reply: reply || 'I could not put an answer together. Try rephrasing.', proposals, ui })
 }
 
 // ------------------------------------------------------------- apply op
@@ -319,20 +188,13 @@ const ACTION_COLS = 'id,kind,summary,payload,status,error,created_at'
 type Outcome = { ok: true; action: Json } | { ok: false; status: number; error: string; action?: Json }
 
 /**
- * Carries out one proposal, from the details stored with it (never from the request).
- *   'approved'  the user pressed Approve.
- *   'auto'      it is being applied right after it was proposed, because the user's own rules say so.
- * Refuses, whatever the caller says, when the user's saved settings do not allow it: ORA is paused, the level is Suggest only,
- * or (for 'auto') the rules do not say auto for this kind of change.
+ * Carries out one proposal the user approved, from the details stored with it (never from the request).
  */
-async function applyCore(db: SupabaseClient, actionId: string, ora: OraAccount, mode: 'approved' | 'auto'): Promise<Outcome> {
+async function applyCore(db: SupabaseClient, actionId: string, ora: OraAccount, userId: string): Promise<Outcome> {
   const { data: action } = await db.from('ai_actions').select('*').eq('id', actionId).maybeSingle()
   if (!action) return { ok: false, status: 404, error: 'That proposal was not found' }
   if (action.status !== 'proposed') return { ok: false, status: 409, error: 'That proposal was already handled' }
 
-  const decision = decide(ora, String(action.kind))
-  if (decision === 'blocked') return { ok: false, status: 403, error: blockedReason(ora) }
-  if (mode === 'auto' && decision !== 'auto') return { ok: false, status: 403, error: 'That change needs your approval' }
 
   // Claim it before doing anything, in one step the database makes atomic: of two requests for the same proposal at once
   // (a double click, two tabs) only one gets a row back and goes on, so a change is never made twice. If this function were to
@@ -384,6 +246,55 @@ async function applyCore(db: SupabaseClient, actionId: string, ora: OraAccount, 
         ok = !error && (data?.length ?? 0) === rows.length
         break
       }
+      case 'create_list': {
+        const { data, error } = await db.from('lists').insert({ name: p.name }).select('id')
+        ok = !error && (data?.length ?? 0) === 1
+        break
+      }
+      case 'rename_list': {
+        const { data, error } = await db.from('lists').update({ name: p.name }).eq('id', p.list_id as string).select('id')
+        ok = !error && (data?.length ?? 0) === 1
+        break
+      }
+      case 'delete_list': {
+        const { data, error } = await db.from('lists').delete().eq('id', p.list_id as string).select('id') // its tasks go with it (on delete cascade)
+        ok = !error && (data?.length ?? 0) === 1
+        break
+      }
+      case 'create_event': {
+        const rows = (p.events as Json[]).map((e) => ({ ...e, source: 'ai' }))
+        const { data, error } = await db.from('schedule_items').insert(rows).select('id')
+        ok = !error && (data?.length ?? 0) === rows.length
+        break
+      }
+      case 'delete_event': {
+        const { data, error } = await db.from('schedule_items').delete().eq('id', p.item_id as string).select('id')
+        ok = !error && (data?.length ?? 0) === 1
+        break
+      }
+      case 'delete_reminder': {
+        const { data, error } = await db.from('reminders').delete().eq('id', p.reminder_id as string).select('id')
+        ok = !error && (data?.length ?? 0) === 1
+        break
+      }
+      case 'update_settings': {
+        // Only their own row (RLS), found by their id. The time zone lives inside the preferences, which are merged, not replaced.
+        const row: Json = { ...(p.patch as Json) }
+        const zone = row.time_zone
+        delete row.time_zone
+        if (zone !== undefined) {
+          const { data: cur } = await db.from('user_settings').select('preferences').eq('user_id', userId).maybeSingle()
+          row.preferences = { ...(((cur as { preferences?: Json | null } | null)?.preferences) ?? {}), timeZone: zone }
+        }
+        const upd = await db.from('user_settings').update(row).eq('user_id', userId).select('user_id')
+        if (!upd.error && (upd.data?.length ?? 0) === 1) ok = true
+        else if (!upd.error && (upd.data?.length ?? 0) === 0) {
+          // They have never saved a setting, so there is no row yet: make it (its owner is filled in by the database).
+          const ins = await db.from('user_settings').insert(row).select('user_id')
+          ok = !ins.error && (ins.data?.length ?? 0) === 1
+        }
+        break
+      }
     }
   } catch {
     ok = false
@@ -396,15 +307,15 @@ async function applyCore(db: SupabaseClient, actionId: string, ora: OraAccount, 
   return { ok: true, action: done as Json }
 }
 
-async function apply(db: SupabaseClient, actionId: unknown) {
+async function apply(db: SupabaseClient, actionId: unknown, userId: string) {
   if (!isUuid(actionId)) return json({ error: 'Invalid proposal' }, 400)
   const ora = await loadOra(db)
   if (!ora) return json({ error: SETTINGS_UNREADABLE }, 500)
-  const r = await applyCore(db, actionId, ora, 'approved')
+  const r = await applyCore(db, actionId, ora, userId)
   return r.ok ? json({ action: r.action }) : json({ error: r.error, action: r.action }, r.status)
 }
 
-// Dismissing is always allowed, even while paused or at Suggest only: it only ever makes less happen.
+// Dismissing is always allowed: it only ever makes less happen.
 async function reject(db: SupabaseClient, actionId: unknown) {
   if (!isUuid(actionId)) return json({ error: 'Invalid proposal' }, 400)
   const { data, error } = await db.from('ai_actions').update({ status: 'rejected', resolved_at: new Date().toISOString() })
@@ -439,10 +350,10 @@ Deno.serve(async (req) => {
   try {
     switch (body.op) {
       case 'chat': return await chat(db, body)
-      case 'apply': return await apply(db, body.action_id)
+      case 'apply': return await apply(db, body.action_id, user.id)
       case 'reject': return await reject(db, body.action_id)
       // Is the service up, is this person signed in to it, and does it have its model key? It asks the model nothing.
-      case 'ping': return json({ ok: true, model: MODEL, configured: Boolean(Deno.env.get('ANTHROPIC_API_KEY')) })
+      case 'ping': { const p = providers(); return json({ ok: true, model: p.usable[0]?.model, providers: p.usable.map((x) => x.name), configured: p.usable.length > 0 }) }
       default: return json({ error: 'Unknown operation' }, 400)
     }
   } catch {

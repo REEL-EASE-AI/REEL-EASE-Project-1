@@ -60,9 +60,9 @@ export interface UserSettings {
   username?: string | null
   /** A phone number as the person wrote it. Not verified, and nothing is sent to it. */
   phone?: string | null
-  /** Whether ORA's waiting dot is shown. Absent until it is changed: the default applies. */
+  /** Whether ORA's waiting dot is shown, whether due reminders are announced, whether they are emailed, and the time zone. Absent until one is changed: the defaults apply. */
   preferences?: Partial<Preferences>
-  /** What the user calls their assistant. Absent or null means "TaskFlow AI". */
+  /** What the user calls their assistant. Absent or null means "Taskflo AI (ORA)". */
   /** The assistant's picture as a small data URL. Absent or null means initials. */
   browser_notifications: boolean
   day_start: string // HH:MM
@@ -79,6 +79,13 @@ export type ActionKind =
   | 'delete_task'
   | 'create_reminder'
   | 'accept_plan'
+  | 'create_list'
+  | 'rename_list'
+  | 'delete_list'
+  | 'create_event'
+  | 'delete_event'
+  | 'delete_reminder'
+  | 'update_settings'
 
 export interface AiAction {
   id: string
@@ -95,8 +102,6 @@ export interface ChatMessage {
   role: 'user' | 'assistant'
   content: string
   proposals?: AiAction[]
-  /** Ids of proposals that were applied the moment they were made, because the person's own rules allow it. */
-  autoApplied?: string[]
 }
 
 export interface NewTaskInput {

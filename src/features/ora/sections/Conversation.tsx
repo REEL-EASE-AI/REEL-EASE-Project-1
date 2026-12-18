@@ -41,7 +41,7 @@ export function Conversation() {
       {entries.length === 0 ? (
         <p className="py-8 text-center text-[14px] text-ink2">No conversation kept yet.</p>
       ) : (
-        <ul aria-label={`Your conversations with ${TWIN.name}`} className="-mx-2 grid gap-0.5">
+        <ul aria-label={`Your conversations with ${TWIN.full}`} className="-mx-2 grid gap-0.5">
           {entries.map((e) => {
             const shown = open === e.id
             return (

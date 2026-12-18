@@ -48,7 +48,7 @@ export function LandingPage() {
             <span className="block text-accent">Let the assistant sort the day.</span>
           </h1>
           <p className="max-w-[28rem] text-[16px] leading-6 text-ink2 lg:col-start-2 lg:row-start-1 lg:pt-5">
-            TaskFlow AI is a notebook for your lists, tasks and schedule. Tell it what you need to do in plain words, and it proposes the tasks, the order and the time blocks. You approve every change.
+            Taskflo is a notebook for your lists, tasks and schedule. Tell Taskflo AI (ORA) what you need to do in plain words, and it proposes the tasks, the order and the time blocks. You approve every change.
           </p>
           <div className="flex flex-wrap gap-3 lg:col-start-1 lg:row-start-2">
             {user ? (

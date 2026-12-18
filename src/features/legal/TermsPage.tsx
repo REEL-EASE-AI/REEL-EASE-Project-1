@@ -14,7 +14,7 @@ export function TermsPage() {
   const details: Array<[string, string]> = [...TERMS_DETAILS, ['Last Updated', TERMS_UPDATED]]
   return (
     <div className="min-h-screen px-5 py-6 sm:px-10">
-      <Link to="/" aria-label="TaskFlow AI home"><Logo /></Link>
+      <Link to="/" aria-label="Taskflo home"><Logo /></Link>
       <main className="mx-auto w-full max-w-[720px] py-10">
         <h1 className="text-[34px] font-semibold leading-[1.15]">Terms of Service</h1>
         <dl className="mt-6 grid gap-x-8 gap-y-4 rounded-panel border border-line bg-card p-5 sm:grid-cols-2">

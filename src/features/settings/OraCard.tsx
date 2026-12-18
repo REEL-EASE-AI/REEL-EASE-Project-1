@@ -8,10 +8,10 @@ import { TWIN } from '../ai-assistant/twin'
  */
 export function OraCard() {
   return (
-    <section aria-label={TWIN.name} className="card flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
+    <section aria-label={TWIN.full} className="card flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
       <div className="min-w-0">
-        <h2 className="text-[15px] font-semibold">{TWIN.name}</h2>
-        <p className="meta mt-1">Listening, voice, language, replies, what it may do on its own, privacy and activity.</p>
+        <h2 className="text-[15px] font-semibold">{TWIN.full}</h2>
+        <p className="meta mt-1">Listening, voice, language, replies, conversations and privacy.</p>
       </div>
       <Link to="/app/settings/ora/voice"
         className="inline-flex h-10 items-center justify-center gap-2 rounded-control border border-line bg-card px-4 text-[14px] font-medium text-ink transition-colors duration-150 ease-calm hover:bg-raised">

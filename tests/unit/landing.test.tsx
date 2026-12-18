@@ -36,7 +36,7 @@ describe('landing page, signed in', () => {
     expect(screen.getByRole('link', { name: 'Go to your dashboard' })).toHaveAttribute('href', '/app')
     expect(screen.queryByRole('link', { name: 'Create your account' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Log in' })).not.toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: 'Ask ORA' })).getByRole('link', { name: 'Open your dashboard' })).toHaveAttribute('href', '/app')
+    expect(within(screen.getByRole('region', { name: 'Ask Taskflo AI (ORA)' })).getByRole('link', { name: 'Open your dashboard' })).toHaveAttribute('href', '/app')
     expect(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Profile and settings' })).toHaveAttribute('href', '/app/settings')
   })
 })
@@ -101,24 +101,25 @@ describe('landing page', () => {
 
   it('has all its sections: what is in it, the Ask ORA tabs, and the cards about staying in control', async () => {
     await show()
-    for (const name of ['What is in it', 'Ask ORA', 'You stay in control']) expect(screen.getByRole('region', { name })).toBeInTheDocument()
+    for (const name of ['What is in it', 'Ask Taskflo AI (ORA)', 'You stay in control']) expect(screen.getByRole('region', { name })).toBeInTheDocument()
     const row = within(screen.getByRole('region', { name: 'What is in it' }))
     for (const title of ['My Tasks', 'My Schedule', 'Reminders', 'Productivity']) expect(row.getByRole('heading', { name: title })).toBeInTheDocument()
     const control = within(screen.getByRole('region', { name: 'You stay in control' }))
-    for (const title of ['Sign in your way', 'You choose how much it may do', 'Say ORA', 'Pause any time', 'Your conversations', 'Your data']) {
+    for (const title of ['Sign in your way', 'You approve every change', 'Say ORA', 'Your conversations', 'Your data']) {
       expect(control.getByRole('heading', { name: title })).toBeInTheDocument()
     }
-    expect(control.getByText('Level 3: Conditional autonomy')).toBeInTheDocument()
+    expect(control.getAllByText('Waiting for you')).toHaveLength(3) // three changes, each waiting for the person
+    expect(control.queryByText(/Level \d/)).not.toBeInTheDocument()
   })
 
   it('shows what ORA would do for the tab that is picked, by mouse and by arrow keys', async () => {
     const user = userEvent.setup()
     await show()
-    const ask = within(screen.getByRole('region', { name: 'Ask ORA' }))
+    const ask = within(screen.getByRole('region', { name: 'Ask Taskflo AI (ORA)' }))
     expect(ask.getByRole('tab', { selected: true })).toHaveTextContent('Add tasks')
     expect(ask.getByRole('tabpanel')).toHaveTextContent('Add 2 tasks to “Home and errands”')
     await user.click(ask.getByRole('tab', { name: 'Set a reminder' }))
-    expect(ask.getByRole('heading', { level: 2 })).toHaveTextContent('Ask ORA to set a reminder')
+    expect(ask.getByRole('heading', { level: 2 })).toHaveTextContent('Ask Taskflo AI (ORA) to set a reminder')
     expect(ask.getByRole('tabpanel')).toHaveTextContent('Call Sandra · Friday, 15:00')
     expect(ask.getByRole('tabpanel')).toHaveTextContent('Nothing is saved until you approve it.')
     await user.keyboard('{ArrowRight}')
@@ -165,9 +166,9 @@ describe('landing page', () => {
       expect(nav.getAllByRole('link').map((a) => a.textContent)).toEqual(['Lists and tasks', 'Schedule', 'Reminders', 'Productivity', 'Terms'])
       await user.click(nav.getByRole('button', { name: 'Assistant' })) // another menu: the first one closes
       expect(product).toHaveAttribute('aria-expanded', 'false')
-      expect(nav.getByRole('link', { name: 'Permission levels' })).toBeInTheDocument()
+      expect(nav.getByRole('link', { name: 'Approvals' })).toBeInTheDocument()
       await user.keyboard('{Escape}')
-      expect(nav.queryByRole('link', { name: 'Permission levels' })).not.toBeInTheDocument()
+      expect(nav.queryByRole('link', { name: 'Approvals' })).not.toBeInTheDocument()
       expect(nav.getByRole('button', { name: 'Assistant' })).toHaveFocus() // back where the person was
       await user.click(nav.getByRole('button', { name: 'Your data' }))
       await user.click(screen.getByRole('heading', { level: 1 })) // anywhere else
@@ -191,7 +192,7 @@ describe('landing page', () => {
         }
         await user.keyboard('{Escape}')
       }
-      expect(checked).toBe(11)
+      expect(checked).toBe(10)
     })
   })
 

@@ -45,8 +45,9 @@ describe('checkPhone', () => {
 
 describe('normalisePreferences', () => {
   it('turns nothing, junk and wrong values into the defaults', () => {
-    for (const bad of [undefined, null, 5, 'x', [], {}, { oraNotify: 'yes' }]) expect(normalisePreferences(bad)).toEqual(DEFAULT_PREFERENCES)
+    for (const bad of [undefined, null, 5, 'x', [], {}, { oraNotify: 'yes', emailNotify: 1 }]) expect(normalisePreferences(bad)).toEqual(DEFAULT_PREFERENCES)
     expect(DEFAULT_PREFERENCES.oraNotify).toBe(true) // on until turned off
+    expect(DEFAULT_PREFERENCES.emailNotify).toBe(false) // email is off until it is asked for
     expect(normalisePreferences({ oraNotify: false }).oraNotify).toBe(false)
     expect(normalisePreferences({ clock: '24' })).toEqual(DEFAULT_PREFERENCES) // a choice that no longer exists is ignored
   })

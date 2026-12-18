@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import { Switch } from '../../components/ui/Switch'
 import { cn } from '../../lib/cn'
-import { Pill } from '../ora/ui'
 
 /**
  * The pieces the settings cards are made of, in the page's own style: a card with a small heading, and rows on hairlines with the
@@ -47,16 +46,18 @@ export function Line({ label, hint, note, children, stacked }: {
   )
 }
 
-export function ToggleLine({ label, hint, checked, onChange, disabled }: {
+export function ToggleLine({ label, hint, checked, onChange, disabled, why }: {
   label: string
   hint?: ReactNode
   checked: boolean
   onChange: (next: boolean) => void
   disabled?: boolean
+  /** Why the switch cannot be used, shown when the pointer rests on it, so a greyed switch is never unexplained. */
+  why?: string
 }) {
   return (
     <Line label={label} hint={hint}>
-      <Switch label={label} checked={checked} disabled={disabled} onChange={onChange} />
+      <span title={disabled ? why : undefined}><Switch label={label} checked={checked} disabled={disabled} onChange={onChange} /></span>
     </Line>
   )
 }
@@ -74,15 +75,6 @@ export function SelectLine<T extends string>({ label, hint, value, options, onCh
         className="h-9 max-w-[11.5rem] rounded-control border border-line bg-card px-2.5 text-[13px] text-ink transition-colors duration-150 ease-calm hover:border-ink/25">
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
-    </Line>
-  )
-}
-
-/** Something this version cannot do, said as plainly as a setting that can be changed: with the reason, and no switch to pretend. */
-export function UnavailableLine({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <Line label={title} hint={children}>
-      <Pill>Not available</Pill>
     </Line>
   )
 }
