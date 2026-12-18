@@ -1,0 +1,78 @@
+import type { AiAction, ChatMessage, Snapshot } from '../types'
+import type { AssistantReply, AssistantService } from './types'
+import { ServiceError } from './types'
+import { activeZone } from '../lib/dates'
+import type { UiAction } from '../../supabase/functions/_shared/brain'
+
+interface ProposalStore { add(a: AiAction): void }
+
+const AI_DESCRIBE = 'Answers from your own tasks and schedule. Changes need your approval.'
+
+/**
+ * Demo mode with a real model. Demo data lives in this browser, so the model cannot be reached from here directly (and its key must
+ * never be in the browser). When the dev server on this computer has a key (see server/oraDev.ts), each message goes to it together
+ * with a copy of the person's own tasks and schedule; the model reads that copy and proposes changes, and the proposals come back to
+ * wait in the same place as any other. With no key, or no such server (a plain static copy of the site), everything goes to the basic
+ * helper instead, and says so.
+ *
+ * Applying and dismissing are the basic helper's own: they run through the normal data service, so approval works the same either way.
+ */
+export function withDemoModel(basic: AssistantService, store: ProposalStore, fetchImpl: typeof fetch = (...a) => fetch(...a)): AssistantService {
+  let live = false
+
+  const service: AssistantService = {
+    kind: basic.kind,
+    describe: basic.describe,
+    async detect() {
+      try {
+        const res = await fetchImpl('/api/ora/status', { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(4000) })
+        const body = res.ok && (res.headers.get('content-type') ?? '').includes('json') ? ((await res.json()) as { configured?: unknown }) : null
+        live = body?.configured === true
+      } catch {
+        live = false
+      }
+      service.kind = live ? 'ai' : basic.kind
+      service.describe = live ? AI_DESCRIBE : basic.describe
+      return service.kind
+    },
+    async send(history: ChatMessage[], snap: Snapshot): Promise<AssistantReply> {
+      if (!live) await service.detect!()
+      if (!live) return basic.send(history, snap)
+      let res: Response
+      try {
+        res = await fetchImpl('/api/ora/chat', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          signal: AbortSignal.timeout(150_000),
+          body: JSON.stringify({
+            messages: history.map((m) => ({ role: m.role, content: m.content })),
+            now: new Date().toISOString(),
+            tz: activeZone(),
+            ora: snap.settings.ora,
+            day_start: snap.settings.day_start,
+            day_end: snap.settings.day_end,
+            snapshot: { lists: snap.lists, tasks: snap.tasks, schedule: snap.schedule, reminders: snap.reminders },
+          }),
+        })
+      } catch {
+        throw new ServiceError('The assistant could not be reached. Try again in a moment')
+      }
+      let body: { reply?: unknown; proposals?: unknown; ui?: unknown; error?: unknown; code?: unknown } = {}
+      try { body = await res.json() } catch { /* not JSON: treated as unreachable below */ }
+      if (res.status === 503 && body.code === 'not_configured') {
+        live = false
+        service.kind = basic.kind
+        service.describe = basic.describe
+        return basic.send(history, snap)
+      }
+      if (!res.ok) throw new ServiceError(typeof body.error === 'string' && body.error ? body.error : 'The assistant could not be reached. Try again in a moment')
+      const proposals = (Array.isArray(body.proposals) ? body.proposals : []) as AiAction[]
+      for (const a of proposals) store.add(a)
+      const ui = (Array.isArray(body.ui) ? body.ui : []).filter((u): u is UiAction => Boolean(u) && typeof u === 'object' && ((u as UiAction).type === 'navigate' || (u as UiAction).type === 'theme'))
+      return { reply: typeof body.reply === 'string' ? body.reply : '', proposals, ui }
+    },
+    apply: (id, snap) => basic.apply(id, snap),
+    reject: (id) => basic.reject(id),
+  }
+  return service
+}

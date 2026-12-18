@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react'
 import { useStore } from '../../app/DataProvider'
+import { normalisePreferences } from '../../lib/preferences'
 
 /**
- * Delivers due reminders as browser notifications, but only while TaskFlow is open in a tab
+ * Delivers due reminders as browser notifications, but only while Taskflo is open in a tab
  * and the user has turned notifications on and granted permission. There is no background push
  * or email delivery yet, and the Settings page says so.
  */
@@ -14,12 +15,14 @@ export function useReminderNotifier(intervalMs = 30_000) {
   useEffect(() => {
     const tick = () => {
       const { reminders: rs, settings: s, updateReminder: mark } = latest.current
-      if (!s.browser_notifications || typeof Notification === 'undefined' || Notification.permission !== 'granted') return
+      // Push notifications must be on (that is the permission), and so must task reminders (that is what to announce).
+      if (!s.browser_notifications || !normalisePreferences(s.preferences).reminderNotify) return
+      if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return
       const now = Date.now()
       for (const r of rs) {
         if (r.status !== 'pending' || new Date(r.remind_at).getTime() > now) continue
         try {
-          new Notification('TaskFlow AI', { body: r.title, tag: r.id })
+          new Notification('Taskflo', { body: r.title, tag: r.id, icon: '/icon-192.png' })
         } catch {
           continue
         }

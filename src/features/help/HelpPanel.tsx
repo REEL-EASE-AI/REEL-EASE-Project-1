@@ -72,7 +72,7 @@ export function HelpPanel({ onClose, opener }: { onClose: (restoreFocus: boolean
               <button type="button" onClick={() => { onClose(false); chat.open() }} className={ROW}>
                 <MessageSquare size={18} strokeWidth={1.5} className="shrink-0 text-ink2" aria-hidden="true" />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[15px] font-medium">Ask ORA</span>
+                  <span className="block text-[15px] font-medium">Ask Taskflo AI (ORA)</span>
                   <span className="mt-1 block text-[13px] leading-5 text-ink2">Open the chat to ask about your tasks and schedule, or have it add one.</span>
                 </span>
                 <ChevronRight size={16} strokeWidth={1.5} className="shrink-0 text-ink3" aria-hidden="true" />
@@ -82,7 +82,7 @@ export function HelpPanel({ onClose, opener }: { onClose: (restoreFocus: boolean
 
           <div className="mt-auto border-t border-line p-5">
             <h3 className="text-[15px] font-medium">Still stuck?</h3>
-            <p className="mt-1 text-[13px] leading-5 text-ink2">Most problems clear up after reloading the page, or logging out and back in. TaskFlow has no support desk yet: see section 11 of the Terms of Service.</p>
+            <p className="mt-1 text-[13px] leading-5 text-ink2">Most problems clear up after reloading the page, or logging out and back in. Taskflo has no support desk yet: see section 11 of the Terms of Service.</p>
             <div className="mt-4 flex flex-wrap gap-2">
               <Button variant="secondary" size="sm" onClick={() => window.location.reload()}><RefreshCw size={14} strokeWidth={1.5} aria-hidden="true" />Reload page</Button>
               <Link to="/terms" onClick={() => onClose(false)} className="inline-flex h-8 items-center rounded-control border border-line bg-card px-3 text-[13px] font-medium transition-colors hover:bg-raised">Terms of Service</Link>

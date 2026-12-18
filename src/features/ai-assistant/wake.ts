@@ -1,11 +1,14 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 import { recognizerCtor, type Recognizer } from '../../lib/speech'
-import { heardAnyName } from '../../lib/wakeWord'
+import { afterName, heardAnyName } from '../../lib/wakeWord'
+import { isSpeaking } from '../ora/voice'
 
 /**
  * Listening for the twin's name while nobody has opened it. It is OFF until the person turns it on in Settings, one device
  * at a time, because it uses the microphone (and the browser's own speech service, which may be online). Nothing that is
- * heard is kept or sent anywhere by TaskFlow: each piece of speech is only compared with the name and thrown away.
+ * heard is kept by Taskflo, and speech is thrown away once it has been compared with the name. The one exception is a request
+ * said right after the name ("Aura, what is on today") or in the few seconds after the name was answered: that sentence, as
+ * text, is handed on to be answered like a typed message. Audio is never recorded or sent by Taskflo.
  */
 /**
  * `starting` is the time between asking the browser to listen and it saying the microphone is on (a permission prompt may be
@@ -76,7 +79,7 @@ const MAX_TROUBLES = 5
  * While `active`, listens through the microphone and calls `onHeard` when the name is said. Stops when not active.
  * `onBlocked` is called if the microphone is refused, so the switch can go back off instead of pretending.
  */
-export function useWakeWord({ active, names, lang, onHeard, onSpeech, onBlocked }: {
+export function useWakeWord({ active, names, lang, onHeard, onSpeech, onCommand, onNameOnly, onBlocked }: {
   active: boolean
   /** The language to recognise, a tag such as "en-NG". Empty or absent: the browser's own. Takes effect the next time listening restarts (within about a minute). */
   lang?: string
@@ -85,10 +88,18 @@ export function useWakeWord({ active, names, lang, onHeard, onSpeech, onBlocked 
   onHeard: () => void
   /** Called whenever the recogniser picks up any words at all (not what they were): a sign that someone is talking. */
   onSpeech?: () => void
+  /** A finished sentence that asks for something: said after the name ("Aura, what is on today"), or soon after `listenForCommand`. Its words, as text. */
+  onCommand?: (text: string) => void
+  /** A finished sentence that was only the name. The caller answers it, then calls `listenForCommand` for what comes next. */
+  onNameOnly?: () => void
   onBlocked: () => void
 }) {
-  const latest = useRef({ names, lang, onHeard, onSpeech, onBlocked })
-  latest.current = { names, lang, onHeard, onSpeech, onBlocked }
+  const latest = useRef({ names, lang, onHeard, onSpeech, onCommand, onNameOnly, onBlocked })
+  latest.current = { names, lang, onHeard, onSpeech, onCommand, onNameOnly, onBlocked }
+  // Until this moment, the next finished sentence is a request even without the name. It lives out here so it survives the
+  // listening being stopped and started again, which happens while ORA is speaking (it must not hear itself).
+  const asking = useRef(0)
+  const listenForCommand = useCallback((ms: number) => { asking.current = Date.now() + ms }, [])
 
   useEffect(() => {
     if (!active) return
@@ -111,13 +122,31 @@ export function useWakeWord({ active, names, lang, onHeard, onSpeech, onBlocked 
       rec.lang = latest.current.lang || (typeof navigator !== 'undefined' && navigator.language) || 'en-US'
       rec.onresult = (e) => {
         troubles = 0
+        if (isSpeaking()) return // never take its own voice for the person's
         // The words themselves are never kept or shown anywhere: they are only checked for the name, and for whether anyone is talking.
         let said = ''
         for (let i = e.resultIndex; i < e.results.length; i++) said += ` ${e.results[i]![0]!.transcript}`
         if (said.trim()) latest.current.onSpeech?.()
-        if (Date.now() - lastHeard < COOLDOWN_MS || !heardInAnyGuess(e, latest.current.names)) return
-        lastHeard = Date.now()
-        latest.current.onHeard()
+        if (Date.now() - lastHeard >= COOLDOWN_MS && heardInAnyGuess(e, latest.current.names)) {
+          lastHeard = Date.now()
+          latest.current.onHeard()
+        }
+        // A sentence that is finished is acted on once, here: a request, or only the name.
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          const r = e.results[i]!
+          if (!r.isFinal) continue
+          const guesses = Array.from({ length: r.length }, (_, g) => r[g]!.transcript)
+          const request = guesses.map((g) => afterName(g, latest.current.names)).find((x) => x !== null && x !== undefined)
+          if (request !== undefined && request !== null) {
+            asking.current = 0
+            if (request.length >= 2) latest.current.onCommand?.(request)
+            else latest.current.onNameOnly?.()
+          } else if (Date.now() < asking.current) {
+            asking.current = 0
+            const text = (guesses[0] ?? '').trim()
+            if (text.length >= 2) latest.current.onCommand?.(text)
+          }
+        }
       }
       rec.onaudiostart = () => setStatus('listening')
       rec.onerror = (e) => {
@@ -157,4 +186,6 @@ export function useWakeWord({ active, names, lang, onHeard, onSpeech, onBlocked 
       if (status === 'listening' || status === 'starting') setStatus('paused')
     }
   }, [active])
+
+  return { listenForCommand }
 }

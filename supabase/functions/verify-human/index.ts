@@ -1,4 +1,4 @@
-// TaskFlow AI robot check: Supabase Edge Function (Deno).
+// Taskflo robot check: Supabase Edge Function (Deno).
 //
 // The browser shows a Cloudflare Turnstile widget and sends us the token it produced. Only Cloudflare
 // can say whether that token is real, and that needs the secret key, which lives here in function

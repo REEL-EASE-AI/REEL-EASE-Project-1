@@ -68,8 +68,8 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 describe('the page', () => {
   it('is the profile header, one way in to ORA, and two cards: Account settings and Notifications', async () => {
     await open()
-    expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual(['Personal information', 'ORA', 'Account settings', 'Notifications'])
-    expect(card('ORA').getByRole('link', { name: /ORA settings/ })).toHaveAttribute('href', '/app/settings/ora/voice')
+    expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual(['Personal information', 'Taskflo AI (ORA)', 'Account settings', 'Notifications'])
+    expect(card('Taskflo AI (ORA)').getByRole('link', { name: /ORA settings/ })).toHaveAttribute('href', '/app/settings/ora/voice')
   })
 
   it('has nothing of what was taken out: no work numbers, no connections, no preferences, appearance, or privacy and security', async () => {
@@ -164,7 +164,7 @@ describe('Personal information', () => {
     expect(screen.queryByText('sandra')).not.toBeInTheDocument()
   })
 
-  it('keeps a profile picture until another is picked, can remove it, and says why a picture was refused', async () => {
+  it('keeps a profile picture until another is picked, and says why a picture was refused', async () => {
     const user = userEvent.setup({ applyAccept: false })
     const me = await open()
     await user.upload(screen.getByLabelText('Choose a profile picture'), new File(['x'], 'me.png', { type: 'image/png' }))
@@ -177,10 +177,8 @@ describe('Personal information', () => {
     expect(await screen.findByText('Choose a PNG, JPG, WebP or GIF picture')).toBeInTheDocument()
     expect((await stored(me.id)).avatar_url).toBe(PICTURE) // the saved one is left alone
 
-    await user.click(screen.getByRole('button', { name: 'Edit profile' }))
-    await user.click(within(screen.getByRole('dialog', { name: 'Edit profile' })).getByRole('button', { name: 'Remove picture' }))
-    await waitFor(async () => expect((await stored(me.id)).avatar_url).toBeNull())
-    expect(await screen.findByRole('button', { name: 'Add profile picture' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Edit profile' })) // there is no way to remove it, only to change it
+    expect(within(screen.getByRole('dialog', { name: 'Edit profile' })).queryByRole('button', { name: /Remove/ })).not.toBeInTheDocument()
   })
 
   it('lets the user choose one of seven covers and keeps the choice', async () => {
@@ -250,12 +248,12 @@ describe('Account settings', () => {
     await expect(backend.auth.login(DEMO_EMAIL, 'Another-pass-2')).resolves.toBeTruthy()
   })
 
-  it('says what kind of account it is, and logs out to the home page', async () => {
+  it('has password, log out and delete account, and no account type; and logs out to the home page', async () => {
     const user = userEvent.setup()
     await open()
     const account = card('Account settings')
-    expect(account.getByText('Personal')).toBeInTheDocument()
-    expect(account.getByText('Signed in with email and password.')).toBeInTheDocument()
+    expect(account.getAllByRole('listitem').map((li) => li.querySelector('p')?.textContent)).toEqual(['Password', 'Log out', 'Delete account'])
+    expect(account.queryByText('Account type')).not.toBeInTheDocument()
     await user.click(account.getByRole('button', { name: 'Log out' }))
     expect(await screen.findByText('The home page')).toBeInTheDocument()
     expect(await backend.auth.getUser()).toBeNull()
@@ -304,32 +302,81 @@ describe('Notifications', () => {
     return ask
   }
 
-  it('is honest about email and push, and has switches only for what works', async () => {
+  it('has the four switches in order, and nothing marked as not available', async () => {
     browser('granted')
     await open()
     const notifications = card('Notifications')
-    expect(notifications.getAllByText('Not available')).toHaveLength(2)
-    expect(notifications.getByText('Email notifications')).toBeInTheDocument()
-    expect(notifications.getByText('Push notifications')).toBeInTheDocument()
-    expect(notifications.getAllByRole('switch').map((s) => s.getAttribute('aria-label'))).toEqual(['Task reminders', 'ORA notifications'])
+    expect(notifications.getAllByRole('switch').map((s) => s.getAttribute('aria-label'))).toEqual(['Email notifications', 'Push notifications', 'Task reminders', 'Taskflo AI (ORA) notifications'])
+    expect(notifications.queryByText(/not available/i)).not.toBeInTheDocument()
+    expect(notifications.queryByText(/shows notifications|tell me when|a dot on|emails you/i)).not.toBeInTheDocument() // no secondary text under any of them
   })
 
-  it('turns task reminders on only once the browser has allowed them, and off again', async () => {
+  it('cannot turn email on in demo mode, which has no server to send it, and says so', async () => {
+    browser('granted')
+    await open()
+    expect(screen.getByRole('switch', { name: 'Email notifications' })).toBeDisabled()
+    expect(screen.getByRole('switch', { name: 'Email notifications' })).not.toBeChecked()
+    expect(screen.getByRole('switch', { name: 'Email notifications' }).closest('span[title]')).toHaveAttribute('title', 'Emails are sent by the online version of Taskflo. Demo mode sends none.')
+  })
+
+  describe('online', () => {
+    afterEach(() => { (backend as { mode: string }).mode = 'demo' })
+    const online = (ready: boolean) => {
+      browser('granted');
+      (backend as { mode: string }).mode = 'supabase'
+      return vi.spyOn(backend.notify, 'emailReady').mockResolvedValue(ready)
+    }
+
+    it('turns email on when the server can send it, saves that with the account, and turns it off without asking the server', async () => {
+      const user = userEvent.setup()
+      const ready = online(true)
+      const me = await open()
+      await user.click(screen.getByRole('switch', { name: 'Email notifications' }))
+      await waitFor(async () => expect((await stored(me.id)).preferences).toEqual({ emailNotify: true }))
+      expect(ready).toHaveBeenCalledTimes(1)
+      expect(screen.getByRole('switch', { name: 'Email notifications' })).toBeChecked()
+      await user.click(screen.getByRole('switch', { name: 'Email notifications' }))
+      await waitFor(async () => expect((await stored(me.id)).preferences).toEqual({ emailNotify: false }))
+      expect(ready).toHaveBeenCalledTimes(1) // turning it off needs nothing from the server
+    })
+
+    it('stays off, and says why, when the server cannot send email yet: it is never on for something that would not happen', async () => {
+      const user = userEvent.setup()
+      online(false)
+      const me = await open()
+      await user.click(screen.getByRole('switch', { name: 'Email notifications' }))
+      expect(await screen.findByText('Email reminders are not set up on this server yet, so nothing would be sent. Nothing was changed.')).toBeInTheDocument()
+      expect(screen.getByRole('switch', { name: 'Email notifications' })).not.toBeChecked()
+      expect((await stored(me.id)).preferences).toBeUndefined()
+    })
+  })
+
+  it('turns push notifications on only once the browser has allowed them, and off again', async () => {
     const user = userEvent.setup()
     const ask = browser('granted')
     const me = await open()
-    await user.click(screen.getByRole('switch', { name: 'Task reminders' }))
+    await user.click(screen.getByRole('switch', { name: 'Push notifications' }))
     await waitFor(async () => expect((await stored(me.id)).browser_notifications).toBe(true))
     expect(ask).toHaveBeenCalledTimes(1)
-    await user.click(screen.getByRole('switch', { name: 'Task reminders' }))
+    await user.click(screen.getByRole('switch', { name: 'Push notifications' }))
     await waitFor(async () => expect((await stored(me.id)).browser_notifications).toBe(false))
+  })
+
+  it('keeps task reminders on until they are turned off, with the account', async () => {
+    const user = userEvent.setup()
+    browser('granted')
+    const me = await open()
+    expect(screen.getByRole('switch', { name: 'Task reminders' })).toBeChecked()
+    await user.click(screen.getByRole('switch', { name: 'Task reminders' }))
+    await waitFor(async () => expect((await stored(me.id)).preferences).toEqual({ reminderNotify: false }))
+    expect(screen.getByRole('switch', { name: 'Task reminders' })).not.toBeChecked()
   })
 
   it('stays off, and says why, when the browser refuses', async () => {
     const user = userEvent.setup()
     browser('denied')
     const me = await open()
-    await user.click(screen.getByRole('switch', { name: 'Task reminders' }))
+    await user.click(screen.getByRole('switch', { name: 'Push notifications' }))
     expect(await screen.findByText(/Permission was not granted/)).toBeInTheDocument()
     expect((await stored(me.id)).browser_notifications).toBe(false)
   })
@@ -337,19 +384,19 @@ describe('Notifications', () => {
   it('cannot be turned on in a browser without notifications, and says so', async () => {
     vi.stubGlobal('Notification', undefined)
     await open()
-    expect(screen.getByRole('switch', { name: 'Task reminders' })).toBeDisabled()
-    expect(screen.getByText('This browser does not support notifications.')).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: 'Push notifications' })).toBeDisabled()
+    expect(screen.getByRole('switch', { name: 'Push notifications' }).closest('span[title]')).toHaveAttribute('title', 'This browser does not support notifications.')
   })
 
   it('turns ORA notifications off and on, with the account', async () => {
     const user = userEvent.setup()
     browser('granted')
     const me = await open()
-    expect(screen.getByRole('switch', { name: 'ORA notifications' })).toBeChecked() // on until turned off
-    await user.click(screen.getByRole('switch', { name: 'ORA notifications' }))
+    expect(screen.getByRole('switch', { name: 'Taskflo AI (ORA) notifications' })).toBeChecked() // on until turned off
+    await user.click(screen.getByRole('switch', { name: 'Taskflo AI (ORA) notifications' }))
     await waitFor(async () => expect((await stored(me.id)).preferences).toEqual({ oraNotify: false }))
-    expect(screen.getByRole('switch', { name: 'ORA notifications' })).not.toBeChecked()
-    await user.click(screen.getByRole('switch', { name: 'ORA notifications' }))
+    expect(screen.getByRole('switch', { name: 'Taskflo AI (ORA) notifications' })).not.toBeChecked()
+    await user.click(screen.getByRole('switch', { name: 'Taskflo AI (ORA) notifications' }))
     await waitFor(async () => expect((await stored(me.id)).preferences).toEqual({ oraNotify: true }))
   })
 })

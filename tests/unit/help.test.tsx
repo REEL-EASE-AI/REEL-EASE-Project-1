@@ -40,9 +40,9 @@ describe('the Help & Support panel', () => {
       'Close help',
       'Signing inCodes, passwords and sign-in problems.',
       'Tasks and scheduleWhen something does not save, or goes missing.',
-      'Asking ORAWhen it does not answer, or will not apply a change.',
+      'Asking Taskflo AI (ORA)When it does not answer, or a change is not saved.',
       'Voice and microphoneWhen it cannot hear you, or you cannot hear it.',
-      'Ask ORAOpen the chat to ask about your tasks and schedule, or have it add one.',
+      'Ask Taskflo AI (ORA)Open the chat to ask about your tasks and schedule, or have it add one.',
       'Reload page',
     ])
     expect(assistant.open).not.toHaveBeenCalled()
@@ -89,17 +89,17 @@ describe('the Help & Support panel', () => {
     expect(within(panel()).getByRole('button', { name: /after clearing my browser/ })).toBeInTheDocument()
     expect(within(panel()).queryByRole('button', { name: 'My tasks are missing on another device' })).not.toBeInTheDocument()
     await user.click(within(panel()).getByRole('button', { name: 'All help topics' }))
-    await user.click(within(panel()).getByRole('button', { name: /^Asking ORA/ }))
-    expect(within(panel()).getByRole('button', { name: 'ORA only understands a few things' })).toBeInTheDocument()
+    await user.click(within(panel()).getByRole('button', { name: /^Asking Taskflo AI \(ORA\)/ }))
+    expect(within(panel()).getByRole('button', { name: 'Taskflo AI (ORA) only understands a few things' })).toBeInTheDocument()
   })
 
   it('takes people to the settings page that fixes the problem, and closes', async () => {
     const user = userEvent.setup()
     await user.click(await show())
-    await user.click(within(panel()).getByRole('button', { name: /^Asking ORA/ }))
-    await user.click(within(panel()).getByRole('button', { name: 'It says ORA is paused' }))
-    const link = within(panel()).getByRole('link', { name: 'Open Permissions & approvals' })
-    expect(link).toHaveAttribute('href', '/app/settings/ora/permissions')
+    await user.click(within(panel()).getByRole('button', { name: /^Asking Taskflo AI \(ORA\)/ }))
+    await user.click(within(panel()).getByRole('button', { name: 'Where are my earlier chats?' }))
+    const link = within(panel()).getByRole('link', { name: 'Open Conversation' })
+    expect(link).toHaveAttribute('href', '/app/settings/ora/conversation')
     await user.click(link)
     expect(screen.queryByRole('dialog', { name: 'Help & Support' })).not.toBeInTheDocument()
   })
@@ -107,7 +107,7 @@ describe('the Help & Support panel', () => {
   it('opens the chat from "Ask ORA", and closes', async () => {
     const user = userEvent.setup()
     await user.click(await show())
-    await user.click(within(panel()).getByRole('button', { name: /^Ask ORA/ }))
+    await user.click(within(panel()).getByRole('button', { name: /^Ask Taskflo AI \(ORA\)/ }))
     expect(assistant.open).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('dialog', { name: 'Help & Support' })).not.toBeInTheDocument()
   })
@@ -146,7 +146,8 @@ describe('what the help says', () => {
 
   it('names settings that are really there', () => {
     for (const name of ['Respond when I say ORA', 'Microphone on this device', 'Read replies aloud', 'Voice volume', 'Test microphone', 'My words']) {
-      expect(sources, `the settings pages do not have "${name}"`).toContain(name)
+      // the switch's label is built from the assistant's short name, so its source says `Respond when I say ${TWIN.name}`
+      expect(sources, `the settings pages do not have "${name}"`).toContain(name === 'Respond when I say ORA' ? 'Respond when I say ${TWIN.name}' : name)
     }
     const all = TOPICS.flatMap((t) => t.issues).flatMap((i) => i.answer).join(' ')
     for (const name of ['Respond when I say ORA', 'Microphone on this device', 'Read replies aloud', 'Voice volume', 'Test microphone', 'My words']) {

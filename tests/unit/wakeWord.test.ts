@@ -1,4 +1,4 @@
-import { heardAnyName, heardName, MIN_WAKE_LENGTH, WAKE_NAMES } from '../../src/lib/wakeWord'
+import { afterName, heardAnyName, heardName, MIN_WAKE_LENGTH, WAKE_NAMES } from '../../src/lib/wakeWord'
 
 describe('hearing the twin say its name', () => {
   it('finds the name however the speech recogniser spaces it', () => {
@@ -68,5 +68,29 @@ describe('hearing ORA', () => {
 
   it('needs the whole word, not letters spelled out one by one', () => {
     expect(heardAnyName('o r a', WAKE_NAMES)).toBe(false)
+  })
+})
+
+describe('what is said after the name', () => {
+  it('gives the request that follows the name, without the name or the punctuation after it', () => {
+    expect(afterName('Ora, what is on today?', WAKE_NAMES)).toBe('what is on today?')
+    expect(afterName('hey ora remind me to call mum at five', WAKE_NAMES)).toBe('remind me to call mum at five')
+    expect(afterName('Aura: add milk to my shopping list', WAKE_NAMES)).toBe('add milk to my shopping list')
+  })
+
+  it('is an empty string when only the name was said, and null when the name was not said', () => {
+    expect(afterName('ora', WAKE_NAMES)).toBe('')
+    expect(afterName('hey ora!', WAKE_NAMES)).toBe('')
+    expect(afterName('what is on today', WAKE_NAMES)).toBeNull()
+    expect(afterName('', WAKE_NAMES)).toBeNull()
+  })
+
+  it('does not take a word that only contains the name for the name', () => {
+    expect(afterName('the aurora over the hills', WAKE_NAMES)).toBeNull()
+    expect(afterName('open the oral exam notes', WAKE_NAMES)).toBeNull()
+  })
+
+  it('uses the first time the name is said', () => {
+    expect(afterName('ora tell ora something', WAKE_NAMES)).toBe('tell ora something')
   })
 })

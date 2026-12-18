@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 /** Where each menu goes: the sections further down this page. Every address here is the id of something on the page. */
 export const MENUS: Array<{ id: string; label: string; items: Array<[string, string]> }> = [
   { id: 'product', label: 'Product', items: [['Lists and tasks', '#tasks'], ['Schedule', '#schedule'], ['Reminders', '#reminders'], ['Productivity', '#productivity']] },
-  { id: 'assistant', label: 'Assistant', items: [['Ask ORA', '#ask-ora'], ['Say ORA', '#say-ora'], ['Permission levels', '#permissions'], ['Pause and stop', '#pause']] },
+  { id: 'assistant', label: 'Assistant', items: [['Ask ORA', '#ask-ora'], ['Say ORA', '#say-ora'], ['Approvals', '#approvals']] },
   { id: 'data', label: 'Your data', items: [['Sign in', '#sign-in'], ['Your conversations', '#conversations'], ['Download or delete', '#your-data']] },
 ]
 

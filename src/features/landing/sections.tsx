@@ -1,5 +1,5 @@
 import {
-  AlarmClock, ArrowUpRight, CalendarDays, ChartNoAxesColumn, Check, Download, ListChecks, LogIn, MessageSquare, Mic, Pause, SlidersHorizontal,
+  AlarmClock, ArrowUpRight, CalendarDays, ChartNoAxesColumn, Check, CheckCheck, Download, ListChecks, LogIn, MessageSquare, Mic,
   type LucideIcon,
 } from 'lucide-react'
 import { useId, useRef, useState, type KeyboardEvent } from 'react'
@@ -7,7 +7,6 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../../app/AuthProvider'
 import { DiscordIcon, GitHubIcon, GoogleIcon } from '../../components/ui/BrandIcons'
 import { cn } from '../../lib/cn'
-import { LEVEL_NAMES } from '../ora/labels'
 import { CARD, INSET, MAIN, OUTLINE } from './styles'
 
 /** A heading in two tones: the first line quiet, the second the one to read. */
@@ -115,10 +114,10 @@ export function AskOra() {
   }
 
   return (
-    <section id="ask-ora" aria-label="Ask ORA" className="mx-auto grid scroll-mt-6 max-w-[1200px] gap-10 px-5 pb-24 sm:px-8 lg:grid-cols-2">
-      <Heading first="Ask ORA to" second={t.heading} />
+    <section id="ask-ora" aria-label="Ask Taskflo AI (ORA)" className="mx-auto grid scroll-mt-6 max-w-[1200px] gap-10 px-5 pb-24 sm:px-8 lg:grid-cols-2">
+      <Heading first="Ask Taskflo AI (ORA) to" second={t.heading} />
       <div className="overflow-hidden rounded-xl border border-ink/[0.12] bg-card">
-        <div role="tablist" aria-label="Things to ask ORA" className="grid grid-cols-2 border-b border-ink/[0.12] sm:grid-cols-4">
+        <div role="tablist" aria-label="Things to ask Taskflo AI (ORA)" className="grid grid-cols-2 border-b border-ink/[0.12] sm:grid-cols-4">
           {ASKS.map((a, i) => (
             <button key={a.id} ref={(el) => { tabs.current[i] = el }} id={`${base}-tab-${a.id}`} role="tab" type="button" aria-selected={i === at} aria-controls={`${base}-panel`}
               tabIndex={i === at ? 0 : -1} onClick={() => setAt(i)} onKeyDown={(e) => move(e, i)}
@@ -166,9 +165,8 @@ function Window({ children }: { children: React.ReactNode }) {
 
 const SMALL: Array<{ id: string; Icon: LucideIcon; title: string; text: string }> = [
   { id: 'say-ora', Icon: Mic, title: 'Say ORA', text: 'Call it by name once you turn that on, or dictate in the chat. Audio is never recorded.' },
-  { id: 'pause', Icon: Pause, title: 'Pause any time', text: 'Pause ORA, or use Emergency stop to dismiss every change still waiting for your approval.' },
   { id: 'conversations', Icon: MessageSquare, title: 'Your conversations', text: 'Every conversation is listed by title. Open one, or delete one or all of them.' },
-  { id: 'your-data', Icon: Download, title: 'Your data', text: 'Download your ORA settings and activity log as a file, or delete them.' },
+  { id: 'your-data', Icon: Download, title: 'Your data', text: 'Download your Taskflo AI (ORA) settings and activity log as a file, or delete them.' },
 ]
 
 /** How the person stays in charge: how they sign in, what ORA may do, and what they can stop or take away. */
@@ -196,15 +194,15 @@ export function InControl() {
           </Window>
         </article>
 
-        <article id="permissions" className={CARD}>
-          <h3 className="flex items-center gap-2.5 text-[15px] font-medium"><SlidersHorizontal size={16} strokeWidth={1.5} className="text-ink2" aria-hidden="true" />You choose how much it may do</h3>
-          <p className="mt-3 text-[14px] leading-[22px] text-ink2">Three permission levels. <strong className="font-medium text-ink">Deleting always asks</strong>, at every level.</p>
+        <article id="approvals" className={CARD}>
+          <h3 className="flex items-center gap-2.5 text-[15px] font-medium"><CheckCheck size={16} strokeWidth={1.5} className="text-ink2" aria-hidden="true" />You approve every change</h3>
+          <p className="mt-3 text-[14px] leading-[22px] text-ink2">Taskflo AI (ORA) proposes and waits. <strong className="font-medium text-ink">Nothing is saved until you approve it</strong>, and a deletion asks like everything else.</p>
           <Window>
             <div className="mx-auto grid max-w-[340px] gap-2.5 p-5">
-              {([1, 2, 3] as const).map((l) => (
-                <div key={l} className={cn(INSET, 'flex items-center gap-3 px-3 py-2.5 text-[13px]', l === 2 && 'border-accent/60')}>
-                  <span className={cn('grid h-4 w-4 shrink-0 place-items-center rounded-full border', l === 2 ? 'border-accent' : 'border-ink/30')}>{l === 2 && <span className="h-2 w-2 rounded-full bg-accent" />}</span>
-                  <span>Level {l}: {LEVEL_NAMES[l]}</span>
+              {['Add 2 tasks to “Home and errands”', 'Set a reminder: Call Sandra', 'Delete “Old task”'].map((what) => (
+                <div key={what} className={cn(INSET, 'flex items-center justify-between gap-3 px-3 py-2.5 text-[13px]')}>
+                  <span className="min-w-0 truncate">{what}</span>
+                  <span className="shrink-0 text-[12px] text-ink3">Waiting for you</span>
                 </div>
               ))}
             </div>
@@ -212,7 +210,7 @@ export function InControl() {
         </article>
       </div>
 
-      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {SMALL.map(({ id, Icon, title, text }) => (
           <article key={id} id={id} className={CARD}>
             <h3 className="flex items-center gap-2.5 text-[15px] font-medium"><Icon size={16} strokeWidth={1.5} className="text-ink2" aria-hidden="true" />{title}</h3>

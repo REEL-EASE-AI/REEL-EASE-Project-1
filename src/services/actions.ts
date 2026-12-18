@@ -1,4 +1,4 @@
-import type { AiAction, NewScheduleInput, NewTaskInput, Snapshot, TaskPatch } from '../types'
+import type { AiAction, NewScheduleInput, NewTaskInput, Snapshot, TaskPatch, UserSettings } from '../types'
 import type { DataService } from './types'
 import { ServiceError } from './types'
 
@@ -36,8 +36,33 @@ export async function executeAction(data: DataService, action: AiAction, snap: S
       for (const b of blocks) await data.createScheduleItem({ ...b, kind: 'block', source: 'ai' })
       return
     }
+    case 'create_list':
+      await data.createList(str(p.name))
+      return
+    case 'rename_list':
+      await data.renameList(str(p.list_id), str(p.name))
+      return
+    case 'delete_list':
+      await data.deleteList(str(p.list_id))
+      return
+    case 'create_event': {
+      const events = (p.events as NewScheduleInput[] | undefined) ?? []
+      if (!events.length) throw new ServiceError('Nothing to schedule')
+      for (const e of events) await data.createScheduleItem({ ...e, source: 'ai' })
+      return
+    }
+    case 'delete_event':
+      await data.deleteScheduleItem(str(p.item_id))
+      return
+    case 'delete_reminder':
+      await data.deleteReminder(str(p.reminder_id))
+      return
+    case 'update_settings': {
+      const { time_zone, ...rest } = (p.patch ?? {}) as Record<string, unknown>
+      await data.saveSettings({ ...rest, ...(time_zone !== undefined ? { preferences: { ...snap.settings.preferences, timeZone: String(time_zone) } } : {}) } as Partial<UserSettings>)
+      return
+    }
     default:
-      void snap
       throw new ServiceError('Unknown action')
   }
 }

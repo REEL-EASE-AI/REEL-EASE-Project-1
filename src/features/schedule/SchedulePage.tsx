@@ -5,7 +5,7 @@ import { Button } from '../../components/ui/Button'
 import { Notice } from '../../components/ui/Notice'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { useAction } from '../../hooks/useAction'
-import { addDays, formatTime, longDate, sameDay, startOfDay, startOfWeek } from '../../lib/dates'
+import { addDays, atTime, atWall, dateText, formatTime, longDate, monthName, monthOf, sameDay, startOfDay, startOfWeek, yearOf } from '../../lib/dates'
 import { findConflicts } from '../../lib/plan'
 import { cn } from '../../lib/cn'
 import { EventDialog } from './EventDialog'
@@ -53,10 +53,10 @@ export function SchedulePage() {
   }
 
   const arrow = 'grid h-9 w-9 place-items-center rounded-control border border-line text-ink2 transition-colors duration-150 ease-calm hover:bg-raised'
-  const thisYear = new Date().getFullYear()
+  const thisYear = yearOf(new Date())
   const years = Array.from({ length: 16 }, (_, i) => thisYear - 10 + i)
   const step = 7
-  const rangeLabel = `${days[0].toLocaleDateString([], { month: 'short', day: 'numeric' })} to ${days[6].toLocaleDateString([], { month: 'short', day: 'numeric' })}`
+  const rangeLabel = `${dateText(days[0], { month: 'short', day: 'numeric' })} to ${dateText(days[6], { month: 'short', day: 'numeric' })}`
   const today = new Date()
 
   return (
@@ -67,12 +67,12 @@ export function SchedulePage() {
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <button aria-label="Previous week" onClick={() => setAnchor(addDays(anchor, -step))} className={arrow}><ChevronLeft size={16} strokeWidth={1.5} /></button>
         <label className="sr-only" htmlFor="sch-month">Month</label>
-        <select id="sch-month" value={anchor.getMonth()} onChange={(e) => setAnchor(new Date(anchor.getFullYear(), Number(e.target.value), 1))} className="h-9 rounded-control border border-line bg-card px-2 text-[13px] font-semibold">
-          {Array.from({ length: 12 }, (_, m) => <option key={m} value={m}>{new Date(2000, m, 1).toLocaleDateString([], { month: 'long' })}</option>)}
+        <select id="sch-month" value={monthOf(anchor)} onChange={(e) => setAnchor(atWall(yearOf(anchor), Number(e.target.value), 1))} className="h-9 rounded-control border border-line bg-card px-2 text-[13px] font-semibold">
+          {Array.from({ length: 12 }, (_, m) => <option key={m} value={m}>{monthName(m)}</option>)}
         </select>
         <label className="sr-only" htmlFor="sch-year">Year</label>
-        <select id="sch-year" value={anchor.getFullYear()} onChange={(e) => setAnchor(new Date(Number(e.target.value), anchor.getMonth(), 1))} className="h-9 rounded-control border border-line bg-card px-2 text-[13px] font-semibold">
-          {(years.includes(anchor.getFullYear()) ? years : [...years, anchor.getFullYear()].sort()).map((y) => <option key={y} value={y}>{y}</option>)}
+        <select id="sch-year" value={yearOf(anchor)} onChange={(e) => setAnchor(atWall(Number(e.target.value), monthOf(anchor), 1))} className="h-9 rounded-control border border-line bg-card px-2 text-[13px] font-semibold">
+          {(years.includes(yearOf(anchor)) ? years : [...years, yearOf(anchor)].sort()).map((y) => <option key={y} value={y}>{y}</option>)}
         </select>
         <button aria-label="Next week" onClick={() => setAnchor(addDays(anchor, step))} className={arrow}><ChevronRight size={16} strokeWidth={1.5} /></button>
       </div>
@@ -86,8 +86,8 @@ export function SchedulePage() {
             return (
               <section key={d.toISOString()} aria-label={longDate(d)} className="card overflow-hidden">
                 <h2 className={cn('flex items-center justify-between border-b border-line px-4 py-2.5 text-[14px]', isToday && 'bg-accent-soft')}>
-                  <span className="font-medium">{d.toLocaleDateString([], { weekday: 'long' })}</span>
-                  <span className="meta">{d.toLocaleDateString([], { month: 'short', day: 'numeric' })}{isToday ? ' · today' : ''}</span>
+                  <span className="font-medium">{dateText(d, { weekday: 'long' })}</span>
+                  <span className="meta">{dateText(d, { month: 'short', day: 'numeric' })}{isToday ? ' · today' : ''}</span>
                 </h2>
                 <ul className="ruled">
                     {entries.map((e) => (
@@ -109,7 +109,7 @@ export function SchedulePage() {
         </div>
       </div>
 
-      {adding && <EventDialog onClose={() => setAdding(false)} onSave={createScheduleItem} defaultStart={(() => { const d = new Date(anchor); d.setHours(10, 0, 0, 0); return d })()} />}
+      {adding && <EventDialog onClose={() => setAdding(false)} onSave={createScheduleItem} defaultStart={atTime(anchor, 10)} />}
     </>
   )
 }

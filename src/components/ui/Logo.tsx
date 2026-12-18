@@ -1,12 +1,27 @@
-/** The mark and the name; with `mark` only the mark (the caller supplies the accessible name). */
+import lockupDark from '../../assets/logo/taskflo-dark.png'
+import lockupLight from '../../assets/logo/taskflo-light.png'
+import markUrl from '../../assets/logo/mark.png'
+
+// The logo files are the ones in "New Logo", cut to the logo (the empty margin removed), scaled to three times the size they are shown at, and
+// otherwise untouched. The two lockups have the same size on purpose, so switching between light and dark does not move anything.
+const LOCKUP = 627 / 192 // width over height of both lockups
+const MARK = 240 / 256 // width over height of the mark
+
+/**
+ * The logo: the mark with the name beside it, in the colours that suit the theme (black letters on light, white on dark). With `mark` only the
+ * mark (the caller supplies the accessible name). `size` is the size the logo was first drawn at, so places that pass it keep their proportions.
+ */
 export function Logo({ size = 18, mark }: { size?: number; mark?: boolean }) {
+  if (mark) {
+    const height = size + 4
+    return <img src={markUrl} alt="" aria-hidden="true" draggable={false} width={Math.round(height * MARK)} height={height} className="block shrink-0" />
+  }
+  const height = Math.round(size * 1.6)
+  const width = Math.round(height * LOCKUP)
   return (
-    <span className="inline-flex items-center gap-2" style={{ fontSize: size, lineHeight: 1 }}>
-      <svg width={size + 4} height={size + 4} viewBox="0 0 24 24" aria-hidden="true">
-        <rect width="24" height="24" rx="6" fill="#2c64f2" />
-        <path d="M7 12.5l3.5 3.5L17 8.5" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-      {!mark && <span className="font-medium">TaskFlow AI</span>}
+    <span role="img" aria-label="Taskflo" className="inline-flex shrink-0" style={{ width, height }}>
+      <img src={lockupLight} alt="" aria-hidden="true" draggable={false} width={width} height={height} className="block dark:hidden" />
+      <img src={lockupDark} alt="" aria-hidden="true" draggable={false} width={width} height={height} className="hidden dark:block" />
     </span>
   )
 }

@@ -14,6 +14,9 @@ let generation = 0 // each speak() or stop bumps this, so a sentence of an older
 const subs = new Set<() => void>()
 const set = (v: boolean) => { if (speaking !== v) { speaking = v; subs.forEach((s) => s()) } }
 
+/** Whether ORA is speaking at this moment, for code that is not a component. */
+export const isSpeaking = () => speaking
+
 /** True while ORA is speaking aloud. */
 export function useSpeaking(): boolean {
   return useSyncExternalStore((cb) => { subs.add(cb); return () => void subs.delete(cb) }, () => speaking)
@@ -72,8 +75,11 @@ export function pickVoice(voices: SpeechSynthesisVoice[], voiceURI: string, lang
   return same.find((v) => v.lang.toLowerCase().replace('_', '-') === lang.toLowerCase()) ?? same.find((v) => v.localService) ?? same[0] ?? null
 }
 
-/** Speaks `text` with this device's voice settings, replacing anything being said. Returns false when speech is not available. */
-export function speak(text: string, device: Pick<OraDevice, 'voiceURI' | 'rate' | 'pitch' | 'volume'>, lang: string): boolean {
+/**
+ * Speaks `text` with this device's voice settings, replacing anything being said. Returns false when speech is not available.
+ * `onEnd` is called once, when it has finished (not when something newer replaced it).
+ */
+export function speak(text: string, device: Pick<OraDevice, 'voiceURI' | 'rate' | 'pitch' | 'volume'>, lang: string, onEnd?: () => void): boolean {
   const s = synth()
   const words = speakable(text)
   if (!s || !words) return false
@@ -90,7 +96,7 @@ export function speak(text: string, device: Pick<OraDevice, 'voiceURI' | 'rate' 
     u.rate = device.rate
     u.pitch = device.pitch
     u.volume = device.volume
-    const done = () => { if (mine === generation && i === parts.length - 1) set(false) }
+    const done = () => { if (mine === generation && i === parts.length - 1) { set(false); onEnd?.() } }
     u.onend = done
     u.onerror = done
     s.speak(u)

@@ -7,7 +7,6 @@ import { cn } from '../../lib/cn'
 import { TWIN } from '../ai-assistant/twin'
 import { useOraAccount, useOraDevice, useOraSaver, type OraAccount } from './oraSettings'
 import { Conversation } from './sections/Conversation'
-import { Permissions } from './sections/Permissions'
 import { Privacy } from './sections/Privacy'
 import { Recognition } from './sections/Recognition'
 import { Responses } from './sections/Responses'
@@ -20,7 +19,6 @@ export const ORA_SECTIONS: Array<{ id: string; label: string; Page: ComponentTyp
   { id: 'recognition', label: 'Voice recognition', Page: Recognition },
   { id: 'responses', label: 'Voice & responses', Page: Responses },
   { id: 'conversation', label: 'Conversation', Page: Conversation },
-  { id: 'permissions', label: 'Permissions & approvals', Page: Permissions },
   { id: 'privacy', label: 'Privacy & security', Page: Privacy },
 ]
 
@@ -74,15 +72,15 @@ export function OraSettingsPage() {
 
   return (
     <OraContext.Provider value={ctx}>
-      <div className="mx-auto w-full max-w-5xl">
-        <Link to="/app/settings" className="mb-3 inline-flex items-center gap-1.5 text-[13px] text-ink2 hover:text-ink">
+      <div className="w-full">
+        <Link to="/app/settings" className="mb-3 inline-flex items-center gap-1.5 text-[13px] font-medium text-accent hover:underline">
           <ArrowLeft size={14} strokeWidth={1.5} aria-hidden="true" />Settings
         </Link>
-        <PageHeader title={`${TWIN.name} settings`} sub="How it listens, speaks and what it is allowed to do."
+        <PageHeader title={`${TWIN.full} settings`} sub="How it listens, speaks and what it is allowed to do."
           actions={<p role="status" aria-live="polite" className={cn('text-[13px]', error ? 'text-danger' : 'text-ink3')}>{pending > 0 ? 'Saving…' : error ? 'Not saved' : saved ? 'Saved' : ''}</p>} />
 
         <div className="grid items-start gap-6 lg:grid-cols-[13.5rem_minmax(0,1fr)]">
-          <nav ref={nav} aria-label={`${TWIN.name} settings sections`} className="-mx-4 min-w-0 sm:-mx-6 lg:sticky lg:top-0 lg:mx-0">
+          <nav ref={nav} aria-label={`${TWIN.full} settings sections`} className="-mx-4 min-w-0 sm:-mx-6 lg:sticky lg:top-0 lg:mx-0">
             <ul className="no-scrollbar flex gap-1.5 overflow-x-auto px-4 pb-1 sm:px-6 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:px-0">
               {ORA_SECTIONS.map((s) => (
                 <li key={s.id} className="shrink-0">

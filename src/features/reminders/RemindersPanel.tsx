@@ -55,7 +55,7 @@ export function RemindersPanel() {
         {(formError || act.error) && <Notice tone="error">{formError ?? act.error}</Notice>}
         <Button type="submit" variant="secondary" size="sm" className="w-full" disabled={act.busy}>Add reminder</Button>
       </form>
-      <p className="meta mt-3">Delivered as browser notifications while TaskFlow is open. Turn them on in Settings.</p>
+      <p className="meta mt-3">Delivered as browser notifications while Taskflo is open. Turn them on in Settings.</p>
     </section>
   )
 }

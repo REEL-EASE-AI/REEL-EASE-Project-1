@@ -1,6 +1,7 @@
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { useWakeStatus, useWakeWord } from '../../src/features/ai-assistant/wake'
 import { WAKE_NAMES } from '../../src/lib/wakeWord'
+import * as voice from '../../src/features/ora/voice'
 
 /** A stand-in for the browser's speech recogniser that the test can speak into. */
 class FakeRec {
@@ -21,14 +22,18 @@ class FakeRec {
   abort() { this.aborted = true }
   audio() { this.onaudiostart?.() }
   /** What it heard, best guess first, then any other guesses at the same words. */
+  /** A sentence the recogniser has finished with: the one that is acted on. */
+  final(text: string, ...otherGuesses: string[]) { this.onresult?.({ resultIndex: 0, results: [Object.assign([text, ...otherGuesses].map((transcript) => ({ transcript })), { isFinal: true })] }) }
   say(text: string, ...otherGuesses: string[]) { this.onresult?.({ resultIndex: 0, results: [Object.assign([text, ...otherGuesses].map((transcript) => ({ transcript })), { isFinal: false })] }) }
   fail(error: string) { this.onerror?.({ error }) }
   finish() { this.onend?.() }
 }
 const last = () => FakeRec.all[FakeRec.all.length - 1]
 
-function Harness({ active, names = WAKE_NAMES, onHeard, onSpeech, onBlocked = () => {} }: { active: boolean; names?: readonly string[]; onHeard: () => void; onSpeech?: () => void; onBlocked?: () => void }) {
-  useWakeWord({ active, names, onHeard, onSpeech, onBlocked })
+type Ask = ReturnType<typeof useWakeWord>['listenForCommand']
+let ask: Ask = () => {}
+function Harness({ active, names = WAKE_NAMES, onHeard, onSpeech, onCommand, onNameOnly, onBlocked = () => {} }: { active: boolean; names?: readonly string[]; onHeard: () => void; onSpeech?: () => void; onCommand?: (text: string) => void; onNameOnly?: () => void; onBlocked?: () => void }) {
+  ask = useWakeWord({ active, names, onHeard, onSpeech, onCommand, onNameOnly, onBlocked }).listenForCommand
   return <p data-testid="status">{useWakeStatus()}</p>
 }
 
@@ -185,5 +190,88 @@ describe('listening for the twin\'s name', () => {
     const view = render(<Harness active onHeard={() => {}} />)
     expect(FakeRec.all).toHaveLength(0)
     view.unmount()
+  })
+})
+
+describe('a request said to it', () => {
+  it('hands on what was said after the name, once the sentence is finished, and not while it is still being recognised', () => {
+    const command = vi.fn()
+    render(<Harness active onHeard={() => {}} onCommand={command} />)
+    act(() => last().say('hey ora what is on today'))
+    expect(command).not.toHaveBeenCalled()
+    act(() => last().final('hey ora what is on today'))
+    expect(command).toHaveBeenCalledTimes(1)
+    expect(command).toHaveBeenCalledWith('what is on today')
+  })
+
+  it('finds the request in a lesser guess when the best one missed the name', () => {
+    const command = vi.fn()
+    render(<Harness active onHeard={() => {}} onCommand={command} />)
+    act(() => last().final('hey or a what is on today', 'hey ora what is on today'))
+    expect(command).toHaveBeenCalledWith('what is on today')
+  })
+
+  it('says so when only the name was said, and does not hand on anything', () => {
+    const command = vi.fn()
+    const nameOnly = vi.fn()
+    render(<Harness active onHeard={() => {}} onCommand={command} onNameOnly={nameOnly} />)
+    act(() => last().final('ora'))
+    expect(nameOnly).toHaveBeenCalledTimes(1)
+    expect(command).not.toHaveBeenCalled()
+  })
+
+  it('ignores a finished sentence that is not for it', () => {
+    const command = vi.fn()
+    const nameOnly = vi.fn()
+    render(<Harness active onHeard={() => {}} onCommand={command} onNameOnly={nameOnly} />)
+    act(() => last().final('do you want tea or a coffee'))
+    expect(command).not.toHaveBeenCalled()
+    expect(nameOnly).not.toHaveBeenCalled()
+  })
+
+  it('takes the next finished sentence as the request, without the name, after it asked "yes?"', () => {
+    const command = vi.fn()
+    render(<Harness active onHeard={() => {}} onCommand={command} />)
+    act(() => ask(8000))
+    act(() => last().final('add milk to my shopping list'))
+    expect(command).toHaveBeenCalledWith('add milk to my shopping list')
+    act(() => last().final('and then something else')) // the window closes after one request
+    expect(command).toHaveBeenCalledTimes(1)
+  })
+
+  it('stops taking sentences as requests once that time is over', () => {
+    const command = vi.fn()
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000)
+    render(<Harness active onHeard={() => {}} onCommand={command} />)
+    act(() => ask(8000))
+    now.mockReturnValue(1_000_000 + 9000)
+    act(() => last().final('add milk to my shopping list'))
+    expect(command).not.toHaveBeenCalled()
+  })
+
+  it('keeps the window open when the recogniser restarts, which it does while ORA speaks', () => {
+    vi.useFakeTimers()
+    const command = vi.fn()
+    render(<Harness active onHeard={() => {}} onCommand={command} />)
+    act(() => ask(8000))
+    act(() => last().finish())
+    act(() => { vi.advanceTimersByTime(1) })
+    expect(FakeRec.all).toHaveLength(2)
+    act(() => last().final('what is on today'))
+    expect(command).toHaveBeenCalledWith('what is on today')
+  })
+
+  it('does not take its own voice for the person: nothing is acted on while it is speaking', () => {
+    const command = vi.fn()
+    const heard = vi.fn()
+    render(<Harness active onHeard={heard} onCommand={command} />)
+    const speaking = vi.spyOn(voice, 'isSpeaking').mockReturnValue(true)
+    act(() => ask(8000))
+    act(() => last().final('hey ora you have two tasks today'))
+    expect(command).not.toHaveBeenCalled()
+    expect(heard).not.toHaveBeenCalled()
+    speaking.mockReturnValue(false)
+    act(() => last().final('hey ora what is on today'))
+    expect(command).toHaveBeenCalledTimes(1)
   })
 })

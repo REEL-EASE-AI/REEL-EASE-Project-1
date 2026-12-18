@@ -4,7 +4,7 @@ import { OraCard } from './OraCard'
 import { ProfileHeader } from './ProfileHeader'
 
 /**
- * Profile and settings on one page: who you are (the header), how you sign in (Account settings) and how TaskFlow reaches you
+ * Profile and settings on one page: who you are (the header), how you sign in (Account settings) and how Taskflo reaches you
  * (Notifications). ORA has settings of its own, one click away.
  */
 export function SettingsPage() {

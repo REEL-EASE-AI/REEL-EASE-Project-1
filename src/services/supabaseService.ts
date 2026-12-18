@@ -277,6 +277,10 @@ function dataFor(userId: string): DataService {
       if (res.error?.code === '23505') throw new ServiceError('That username is taken')
       return fromRow(ok(res, 'Could not save your settings') as SettingsRow)
     },
+    async sendFeedback(message, page) {
+      const { error } = await db().from('feedback').insert({ message, page })
+      if (error) fail(error, 'Your feedback could not be sent. Check your connection and try again')
+    },
     async deleteActivity(olderThanDays) {
       let q = db().from('ai_actions').delete().neq('status', 'proposed')
       if (olderThanDays) q = q.lt('created_at', new Date(Date.now() - olderThanDays * 86_400_000).toISOString())
@@ -292,4 +296,11 @@ export const supabaseBackend: Backend = {
   auth,
   data: dataFor,
   assistant: () => remoteAssistant(client()),
+  notify: {
+    // Asks the function that sends the emails whether it is deployed and has its email service. Any failure to get an answer is "no".
+    async emailReady() {
+      const { data, error } = await client().functions.invoke('send-reminders', { body: { op: 'status' } })
+      return !error && data?.configured === true
+    },
+  },
 }

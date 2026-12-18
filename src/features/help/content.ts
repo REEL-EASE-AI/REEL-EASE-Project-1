@@ -1,5 +1,5 @@
 /**
- * What the Help panel says. Everything here describes how TaskFlow really behaves, and the places it points to are real settings
+ * What the Help panel says. Everything here describes how Taskflo really behaves, and the places it points to are real settings
  * pages (a test checks that each one exists). Nothing promises a support desk, a status page or a community: there is none yet.
  */
 export interface Issue {
@@ -55,7 +55,7 @@ export const TOPICS: Topic[] = [
     issues: [
       {
         id: 'not-saved', question: 'A change did not save',
-        answer: ['TaskFlow shows a change as saved only after it has really been stored. When a save fails you get a message with the reason, and the control goes back to how it was. Check your connection, then try again.'],
+        answer: ['Taskflo shows a change as saved only after it has really been stored. When a save fails you get a message with the reason, and the control goes back to how it was. Check your connection, then try again.'],
       },
       {
         id: 'find', question: 'I cannot find a task',
@@ -67,7 +67,7 @@ export const TOPICS: Topic[] = [
       },
       {
         id: 'missing-demo', question: 'My tasks are missing on another device, or after clearing my browser', only: 'demo',
-        answer: ['This copy of TaskFlow is running in demo mode, so your tasks are kept only in this browser. They are not on other devices, and clearing the site’s data in the browser deletes them.'],
+        answer: ['This copy of Taskflo is running in demo mode, so your tasks are kept only in this browser. They are not on other devices, and clearing the site’s data in the browser deletes them.'],
       },
       {
         id: 'missing-online', question: 'My tasks are missing on another device', only: 'online',
@@ -77,30 +77,20 @@ export const TOPICS: Topic[] = [
   },
   {
     id: 'ora',
-    title: 'Asking ORA',
-    blurb: 'When it does not answer, or will not apply a change.',
+    title: 'Asking Taskflo AI (ORA)',
+    blurb: 'When it does not answer, or a change is not saved.',
     issues: [
       {
-        id: 'no-answer', question: 'ORA does not answer',
-        answer: ['ORA waits up to a minute and then tells you it has not answered. If the answer arrives late it still appears in the chat. Check your connection, then ask again.'],
-      },
-      {
-        id: 'paused', question: 'It says ORA is paused',
-        answer: ['While it is paused, ORA does not answer and does not apply anything, even something you approve. Turn off Pause ORA in Permissions & approvals.'],
-        link: { label: 'Open Permissions & approvals', to: `${SETTINGS}/permissions` },
-      },
-      {
-        id: 'suggest-only', question: 'Approve does nothing, or it says it can only suggest',
-        answer: ['At Level 1 (Suggest only) ORA never applies a change. Choose Level 2, where it asks about every change, or Level 3, in Permissions & approvals.'],
-        link: { label: 'Open Permissions & approvals', to: `${SETTINGS}/permissions` },
+        id: 'no-answer', question: 'Taskflo AI (ORA) does not answer',
+        answer: ['Taskflo AI (ORA) waits up to a minute and then tells you it has not answered. If the answer arrives late it still appears in the chat. Check your connection, then ask again.'],
       },
       {
         id: 'handled', question: 'It says a proposal was already handled',
-        answer: ['A proposal can be approved or dismissed once. If you did that already, perhaps in another tab, there is nothing more to do. If you still want the change, ask ORA again.'],
+        answer: ['A proposal can be approved or dismissed once. If you did that already, perhaps in another tab, there is nothing more to do. If you still want the change, ask Taskflo AI (ORA) again.'],
       },
       {
-        id: 'wrong', question: 'ORA got my request wrong',
-        answer: ['Press Dismiss: nothing is saved until you approve it. Then ask again with more detail. ORA does not guess a date or a time, so say them in your request.'],
+        id: 'wrong', question: 'Taskflo AI (ORA) got my request wrong',
+        answer: ['Press Dismiss: nothing is saved until you approve it. Then ask again with more detail. Taskflo AI (ORA) does not guess a date or a time, so say them in your request.'],
       },
       {
         id: 'old-chats', question: 'Where are my earlier chats?',
@@ -108,8 +98,8 @@ export const TOPICS: Topic[] = [
         link: { label: 'Open Conversation', to: `${SETTINGS}/conversation` },
       },
       {
-        id: 'basic', question: 'ORA only understands a few things', only: 'demo',
-        answer: ['In demo mode ORA is a basic helper on this device. It answers “What do I have today?”, “Which tasks are overdue?” and “What should I work on first?”, and drafts tasks from sentences like “Remind me to call Sandra on Friday”.'],
+        id: 'basic', question: 'Taskflo AI (ORA) only understands a few things', only: 'demo',
+        answer: ['In demo mode Taskflo AI (ORA) is a basic helper on this device. It answers “What do I have today?”, “Which tasks are overdue?” and “What should I work on first?”, and drafts tasks from sentences like “Remind me to call Sandra on Friday”.'],
       },
     ],
   },
@@ -119,8 +109,8 @@ export const TOPICS: Topic[] = [
     blurb: 'When it cannot hear you, or you cannot hear it.',
     issues: [
       {
-        id: 'name', question: 'ORA does not respond when I say its name',
-        answer: ['Respond when I say ORA is off until you turn it on. It listens only while TaskFlow is open in your browser, and it needs a browser with speech recognition, such as Chrome or Edge.'],
+        id: 'name', question: 'Taskflo AI (ORA) does not respond when I say its name',
+        answer: ['Respond when I say ORA is off until you turn it on. It listens only while Taskflo is open in your browser, and it needs a browser with speech recognition, such as Chrome or Edge.', 'Say its name and what you want in one go, or say the name alone and wait for it to say "Yes?". It answers out loud, at the volume set under Voice settings, if your browser can speak.'],
         link: { label: 'Open Voice & listening', to: `${SETTINGS}/voice` },
       },
       {
@@ -129,7 +119,7 @@ export const TOPICS: Topic[] = [
       },
       {
         id: 'mic-off', question: 'It says the microphone is switched off',
-        answer: ['Microphone on this device is a switch in Privacy & security. While it is off, ORA never touches the microphone on this computer, for its name, for dictation or for a test.'],
+        answer: ['Microphone on this device is a switch in Privacy & security. While it is off, Taskflo AI (ORA) never touches the microphone on this computer, for its name, for dictation or for a test.'],
         link: { label: 'Open Privacy & security', to: `${SETTINGS}/privacy` },
       },
       {
@@ -143,7 +133,7 @@ export const TOPICS: Topic[] = [
         link: { label: 'Open Voice recognition', to: `${SETTINGS}/recognition` },
       },
       {
-        id: 'silent', question: 'I cannot hear ORA’s replies',
+        id: 'silent', question: 'I cannot hear the replies from Taskflo AI (ORA)',
         answer: ['Read replies aloud is off until you turn it on. Then check Voice volume, and that your browser lists a voice to speak with. Both are in Voice & responses.'],
         link: { label: 'Open Voice & responses', to: `${SETTINGS}/responses` },
       },

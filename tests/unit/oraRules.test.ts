@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
-  AUTO_KINDS, DEFAULT_ORA, MAX_PRONUNCIATIONS, MAX_TERMS, blockedReason, CONTEXT_MESSAGES, decide, normaliseOra,
-  promptNotes, trimContext,
+  DEFAULT_ORA, MAX_PRONUNCIATIONS, MAX_TERMS, CONTEXT_MESSAGES, normaliseOra, promptNotes, trimContext,
 } from '../../supabase/functions/_shared/ora'
 import {
   DEFAULT_DEVICE, normaliseDevice, readOraDevice, writeOraDevice,
@@ -10,18 +9,17 @@ import { processDictation } from '../../src/features/ora/dictation'
 import { chunks, speakable } from '../../src/features/ora/voice'
 
 const ora = (patch: Record<string, unknown> = {}) => normaliseOra({ ...DEFAULT_ORA, ...patch })
-const auto = { rules: Object.fromEntries(AUTO_KINDS.map((k) => [k, 'auto'])) }
 
 describe('normaliseOra', () => {
   it('turns nothing, junk and the wrong types into the defaults', () => {
-    for (const bad of [undefined, null, 5, 'x', [], { level: 'high', paused: 'yes', style: 7 }]) {
+    for (const bad of [undefined, null, 5, 'x', [], { level: 'high', style: 7 }]) {
       expect(normaliseOra(bad)).toEqual(DEFAULT_ORA)
     }
   })
 
   it('keeps valid values and drops invalid ones one by one', () => {
-    const o = normaliseOra({ level: 3, style: 'friendly', length: 'huge', language: 'en-NG', sensitivity: 'high', paused: true })
-    expect(o).toMatchObject({ level: 3, style: 'friendly', length: 'balanced', language: 'en-NG', sensitivity: 'high', paused: true })
+    const o = normaliseOra({ style: 'friendly', length: 'huge', language: 'en-NG', sensitivity: 'high' })
+    expect(o).toMatchObject({ style: 'friendly', length: 'balanced', language: 'en-NG', sensitivity: 'high' })
   })
 
   it('refuses a language tag that is not one, so it cannot carry text into the model prompt', () => {
@@ -43,55 +41,16 @@ describe('normaliseOra', () => {
   })
 
   it('is idempotent', () => {
-    const once = normaliseOra({ level: 3, ...auto, vocabulary: ['Ada'] })
+    const once = normaliseOra({ style: 'concise', vocabulary: ['Ada'] })
     expect(normaliseOra(once)).toEqual(once)
-  })
-
-  it('does not share the default rules object, so changing one result cannot change the defaults', () => {
-    const a = normaliseOra(undefined)
-    a.rules.create_tasks = 'ask'
-    expect(normaliseOra(undefined).rules.create_tasks).toBe('auto')
   })
 })
 
-describe('decide: what may happen to a proposal', () => {
-  it('asks by default, and applies nothing on its own at level 2 even if every rule says auto', () => {
-    expect(decide(ora(), 'create_tasks')).toBe('ask')
-    expect(decide(ora({ level: 2, ...auto }), 'create_tasks')).toBe('ask')
-  })
-
-  it('applies on its own only at level 3, only for a kind whose rule says auto', () => {
-    expect(decide(ora({ level: 3 }), 'create_tasks')).toBe('auto') // default rule
-    expect(decide(ora({ level: 3 }), 'update_task')).toBe('ask') // default rule
-    expect(decide(ora({ level: 3, ...auto }), 'update_task')).toBe('auto')
-  })
-
-  it('never applies a deletion on its own, or anything it does not know', () => {
-    expect(decide(ora({ level: 3, ...auto }), 'delete_task')).toBe('ask')
-    expect(decide(ora({ level: 3, ...auto }), 'drop_database')).toBe('ask')
-    expect(decide(ora({ level: 3, ...auto }), '__proto__')).toBe('ask')
-    expect(decide(ora({ level: 3, rules: { delete_task: 'auto' } }), 'delete_task')).toBe('ask')
-  })
-
-  it('keeps a deletion from being automatic in two separate places: when settings are read, and when deciding', () => {
-    // 1. Reading settings drops a rule for anything that is not an automatic kind.
-    expect(Object.keys(normaliseOra({ level: 3, rules: { delete_task: 'auto' } }).rules)).not.toContain('delete_task')
-    // 2. Even settings that skipped that step (built by hand) do not make a deletion automatic.
-    const unchecked = { ...DEFAULT_ORA, level: 3 as const, rules: { ...DEFAULT_ORA.rules, delete_task: 'auto' } as never }
-    expect(decide(unchecked, 'delete_task')).toBe('ask')
-    expect(decide(unchecked, 'something_new')).toBe('ask')
-  })
-
-  it('blocks everything when paused or at level 1, whatever the rules say', () => {
-    for (const k of [...AUTO_KINDS, 'delete_task']) {
-      expect(decide(ora({ paused: true, level: 3, ...auto }), k)).toBe('blocked')
-      expect(decide(ora({ level: 1, ...auto }), k)).toBe('blocked')
-    }
-  })
-
-  it('explains why it blocked', () => {
-    expect(blockedReason(ora({ paused: true }))).toMatch(/paused/i)
-    expect(blockedReason(ora({ level: 1 }))).toMatch(/suggest only/i)
+describe('what ORA may do', () => {
+  it('is not a setting: an older save that said to apply by itself, to suggest only, or to pause, is ignored', () => {
+    const old = normaliseOra({ ...DEFAULT_ORA, level: 3, rules: { create_tasks: 'auto', delete_task: 'auto' }, paused: true })
+    for (const gone of ['level', 'rules', 'paused']) expect(old).not.toHaveProperty(gone)
+    expect(old).toEqual(DEFAULT_ORA)
   })
 })
 
@@ -137,7 +96,7 @@ describe('promptNotes', () => {
     expect(n).toContain('Ada; Okonkwo')
   })
   it('says nothing about permissions: those are decided in code', () => {
-    expect(promptNotes(ora({ level: 3, ...auto }))).not.toMatch(/permission|autonom|approve|auto/i)
+    expect(promptNotes(ora({ style: 'concise', length: 'short' }))).not.toMatch(/permission|autonom|approve|auto/i)
   })
 })
 

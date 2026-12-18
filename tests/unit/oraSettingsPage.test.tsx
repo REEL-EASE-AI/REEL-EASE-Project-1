@@ -63,7 +63,7 @@ async function open(path = '/app/settings/ora', seed?: (userId: string) => void)
       </DataProvider></AuthProvider>
     </MemoryRouter>,
   )
-  await screen.findByRole('heading', { name: 'ORA settings' }, { timeout: 4000 })
+  await screen.findByRole('heading', { name: 'Taskflo AI (ORA) settings' }, { timeout: 4000 })
   await screen.findByTestId('ready', {}, { timeout: 4000 })
   return me
 }
@@ -80,22 +80,26 @@ afterEach(() => {
 })
 
 describe('the sections', () => {
-  it('opens Voice & listening at the bare address, with six sections, and no Overview, AI engine, Command execution, Advanced or Activity & logs', async () => {
+  it('opens Voice & listening at the bare address, with five sections, and no Overview, AI engine, Command execution, Pause & stop, Advanced or Activity & logs', async () => {
     await open('/app/settings/ora')
     expect(screen.getByRole('region', { name: 'Voice & listening' })).toBeInTheDocument()
-    const nav = screen.getByRole('navigation', { name: 'ORA settings sections' })
+    const nav = screen.getByRole('navigation', { name: 'Taskflo AI (ORA) settings sections' })
     expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual([
-      'Voice & listening', 'Voice recognition', 'Voice & responses', 'Conversation', 'Permissions & approvals',
-      'Privacy & security',
+      'Voice & listening', 'Voice recognition', 'Voice & responses', 'Conversation', 'Privacy & security',
     ])
     expect(within(nav).queryByRole('link', { name: 'Overview' })).not.toBeInTheDocument()
-    for (const gone of ['AI engine', 'Command execution', 'Advanced', 'Activity & logs']) expect(within(nav).queryByRole('link', { name: gone })).not.toBeInTheDocument()
+    for (const gone of ['AI engine', 'Command execution', 'Permissions & approvals', 'Pause & stop', 'Advanced', 'Activity & logs']) expect(within(nav).queryByRole('link', { name: gone })).not.toBeInTheDocument()
     expect(within(nav).getByRole('link', { name: 'Voice & listening' })).toHaveAttribute('aria-current', 'page')
   })
 
-  it('sends an address that is not a section to the first section', async () => {
+  it('sends an address that is not a section to the first section, including the one that used to hold Permissions and Pause', async () => {
     await open('/app/settings/ora/nothing-here')
     expect(screen.getByRole('region', { name: 'Voice & listening' })).toBeInTheDocument()
+    cleanup()
+    await open('/app/settings/ora/permissions')
+    expect(screen.getByRole('region', { name: 'Voice & listening' })).toBeInTheDocument()
+    expect(screen.queryByRole('switch', { name: /Pause/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Stop everything' })).not.toBeInTheDocument()
   })
 
   it('sends the addresses of the sections that were taken out to the first section too', async () => {
@@ -111,7 +115,7 @@ describe('the sections', () => {
   it('has none of the things that were taken out of Voice & listening', async () => {
     await open('/app/settings/ora/voice')
     for (const gone of [/Push to talk/, /Listening in the background/, /Choosing a microphone/, /Voice authentication/, /Outline stays out/, /microphone mark/i,
-      /How ORA is called/, /Check that the browser lets TaskFlow use it/, /The name is fixed/, /Listening is not recording/, /Continuous listening/]) {
+      /How ORA is called/, /Check that the browser lets Taskflo use it/, /The name is fixed/, /Listening is not recording/, /Continuous listening/]) {
       expect(screen.queryByText(gone)).not.toBeInTheDocument()
     }
     expect(screen.queryByRole('heading', { name: 'Listening' })).not.toBeInTheDocument()
@@ -123,7 +127,7 @@ describe('the sections', () => {
   it('does not label rows with where they are kept (This device, Your account) in any section', async () => {
     const user = userEvent.setup()
     await open('/app/settings/ora/voice')
-    const nav = screen.getByRole('navigation', { name: 'ORA settings sections' })
+    const nav = screen.getByRole('navigation', { name: 'Taskflo AI (ORA) settings sections' })
     for (const link of within(nav).getAllByRole('link')) {
       await user.click(link)
       expect(screen.queryByText('This device')).not.toBeInTheDocument()
@@ -153,11 +157,11 @@ describe('Respond when I say ORA', () => {
     expect(screen.getByText(/cannot listen for speech/)).toBeInTheDocument()
   })
 
-  it('explains itself in two short sentences, and says nothing is recorded', async () => {
+  it('explains itself in a few short sentences, and says no audio is recorded', async () => {
     await open('/app/settings/ora/voice')
     expect(screen.getByText(/Off until you turn it on\./)).toBeInTheDocument()
     const hint = screen.getByText(/Off until you turn it on\./).closest('p')!
-    expect(hint).toHaveTextContent("Off until you turn it on. Listens only while TaskFlow is open, using your browser's speech recognition. Nothing is recorded.")
+    expect(hint).toHaveTextContent("Off until you turn it on. Listens only while Taskflo is open, using your browser's speech recognition. Say its name and what you want, and it answers out loud. No audio is recorded.")
   })
 
   it('only ever says "Listening. Say ORA.", and never writes out what was said', async () => {
@@ -201,7 +205,7 @@ describe('Conversation', () => {
       archiveChat(id, 'tab', earlier, 2000)
       saveChat(id, 'tab', said)
     })
-    const list = screen.getByRole('list', { name: 'Your conversations with ORA' })
+    const list = screen.getByRole('list', { name: 'Your conversations with Taskflo AI (ORA)' })
     const rows = within(list).getAllByRole('button', { expanded: false }) // the titles; each also has a delete button
     expect(rows.map((r) => r.textContent)).toEqual(['What is on today', 'Plan my week please', 'So when I say do this do that do this…'])
     expect(screen.queryByText('You have a dentist visit at 3pm.')).not.toBeInTheDocument() // nothing is opened until asked
@@ -242,7 +246,7 @@ describe('Conversation', () => {
     await user.click(screen.getByRole('button', { name: 'Delete conversation' }))
     expect(screen.queryByRole('button', { name: 'Plan my week please' })).not.toBeInTheDocument()
     expect(screen.queryByText('Here is a plan.')).not.toBeInTheDocument()
-    const list = screen.getByRole('list', { name: 'Your conversations with ORA' })
+    const list = screen.getByRole('list', { name: 'Your conversations with Taskflo AI (ORA)' })
     expect(within(list).getAllByRole('button', { expanded: false }).map((r) => r.textContent)).toEqual(['What is on today', 'So when I say do this do that do this…'])
     expect(loadHistory(me.id, 'tab').map((p) => p.id)).toEqual(['o1'])
     expect(loadChat(me.id, 'tab', 0)).toHaveLength(3)
@@ -269,7 +273,7 @@ describe('Conversation', () => {
     expect(await screen.findByRole('button', { name: 'What is on today' })).toBeInTheDocument()
     act(() => { archiveChat(me.id, 'tab', said.slice(0, 1)); saveChat(me.id, 'tab', []) }) // New chat: the one in progress moves down, nothing is lost
     expect(await screen.findByRole('button', { name: 'What is on today' })).toBeInTheDocument()
-    expect(within(screen.getByRole('list', { name: 'Your conversations with ORA' })).getAllByRole('button', { expanded: false })).toHaveLength(1) // moved, not listed twice
+    expect(within(screen.getByRole('list', { name: 'Your conversations with Taskflo AI (ORA)' })).getAllByRole('button', { expanded: false })).toHaveLength(1) // moved, not listed twice
     act(() => { clearChat(me.id) })
     expect(await screen.findByText('No conversation kept yet.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'What is on today' })).not.toBeInTheDocument()
@@ -314,79 +318,16 @@ describe('saving', () => {
   })
 })
 
-describe('permissions', () => {
-  it('has no approvals card, no expiry and no lists of promises or refusals: only the level and the rules', async () => {
-    await open('/app/settings/ora/permissions')
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['How much it may do on its own', 'Changes it may apply by itself', 'Pause and emergency stop'])
-    for (const gone of [/How changes are carried out/, /Latest commands/, /Parallel execution/, /Automatic retries/, /Task priorities/, /One at a time, each when you approve/]) {
-      expect(screen.queryByText(gone)).not.toBeInTheDocument()
+describe('what ORA may do', () => {
+  it('is not a setting anywhere: no level to choose, no rules for applying by itself, no pause and no emergency stop', async () => {
+    for (const id of ['voice', 'recognition', 'responses', 'conversation', 'privacy']) {
+      await open(`/app/settings/ora/${id}`)
+      expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+      for (const gone of [/Level [123]/, /Suggest only/, /Conditional autonomy/, /apply by itself/i, /Pause ORA/, /Emergency stop/, /Stop everything/]) {
+        expect(screen.queryByText(gone)).not.toBeInTheDocument()
+      }
+      cleanup()
     }
-    for (const gone of [/Approvals/, /Unanswered approvals expire after/, /Waiting for you now/, /Always true/, /It can never/, /Send email or messages/, /See anyone else/, /A proposal can be approved once/, /cannot be edited after it is made/]) {
-      expect(screen.queryByText(gone)).not.toBeInTheDocument()
-    }
-  })
-
-  it('starts at Level 2, never offers Level 4, and keeps the per-kind rules off until Level 3', async () => {
-    await open('/app/settings/ora/permissions')
-    expect(screen.getByRole('radio', { name: /Level 2/ })).toBeChecked()
-    expect(screen.getByRole('radio', { name: /Level 4/ })).toBeDisabled()
-    const rules = screen.getByRole('region', { name: 'Changes it may apply by itself' })
-    const selects = within(rules).getAllByRole('combobox')
-    expect(selects.length).toBeGreaterThan(0)
-    for (const s of selects) expect(s).toBeDisabled()
-    expect(within(rules).getByText('Always asks')).toBeInTheDocument() // deleting
-  })
-
-  it('asks before Level 3: "Not now" changes nothing, "Turn on Level 3" saves it and unlocks the rules', async () => {
-    const user = userEvent.setup()
-    const me = await open('/app/settings/ora/permissions')
-    await user.click(screen.getByRole('radio', { name: /Level 3/ }))
-    const dialog = screen.getByRole('dialog')
-    expect(within(dialog).getByText('Let it apply some changes by itself?')).toBeInTheDocument()
-    await user.click(within(dialog).getByRole('button', { name: 'Not now' }))
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: /Level 2/ })).toBeChecked()
-    expect((await stored(me.id)).ora).toBeUndefined()
-
-    await user.click(screen.getByRole('radio', { name: /Level 3/ }))
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Turn on Level 3' }))
-    expect(await screen.findByText('Saved')).toBeInTheDocument()
-    expect(screen.getByRole('radio', { name: /Level 3/ })).toBeChecked()
-    expect((await stored(me.id)).ora?.level).toBe(3)
-    const rules = screen.getByRole('region', { name: 'Changes it may apply by itself' })
-    for (const s of within(rules).getAllByRole('combobox')) expect(s).toBeEnabled()
-    expect(within(rules).getByText('Always asks')).toBeInTheDocument() // deleting still always asks
-  })
-})
-
-describe('pause and emergency stop', () => {
-  it('pauses and resumes, saved on the account', async () => {
-    const user = userEvent.setup()
-    const me = await open('/app/settings/ora/permissions')
-    await user.click(screen.getByRole('switch', { name: 'Pause ORA' }))
-    expect(await screen.findByText('Saved')).toBeInTheDocument()
-    expect((await stored(me.id)).ora?.paused).toBe(true)
-    await user.click(screen.getByRole('switch', { name: 'Pause ORA' }))
-    await waitFor(async () => expect((await stored(me.id)).ora?.paused).toBe(false))
-  })
-
-  it('stops everything only after a confirmation: pauses, and rejects what was waiting for approval', async () => {
-    const user = userEvent.setup()
-    const waiting = action({ summary: 'Add two tasks' })
-    const done = action({ summary: 'Mark one done', status: 'applied' })
-    const me = await open('/app/settings/ora/permissions', (id) => { demoActions(id).add(done); demoActions(id).add(waiting) })
-    await user.click(screen.getByRole('button', { name: 'Stop everything' }))
-    const dialog = screen.getByRole('dialog')
-    expect(within(dialog).getByText('Stop everything now?')).toBeInTheDocument()
-    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
-    expect(demoActions(me.id).get(waiting.id)?.status).toBe('proposed') // cancelled: nothing happened
-    expect((await stored(me.id)).ora?.paused).toBeFalsy()
-
-    await user.click(screen.getByRole('button', { name: 'Stop everything' }))
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Stop everything' }))
-    await waitFor(() => expect(demoActions(me.id).get(waiting.id)?.status).toBe('rejected'))
-    expect(demoActions(me.id).get(done.id)?.status).toBe('applied') // what was already done stays done
-    expect((await stored(me.id)).ora?.paused).toBe(true)
   })
 })
 
@@ -474,5 +415,67 @@ describe('voice knobs', () => {
     await open('/app/settings/ora/responses')
     for (const s of screen.getAllByRole('slider')) expect(s).toHaveAttribute('aria-disabled', 'true')
     expect(screen.getByText(/cannot speak text aloud/)).toBeInTheDocument()
+  })
+})
+
+describe('Privacy & security', () => {
+  const FULL = 'Taskflo AI (ORA)'
+  const page = () => screen.getByRole('region', { name: 'Privacy & security' }) // the page itself: the settings page labels each section
+
+  it('is the privacy statement: an introduction, six numbered parts in order, and the commitment that closes it', async () => {
+    await open('/app/settings/ora/privacy')
+    expect(within(page()).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      'Privacy & security', '1. Data Privacy', `2. ${FULL} Voice Privacy`, `3. ${FULL} Permissions`, '4. Account Security', '5. Data Protection', '6. User Control', 'Our privacy commitment',
+    ])
+    expect(page()).toHaveTextContent(`Taskflo is committed to protecting user information, maintaining data privacy and ensuring secure interactions across the platform. ${FULL}, your AI assistant, operates only within the permissions you give it`)
+    const closing = screen.getByRole('region', { name: 'Our privacy commitment' })
+    expect(closing).toHaveTextContent(`At Taskflo, we believe intelligent assistance should never compromise personal privacy. ${FULL} is designed to work for you, not independently of your control.`)
+    expect(closing).toHaveTextContent('Your data. Your permissions. Your control.')
+    expect(within(screen.getByRole('region', { name: '1. Data Privacy' })).getAllByRole('listitem')).toHaveLength(4)
+    expect(within(screen.getByRole('region', { name: '3. ' + FULL + ' Permissions' })).getAllByRole('listitem')).toHaveLength(5)
+  })
+
+  it('uses the new names, and never the old one or the assistant\'s short name on its own', async () => {
+    await open('/app/settings/ora/privacy')
+    const text = page().textContent!.replaceAll(FULL, '')
+    expect(page().textContent).not.toMatch(/TaskFlo/) // "Taskflo" is right; "TaskFlo" and "TaskFlow" are not
+    expect(text).not.toMatch(/\bORA\b/)
+    expect(text).toContain('Taskflo')
+  })
+
+  it('does not promise what the app does not have', async () => {
+    await open('/app/settings/ora/privacy')
+    const text = page().textContent!
+    for (const claim of [/two-factor|2FA/i, /suspicious/i, /active sessions?|device management|connected devices/i, /digital twin/i, /review and revoke|manage .* permissions/i,
+      /disconnect connected/i, /manage or delete their voice history/i, /encryption of sensitive/i, /not available/i]) {
+      expect(text).not.toMatch(claim)
+    }
+    // what it says instead is what is true
+    expect(text).toContain('No voice history is kept, because audio is never recorded.')
+    expect(text).toContain('There are no standing permissions to revoke.')
+  })
+
+  it('keeps every control the statement relies on, each under the part that speaks of it', async () => {
+    await open('/app/settings/ora/privacy')
+    const voice = within(screen.getByRole('region', { name: `2. ${FULL} Voice Privacy` }))
+    expect(voice.getByRole('switch', { name: 'Microphone on this device' })).toBeInTheDocument()
+    expect(voice.getByText('Browser permission')).toBeInTheDocument()
+    const protection = within(screen.getByRole('region', { name: '5. Data Protection' }))
+    expect(protection.getAllByRole('combobox').map((c) => c.getAttribute('aria-label') ?? c.id)).toHaveLength(3)
+    for (const name of ['Keep the conversation', 'End the conversation after being idle for', 'Delete activity automatically after']) {
+      expect(protection.getByRole('combobox', { name })).toBeInTheDocument()
+    }
+    const control = within(screen.getByRole('region', { name: '6. User Control' }))
+    for (const name of ['Delete conversations', 'Delete activity', 'Download']) expect(control.getByRole('button', { name })).toBeInTheDocument()
+    expect(control.getAllByRole('link', { name: 'Settings' }).every((a) => a.getAttribute('href') === '/app/settings')).toBe(true)
+  })
+
+  it('has the closing sentences of the owner\'s text word for word where they are true, and keeps the page free of secondary hints', async () => {
+    await open('/app/settings/ora/privacy')
+    for (const line of ['Personal information is kept private and protected.', 'User data is only accessed for authorised purposes.', 'Sensitive actions require your confirmation',
+      'Unauthorised actions are restricted.', 'Clear your conversation and activity history.']) {
+      expect(page()).toHaveTextContent(line)
+    }
+    expect(page().querySelectorAll('.meta')).toHaveLength(2) // the one warning on "Keep the conversation", and the entry count on the activity log
   })
 })

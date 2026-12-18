@@ -7,6 +7,7 @@ import { CODE_LENGTH, ServiceError } from './types'
 import { TERMS_VERSION } from '../lib/terms'
 import { checkListName, checkTaskText } from '../lib/validation'
 import { localAssistant } from './assistantLocal'
+import { withDemoModel } from './assistantDemoAi'
 
 /**
  * Demo mode: everything lives in this browser's localStorage so the app can be tried
@@ -252,7 +253,7 @@ const auth: AuthService = {
   async signInWithProvider(provider) {
     // There is no server here to talk to Google, GitHub or Discord, and pretending would be a lie.
     const name = { google: 'Google', github: 'GitHub', discord: 'Discord' }[provider]
-    throw new ServiceError(`Signing in with ${name} needs the online version of TaskFlow (Supabase). In demo mode, use your email and password or the demo account.`)
+    throw new ServiceError(`Signing in with ${name} needs the online version of Taskflo (Supabase). In demo mode, use your email and password or the demo account.`)
   },
   async logout() {
     localStorage.removeItem(SESSION_KEY)
@@ -457,6 +458,16 @@ export function demoData(userId: string): DataService {
         return s.settings
       })
     },
+    async sendFeedback(message, page) {
+      const key = `taskflow.demo.feedback.${userId}`
+      let kept: unknown[] = []
+      try { kept = JSON.parse(localStorage.getItem(key) ?? '[]') as unknown[] } catch { /* damaged: start again */ }
+      try {
+        localStorage.setItem(key, JSON.stringify([...kept, { message, page, created_at: nowIso() }]))
+      } catch {
+        throw new Error('Could not save: browser storage is full or blocked')
+      }
+    },
     async deleteActivity(olderThanDays) {
       return mutate((s) => {
         const cutoff = olderThanDays ? Date.now() - olderThanDays * 86_400_000 : Infinity
@@ -497,5 +508,10 @@ export const demoBackend: Backend = {
   mode: 'demo',
   auth,
   data: demoData,
-  assistant: (userId) => localAssistant(userId, demoData(userId), demoActions(userId)),
+  assistant: (userId) => {
+    const store = demoActions(userId)
+    return withDemoModel(localAssistant(userId, demoData(userId), store), store)
+  },
+  // There is no server here to send an email, and saying otherwise would be a lie.
+  notify: { emailReady: async () => false },
 }

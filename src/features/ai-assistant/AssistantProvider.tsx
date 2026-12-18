@@ -12,14 +12,16 @@ import { useCallRing } from './useCallRing'
 import { TWIN } from './twin'
 import { WAKE_NAMES } from '../../lib/wakeWord'
 import { setWakeOn, useWakeOn, useWakeStatus, useWakeWord } from './wake'
-import { SENSITIVITY_BARS, useOraAccount, useOraDevice } from '../ora/oraSettings'
-import { playCue } from '../ora/voice'
+import { SENSITIVITY_BARS, spokenLang, useOraAccount, useOraDevice } from '../ora/oraSettings'
+import { playCue, speak, useSpeaking } from '../ora/voice'
 import { normalisePreferences } from '../../lib/preferences'
 
 interface AssistantUi {
   isOpen: boolean
   open(prompt?: string): void
   close(): void
+  /** Something the person said aloud after calling ORA by name. The chat answers it, out loud, whether it is open or not. */
+  say(text: string): void
 }
 
 const Ctx = createContext<AssistantUi | null>(null)
@@ -34,14 +36,16 @@ export function useAssistantUi(): AssistantUi {
 export function AssistantProvider({ children }: { children: ReactNode }) {
   const [isOpen, setOpen] = useState(false)
   const [prompt, setPrompt] = useState<string | null>(null)
+  const [voice, setVoice] = useState<{ text: string; n: number } | null>(null)
   const open = useCallback((p?: string) => { if (p) setPrompt(p); setOpen(true) }, [])
   const close = useCallback(() => setOpen(false), [])
-  const value = useMemo(() => ({ isOpen, open, close }), [isOpen, open, close])
+  const say = useCallback((text: string) => setVoice((v) => ({ text, n: (v?.n ?? 0) + 1 })), [])
+  const value = useMemo(() => ({ isOpen, open, close, say }), [isOpen, open, close, say])
 
   return (
     <Ctx.Provider value={value}>
       {children}
-      <Bubble pendingPrompt={prompt} clearPrompt={() => setPrompt(null)} />
+      <Bubble pendingPrompt={prompt} clearPrompt={() => setPrompt(null)} voice={voice} clearVoice={() => setVoice(null)} />
     </Ctx.Provider>
   )
 }
@@ -153,9 +157,16 @@ function useDraggableSpot(button: RefObject<HTMLButtonElement>) {
   return { spot, dragging, handlers, swallowClick }
 }
 
-function Bubble({ pendingPrompt, clearPrompt }: { pendingPrompt: string | null; clearPrompt: () => void }) {
+/** What it says when called by name and nothing more was said. It does not say its own name: the microphone would take that for being called again. */
+const ACK = "Yes? I'm listening."
+/** How long, after saying that, it waits for the request. */
+const ASK_MS = 8000
+/** The listening stays off for this long after it stops speaking, so the end of its own voice is not heard as the person's. */
+const HUSH_MS = 700
+
+function Bubble({ pendingPrompt, clearPrompt, voice, clearVoice }: { pendingPrompt: string | null; clearPrompt: () => void; voice: { text: string; n: number } | null; clearVoice: () => void }) {
   const { user, loading, holding } = useAuth()
-  const { isOpen, close, open } = useAssistantUi()
+  const { isOpen, close, open, say } = useAssistantUi()
   const { pathname } = useLocation()
   const inApp = pathname.startsWith('/app')
   const fab = useRef<HTMLButtonElement>(null)
@@ -171,10 +182,10 @@ function Bubble({ pendingPrompt, clearPrompt }: { pendingPrompt: string | null; 
   // voice. It never opens the chat: that only happens when the person presses the button.
   const [wakeOn] = useWakeOn(user?.id)
   const visible = usePageVisible()
-  // ORA's own settings (Settings, ORA) come first: the microphone switch for this device and the pause switch stop all of it.
+  // ORA's own settings (Settings, ORA) come first: the microphone switch for this device stops all of it.
   const account = useOraAccount()
   const [device] = useOraDevice()
-  const allowed = device.micAllowed && !account.paused
+  const allowed = device.micAllowed
   const listening = wakeOn && allowed && Boolean(user) && !holding && !isOpen && visible
   const wakeStatus = useWakeStatus()
   // The microphone is read from the moment the browser confirms it is listening, so the room is already known when the name
@@ -184,14 +195,22 @@ function Bubble({ pendingPrompt, clearPrompt }: { pendingPrompt: string | null; 
     noiseReduction: account.noiseReduction,
     echoCancellation: account.echoCancellation,
   })
-  useWakeWord({
-    active: listening,
+  // While it is speaking, and for a moment after, the microphone is not listening: it must not hear itself.
+  const talking = useLinger(useSpeaking(), HUSH_MS)
+  const asking = useRef<(ms: number) => void>(() => {})
+  const wake = useWakeWord({
+    active: listening && !talking,
     names: WAKE_NAMES,
     lang: account.language,
     onHeard: () => { ring.call(); if (device.soundEffects) playCue('start', device.volume) },
     onSpeech: ring.heard,
+    // Only the name was said: it answers out loud, then waits a few seconds for what the person wants.
+    onNameOnly: () => { if (!speak(ACK, device, spokenLang(account), () => asking.current(ASK_MS))) asking.current(ASK_MS) },
+    // The name and a request in one breath, or the request after it was answered: the chat deals with it and speaks the answer.
+    onCommand: say,
     onBlocked: () => { if (user) setWakeOn(user.id, false) },
   })
+  asking.current = wake.listenForCommand
   // Anything that stops the listening (the chat opening, the tab going to the background, signing out) ends the call with it,
   // so it is not left showing.
   const { stop: endCall } = ring
@@ -201,7 +220,7 @@ function Bubble({ pendingPrompt, clearPrompt }: { pendingPrompt: string | null; 
   // The microphone is on whenever it is really listening for its name, and the button always says so.
   const micOn = listening && wakeStatus === 'listening'
 
-  // Activity older than the chosen number of days is deleted when TaskFlow opens and when the choice changes: from the database
+  // Activity older than the chosen number of days is deleted when Taskflo opens and when the choice changes: from the database
   // itself, not only the part of it this page has loaded.
   const store = useStore()
   const swept = useRef('')
@@ -249,7 +268,7 @@ function Bubble({ pendingPrompt, clearPrompt }: { pendingPrompt: string | null; 
           !box && 'sm:right-6 sm:h-[min(640px,calc(100vh-180px))] sm:w-[400px]',
           !box && panelPos,
         )}>
-        <ChatPanel open={isOpen} onClose={close} pendingPrompt={pendingPrompt} clearPrompt={clearPrompt} key={user.id} />
+        <ChatPanel open={isOpen} onClose={close} pendingPrompt={pendingPrompt} clearPrompt={clearPrompt} voice={voice} clearVoice={clearVoice} key={user.id} />
       </section>
 
       <button ref={fab} onClick={() => { if (swallowClick.current) return; if (isOpen) close(); else open() }} {...handlers}
