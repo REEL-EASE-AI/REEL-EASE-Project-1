@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Pencil, Trash2 } from 'lucide-react'
+import { useAuth } from '../../app/AuthProvider'
 import { useStore } from '../../app/DataProvider'
 import { Button } from '../../components/ui/Button'
 import { Checkbox } from '../../components/ui/Checkbox'
@@ -11,6 +12,7 @@ import { formatDMY, formatTime, fromLocalInput, hasTimeOfDay, lateLabel, toLocal
 import { useNow } from '../../hooks/useNow'
 import { checkTaskText, TASK_TEXT_MAX } from '../../lib/validation'
 import type { Priority, Task } from '../../types'
+import { recordDeleted } from './taskHistory'
 
 const TH = 'px-3 py-2.5 text-left text-[12px] font-medium text-ink3'
 
@@ -37,6 +39,7 @@ export function TasksTable({ tasks }: { tasks: Task[] }) {
 }
 
 function TaskTableRow({ task, now }: { task: Task; now: number }) {
+  const { user } = useAuth()
   const { lists, updateTask, deleteTask } = useStore()
   const [editing, setEditing] = useState(false)
   const [text, setText] = useState(task.text)
@@ -135,7 +138,10 @@ function TaskTableRow({ task, now }: { task: Task; now: number }) {
         {confirming && (
           <ConfirmDialog title="Delete this task?" confirmLabel="Delete task" busy={del.busy} error={del.error}
             body={<>“{task.text}” will be removed for good.</>} onClose={() => setConfirming(false)}
-            onConfirm={async () => { const ok = await del.run(async () => { await deleteTask(task.id); return true }); if (ok) setConfirming(false) }} />
+            onConfirm={async () => {
+              const ok = await del.run(async () => { await deleteTask(task.id); return true })
+              if (ok) { if (user) recordDeleted(user.id, [{ id: task.id, text: task.text, list: listName }]); setConfirming(false) }
+            }} />
         )}
       </td>
     </tr>

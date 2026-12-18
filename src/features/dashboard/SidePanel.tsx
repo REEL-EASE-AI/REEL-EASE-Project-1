@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { useStore } from '../../app/DataProvider'
 import { Button } from '../../components/ui/Button'
@@ -6,14 +7,15 @@ import { Dialog } from '../../components/ui/Dialog'
 import { Notice } from '../../components/ui/Notice'
 import { useAction } from '../../hooks/useAction'
 import { listNameOf } from '../../lib/briefing'
-import { formatDay, formatDue, formatTime, fromLocalInput, isOverdue, longDate, nextFullHour, sameDay, toLocalInput } from '../../lib/dates'
+import { formatDay, formatDue, formatTime, fromLocalInput, isOverdue, nextFullHour, toLocalInput } from '../../lib/dates'
+import { panelTasks, tickedAt, visibleUntil } from './todayTasks'
 import { checkTaskText, TASK_TEXT_MAX } from '../../lib/validation'
 import { cn } from '../../lib/cn'
 import { TWIN } from '../ai-assistant/twin'
 import type { Task } from '../../types'
 
 type Tab = 'today' | 'activity'
-const TABS: Array<[Tab, string]> = [['today', "Today's Task"], ['activity', 'Last Activity']]
+const TABS: Array<[Tab, string]> = [['today', 'Your Tasks'], ['activity', 'Last Activity']]
 
 export function SidePanel() {
   const [tab, setTab] = useState<Tab>('today')
@@ -26,7 +28,7 @@ export function SidePanel() {
               tab === id ? 'border-ink font-semibold text-ink' : 'border-transparent text-ink3 hover:text-ink')}>{label}</button>
         ))}
       </div>
-      <div role="tabpanel" className="slim-scroll min-h-0 flex-1 overflow-y-auto p-5 lg:p-6">
+      <div role="tabpanel" className="rail-scroll min-h-0 flex-1 overflow-y-auto p-5 lg:p-6">
         {tab === 'today' && <TodayTasks />}
         {tab === 'activity' && <Activity />}
       </div>
@@ -34,25 +36,20 @@ export function SidePanel() {
   )
 }
 
-/** A task you tick off stays in the panel for this long, then slips away (it is still in My Tasks). */
-const DONE_STAYS_MS = 60_000
-/** When each task was ticked in this browser. Module level so it survives switching tabs or pages. */
-const tickedAt = new Map<string, number>()
-const visibleUntil = (t: Task) => (tickedAt.get(t.id) ?? (t.completed_at ? new Date(t.completed_at).getTime() : 0)) + DONE_STAYS_MS
-
 function TodayTasks() {
   const { tasks, lists, updateTask } = useStore()
-  const [filter, setFilter] = useState<'all' | 'open' | 'closed'>('all')
+  const [filter, setFilter] = useState<'all' | 'list' | 'closed'>('all')
   const [adding, setAdding] = useState(false)
   const [tick, setTick] = useState(0) // bumped when a completed card is due to go
   const act = useAction()
-  const now = new Date()
 
-  const todays = useMemo(() => tasks.filter((t) => {
-    if (t.is_completed) return visibleUntil(t) > Date.now()
-    return !!t.due_at && (sameDay(new Date(t.due_at), now) || isOverdue(t.due_at, now))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }).sort((a, b) => (a.due_at ?? '').localeCompare(b.due_at ?? '')), [tasks, tick])
+  const todays = useMemo(() => panelTasks(tasks, new Date()), [tasks, tick])
+
+  // The page may stay open past midnight: look again every minute, so the new day's tasks are there and "overdue" is up to date.
+  useEffect(() => {
+    const id = window.setInterval(() => setTick((n) => n + 1), 60_000)
+    return () => window.clearInterval(id)
+  }, [])
 
   // Wake up when the next completed card is due to disappear.
   useEffect(() => {
@@ -71,24 +68,19 @@ function TodayTasks() {
     })
   }
 
-  const open = todays.filter((t) => !t.is_completed).length
-  const closed = todays.length - open
-  const shown = todays.filter((t) => filter === 'all' || (filter === 'open' ? !t.is_completed : t.is_completed))
+  const closed = todays.filter((t) => t.is_completed).length
+  const shown = todays.filter((t) => filter !== 'closed' || t.is_completed)
 
   return (
     <div>
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-[20px] font-semibold leading-7">Today's Task</h2>
-          <p className="meta">{longDate(now)}</p>
-        </div>
+      <div className="flex justify-end">
         <button onClick={() => setAdding(true)} className="inline-flex h-9 items-center gap-1.5 rounded-control bg-accent/12 px-3 text-[13px] font-semibold text-accent transition-colors duration-150 ease-calm hover:bg-accent/20">
           <Plus size={14} strokeWidth={1.75} aria-hidden="true" />New Task
         </button>
       </div>
 
       <div className="mt-5 flex gap-4 text-[13px]" role="group" aria-label="Filter">
-        {([['all', 'All', todays.length], ['open', 'Open', open], ['closed', 'Closed', closed]] as const).map(([id, label, n]) => (
+        {([['all', 'All', todays.length], ['list', 'List', lists.length], ['closed', 'Closed', closed]] as const).map(([id, label, n]) => (
           <button key={id} aria-pressed={filter === id} onClick={() => setFilter(id)}
             className={cn('inline-flex items-center gap-1.5 transition-colors duration-150 ease-calm', filter === id ? 'font-semibold text-accent' : 'text-ink3 hover:text-ink')}>
             {label}<span className={cn('tnum rounded-full px-1.5 text-[11px] leading-4', filter === id ? 'bg-accent text-white' : 'bg-raised')}>{n}</span>
@@ -98,9 +90,9 @@ function TodayTasks() {
 
       {act.error && <div className="mt-3"><Notice tone="error">{act.error}</Notice></div>}
 
-      {shown.length === 0 ? (
+      {filter === 'list' ? <ListsAvailable /> : shown.length === 0 ? (
         <p className="mt-6 rounded-card border border-dashed border-line px-4 py-8 text-center text-ink2">
-          {todays.length === 0 ? 'Nothing due today. Use New Task to add something.' : `No ${filter} tasks.`}
+          {todays.length > 0 ? 'No closed tasks.' : 'No open tasks. Use New Task to add something.'}
         </p>
       ) : (
         <ul className="mt-4 space-y-3">
@@ -109,6 +101,27 @@ function TodayTasks() {
       )}
       {adding && <NewTaskDialog onClose={() => setAdding(false)} />}
     </div>
+  )
+}
+
+/** What the List tab shows: the lists you have, each opening its own page. */
+function ListsAvailable() {
+  const { lists, tasks } = useStore()
+  if (lists.length === 0) return <p className="mt-6 rounded-card border border-dashed border-line px-4 py-8 text-center text-ink2">You have no lists yet.</p>
+  return (
+    <ul className="mt-4 space-y-3">
+      {lists.map((l) => {
+        const n = tasks.filter((t) => t.list_id === l.id && !t.is_completed).length
+        return (
+          <li key={l.id}>
+            <Link to={`/app/tasks/${l.id}`} className="block rounded-card border border-line bg-card px-4 py-3.5 shadow-small transition-colors duration-150 ease-calm hover:bg-raised">
+              <p className="break-words text-[14px] font-semibold leading-5">{l.name}</p>
+              <p className="meta mt-0.5">{n} {n === 1 ? 'Activity' : 'Activities'}</p>
+            </Link>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 

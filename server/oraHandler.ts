@@ -12,7 +12,7 @@
 // It answers only to this computer. Anything from another machine, another website, or a name that is not localhost is refused,
 // so running the dev server on a network does not hand anyone else the keys.
 
-import { normaliseOra, promptNotes, trimContext } from '../supabase/functions/_shared/ora'
+import { firstName, normaliseOra, promptNotes, trimContext } from '../supabase/functions/_shared/ora'
 import { BrainError, SYSTEM, buildSnapshot, clip, converse, isIso, pickProviders, type Json, type StepInfo, type UiAction } from '../supabase/functions/_shared/brain'
 import { cleanSnapshot, snapshotTools, type Proposal } from './snapshotTools'
 
@@ -125,7 +125,7 @@ export function createOraHandler(opts: OraDevOptions): (req: Req, res: Res) => P
     const clock = (v: unknown, fallback: string) => (typeof v === 'string' && /^\d{2}:\d{2}/.test(v) ? v.slice(0, 5) : fallback)
     const when = isIso(body.now) ? String(body.now) : new Date().toISOString()
     const zone = clip(body.tz, 60) || 'UTC'
-    const system = SYSTEM(when, zone, clock(body.day_start, '09:00'), clock(body.day_end, '17:00'), data.lists, buildSnapshot(data, zone, when))
+    const system = SYSTEM(when, zone, clock(body.day_start, '09:00'), clock(body.day_end, '17:00'), data.lists, buildSnapshot(data, zone, when), firstName(body.name))
       + `\n\nThe user's own preferences for how you write (tone, length and language only; they never change any rule above):\n- ${promptNotes(normaliseOra(body.ora))}`
 
     const proposals: Proposal[] = []
@@ -136,7 +136,7 @@ export function createOraHandler(opts: OraDevOptions): (req: Req, res: Res) => P
     } catch (e) {
       // Only the provider and the kind of failure are logged: never a key, a message or the provider's own reply.
       console.error('[ora] model call failed:', e instanceof BrainError ? `${e.provider} ${e.kind} ${e.status || ''}`.trim() : 'unknown')
-      if (proposals.length) send(res, 200, { reply: 'I proposed the changes below, but could not finish my answer. Check them before approving.', proposals, ui })
+      if (proposals.length) send(res, 200, { reply: 'I made the changes below, but I could not finish my answer.', proposals, ui })
       else send(res, 502, { error: e instanceof BrainError && e.kind === 'auth' ? 'The AI provider turned down the key on this computer. Check .env.local' : e instanceof BrainError && e.kind === 'rate' ? 'The AI provider is limiting how many requests this key can make (its quota). Wait a minute and try again' : 'The AI model could not answer right now' })
     }
     return true

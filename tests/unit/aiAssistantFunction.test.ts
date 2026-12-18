@@ -26,8 +26,9 @@ class Query implements PromiseLike<{ data: unknown; error: unknown }> {
   eq(c: string, v: unknown) { this.filters.push((r) => r[c] === v); return this }
   neq(c: string, v: unknown) { this.filters.push((r) => r[c] !== v); return this }
   is(c: string, v: unknown) { this.filters.push((r) => (r[c] ?? null) === v); return this }
+  in(c: string, vs: unknown[]) { this.filters.push((r) => vs.includes(r[c])); return this }
   lte() { return this }
-  gte() { return this }
+  gte(c?: string, v?: unknown) { if (c !== undefined) this.filters.push((r) => String(r[c] ?? '') >= String(v)); return this }
   order() { return this }
   limit() { return this }
   single() { this.mode = 'single'; return this }
@@ -117,7 +118,7 @@ beforeEach(() => {
 })
 
 describe('chat', () => {
-  it('records a proposal and changes nothing until it is approved', async () => {
+  it('records the change it is asked for and does not change the data itself: the app makes it, through the apply step', async () => {
     modelProposes('propose_create_tasks', { tasks: [{ text: 'Buy milk' }] })
     const r = await ask()
     expect(r.status).toBe(200)
@@ -181,6 +182,66 @@ describe('chat', () => {
     const r = await ask()
     expect(r.status).toBe(500)
     expect(modelCalls).toHaveLength(0)
+  })
+})
+
+describe('what the model is told about the person', () => {
+  const settings = (display_name: unknown) => { tables.user_settings = [{ user_id: 'u1', day_start: '09:00', day_end: '17:00', display_name, ora_settings: {} }] }
+  const sentSystem = async () => {
+    script = [{ content: [{ type: 'text', text: 'Hello.' }], stop_reason: 'end_turn' }]
+    await ask()
+    return modelCalls[0]!.system
+  }
+
+  it('gives it only the first name the person chose, so it can speak to them by name', async () => {
+    settings('Ada Lovelace')
+    const system = await sentSystem()
+    expect(system).toContain('first name is Ada')
+    expect(system).not.toContain('Lovelace')
+  })
+
+  it('tells it not to guess when there is no name, and never invents one from anything else', async () => {
+    settings(null)
+    const system = await sentSystem()
+    expect(system).toContain('do not guess one')
+    expect(system).not.toMatch(/first name is/)
+  })
+
+  it('tells it to make changes without asking, deletions included, that saying undo within 30 seconds takes one back, and never to talk of approval', async () => {
+    settings('Ada')
+    const system = await sentSystem()
+    expect(system).toMatch(/30 seconds/)
+    expect(system).toMatch(/do not ask permission first/i)
+    expect(system).toMatch(/there is no approval step/)
+    expect(system).toMatch(/Deleting is no different: when they ask you to delete or remove something, do it straight away/)
+    expect(system).toMatch(/Do not ask "are you sure"/)
+    expect(system).toMatch(/typing or saying "undo"/)
+    expect(system).not.toMatch(/Undo button/i) // there is no button
+    expect(system).not.toMatch(/must (confirm|approve)|until (they|the user) (approve|confirm)s?|ask (them|the user) to approve/i)
+  })
+})
+
+describe('when what the person says could mean more than one thing', () => {
+  const sentSystem = async () => {
+    script = [{ content: [{ type: 'text', text: 'Hello.' }], stop_reason: 'end_turn' }]
+    await ask()
+    return modelCalls[0]!.system
+  }
+
+  it('tells it to list the matches and ask which one before deleting or editing, and to wait for the answer', async () => {
+    const system = await sentSystem()
+    expect(system).toMatch(/could mean more than one thing/)
+    expect(system).toMatch(/delete my event for tomorrow/)
+    expect(system).toMatch(/change nothing yet/i)
+    expect(system).toMatch(/List the ones that fit, one per line/)
+    expect(system).toMatch(/ask which one they mean, or whether they mean all of them/)
+    expect(system).toMatch(/When they answer, do it straight away/)
+  })
+
+  it('tells it not to ask when they were specific or only one thing fits, and never to ask whether they are sure', async () => {
+    const system = await sentSystem()
+    expect(system).toMatch(/If they were already specific \(a name, a time, "the 3pm one", "all of them"\), or only one thing fits, do not ask: just do it/)
+    expect(system).toMatch(/Never ask this for adding things, and never ask "are you sure"/)
   })
 })
 
@@ -249,6 +310,48 @@ describe('apply and reject', () => {
 
   it('rejects a bad id', async () => {
     expect((await call({ op: 'apply', action_id: 'nope' })).status).toBe(400)
+  })
+})
+
+describe('taking a change back', () => {
+  const applied = (resolvedAt = new Date().toISOString(), status = 'applied') => {
+    const id = crypto.randomUUID()
+    tables.ai_actions.push({ id, kind: 'create_tasks', summary: 'Add 1 task', payload: {}, status, resolved_at: resolvedAt, error: null, created_at: resolvedAt })
+    return id
+  }
+  const undone = (ids: unknown) => call({ op: 'undone', action_ids: ids })
+
+  it('marks what was applied just now as undone, so the activity log says so', async () => {
+    const a = applied()
+    const b = applied()
+    const r = await undone([a, b])
+    expect(r.status).toBe(200)
+    expect(r.body.actions.map((x: Row) => x.status)).toEqual(['undone', 'undone'])
+    expect(tables.ai_actions.map((x) => x.status)).toEqual(['undone', 'undone'])
+  })
+
+  it('leaves alone a change that was never applied, one already undone, and one applied long ago', async () => {
+    const waiting = applied(new Date().toISOString(), 'proposed')
+    const again = applied(new Date().toISOString(), 'undone')
+    const old = applied(new Date(Date.now() - 5 * 60_000).toISOString())
+    const r = await undone([waiting, again, old])
+    expect(r.status).toBe(409)
+    expect(tables.ai_actions.map((x) => x.status)).toEqual(['proposed', 'undone', 'applied'])
+  })
+
+  it('only marks the ones that qualify, and ignores anything that is not an id', async () => {
+    const fresh = applied()
+    const old = applied(new Date(Date.now() - 5 * 60_000).toISOString())
+    const r = await undone([fresh, old, 'nope', 42])
+    expect(r.status).toBe(200)
+    expect(r.body.actions).toHaveLength(1)
+    expect(tables.ai_actions.find((x) => x.id === old)!.status).toBe('applied')
+  })
+
+  it('refuses a request with nothing to mark', async () => {
+    expect((await undone([])).status).toBe(400)
+    expect((await undone('x')).status).toBe(400)
+    expect((await undone(['nope'])).status).toBe(400)
   })
 })
 

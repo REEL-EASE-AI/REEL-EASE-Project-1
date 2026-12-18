@@ -10,6 +10,9 @@ import { deviceZone, zoneOptions } from '../../src/lib/timezones'
 import { backend, ServiceError } from '../../src/services'
 import { DEMO_EMAIL, DEMO_PASSWORD } from '../../src/services/demoService'
 
+const assistant = vi.hoisted(() => ({ open: vi.fn(), close: vi.fn(), isOpen: false }))
+vi.mock('../../src/features/ai-assistant/AssistantProvider', () => ({ useAssistantUi: () => assistant }))
+
 async function show(setup?: (userId: string) => Promise<unknown>) {
   localStorage.clear()
   const me = await backend.auth.login(DEMO_EMAIL, DEMO_PASSWORD)
@@ -36,7 +39,20 @@ async function openList(user: ReturnType<typeof userEvent.setup>) {
   return { menu, row, list }
 }
 
-afterEach(() => { cleanup(); setTimeZone('') })
+afterEach(() => { cleanup(); setTimeZone(''); assistant.open.mockClear() })
+
+describe('the ORA row in the account menu', () => {
+  it('opens the chat, and closes the menu, instead of going to a page', async () => {
+    const user = userEvent.setup()
+    await show()
+    await user.click(await screen.findByRole('button', { name: 'Your account' }))
+    const row = within(screen.getByRole('menu', { name: 'Your account' })).getByRole('menuitem', { name: 'ORA' })
+    expect(row.tagName).toBe('BUTTON') // not a link to somewhere else
+    await user.click(row)
+    expect(assistant.open).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('menu', { name: 'Your account' })).not.toBeInTheDocument()
+  })
+})
 
 describe('the Timezone row in the account menu', () => {
   it('sits just before Log out, and says what is in use: Auto and the device\'s own zone', async () => {

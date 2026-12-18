@@ -493,7 +493,7 @@ export function demoActions(userId: string) {
     update(id: string, patch: Partial<AiAction>): AiAction {
       const s = read()
       const a = s.actions.find((x) => x.id === id)
-      if (!a) throw new ServiceError('That proposal no longer exists')
+      if (!a) throw new ServiceError('That change no longer exists')
       Object.assign(a, patch)
       localStorage.setItem(key, JSON.stringify(s))
       return { ...a }

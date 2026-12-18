@@ -1,8 +1,8 @@
-// What Taskflo AI (ORA) can read, and the proposals it can make, when Taskflo runs in demo mode.
+// What Taskflo AI (ORA) can read, and the changes it can ask for, when Taskflo runs in demo mode.
 //
 // In demo mode there is no database: the person's tasks live in their own browser. So the browser sends a small copy of them with
 // each message, and the model reads that copy through the same tools the online version has (see supabase/functions/_shared/brain.ts).
-// The proposals come back to the browser, which keeps them waiting for approval like any other.
+// The requested changes come back to the browser, which makes them right away and keeps them undoable for 30 seconds, like any other.
 
 import { buildProposal, buildUi, isIso, isUuid, clip, type Json, type Lookup, type UiAction } from '../supabase/functions/_shared/brain'
 

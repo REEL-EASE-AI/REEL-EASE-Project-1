@@ -4,6 +4,7 @@ import { ServiceError } from './types'
 import { buildBriefing } from '../lib/briefing'
 import { addDays, atTime, formatDue, formatTime, isOverdue, startOfDay, wallOf } from '../lib/dates'
 import { executeAction } from './actions'
+import { firstName } from '../../supabase/functions/_shared/ora'
 
 interface ActionStore {
   add(a: AiAction): void
@@ -132,7 +133,8 @@ export function localAssistant(userId: string, data: DataService, store: ActionS
           { tasks },
         )
         const note = undated ? `\n${undated} without a date, since you did not give one.` : ''
-        return { reply: `Here is what I understood. Nothing is saved until you approve it.` + note, proposals: [a] }
+        const who = firstName(snap.settings.display_name)
+        return { reply: `Ok${who ? ` ${who}` : ''}, I\u2019ve added that.` + note + ' Anything else?', proposals: [a] }
       }
 
       return {
@@ -142,8 +144,8 @@ export function localAssistant(userId: string, data: DataService, store: ActionS
     },
     async apply(actionId: string, snap: Snapshot): Promise<AiAction> {
       const a = store.get(actionId)
-      if (!a) throw new ServiceError('That proposal no longer exists')
-      if (a.status !== 'proposed') throw new ServiceError('That proposal was already handled')
+      if (!a) throw new ServiceError('That change no longer exists')
+      if (a.status !== 'proposed') throw new ServiceError('That change was already handled')
       try {
         await executeAction(data, a, snap)
         return store.update(actionId, { status: 'applied', error: null })
@@ -155,6 +157,9 @@ export function localAssistant(userId: string, data: DataService, store: ActionS
     },
     async reject(actionId: string): Promise<AiAction> {
       return store.update(actionId, { status: 'rejected' })
+    },
+    async markUndone(actionIds: string[]): Promise<AiAction[]> {
+      return actionIds.filter((id) => store.get(id)?.status === 'applied').map((id) => store.update(id, { status: 'undone' }))
     },
   }
 }

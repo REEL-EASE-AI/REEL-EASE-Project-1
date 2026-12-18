@@ -56,3 +56,22 @@ test('no horizontal scroll on the main screens', async ({ page }) => {
     expect(overflow, path).toBeLessThanOrEqual(0)
   }
 })
+
+test('only the page area scrolls, not the whole window, on a long conversation in ORA settings', async ({ page, viewport }) => {
+  // The shell is only fixed to the screen from 1024 px wide (lg:h-screen); on a phone the window is what scrolls, by design.
+  test.skip((viewport?.width ?? 0) < 1024, 'on a phone the window scrolls by design')
+  await page.goto('/login')
+  await page.getByRole('button', { name: 'Use the demo account' }).click()
+  await expect(page.locator('main')).toBeVisible()
+  // Earlier conversations are kept in the tab: seed a long one (every message carries a label for screen readers).
+  await page.evaluate(() => {
+    const id = localStorage.getItem('taskflow.demo.session')
+    const messages = Array.from({ length: 24 }, (_, i) => ({ id: 'm' + i, role: i % 2 ? 'assistant' : 'user', content: ('Message ' + (i + 1) + '. ').repeat(8) }))
+    sessionStorage.setItem('taskflow.chat.history.' + id, JSON.stringify([{ id: 'm0', at: Date.now() - 3_600_000, messages }]))
+  })
+  await page.goto('/app/settings/ora/conversation')
+  await page.locator('ul[aria-label^="Your conversations"] button[aria-expanded]').first().click()
+  await expect(page.getByRole('list', { name: /what was said/ })).toBeVisible()
+  const spill = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)
+  expect(spill, 'the window itself should not scroll').toBeLessThanOrEqual(0)
+})

@@ -16,9 +16,9 @@ import { OraContext, type OraCtx } from './ui'
 /** The areas of ORA's settings, in the order of the specification. The common ones come first and the expert ones last. */
 export const ORA_SECTIONS: Array<{ id: string; label: string; Page: ComponentType }> = [
   { id: 'voice', label: 'Voice & listening', Page: VoiceListening },
-  { id: 'recognition', label: 'Voice recognition', Page: Recognition },
+  { id: 'recognition', label: 'Personalize Voice', Page: Recognition },
   { id: 'responses', label: 'Voice & responses', Page: Responses },
-  { id: 'conversation', label: 'Conversation', Page: Conversation },
+  { id: 'conversation', label: 'History', Page: Conversation },
   { id: 'privacy', label: 'Privacy & security', Page: Privacy },
 ]
 
@@ -74,9 +74,9 @@ export function OraSettingsPage() {
     <OraContext.Provider value={ctx}>
       <div className="w-full">
         <Link to="/app/settings" className="mb-3 inline-flex items-center gap-1.5 text-[13px] font-medium text-accent hover:underline">
-          <ArrowLeft size={14} strokeWidth={1.5} aria-hidden="true" />Settings
+          <ArrowLeft size={14} strokeWidth={1.5} aria-hidden="true" />Back
         </Link>
-        <PageHeader title={`${TWIN.full} settings`} sub="How it listens, speaks and what it is allowed to do."
+        <PageHeader title={`${TWIN.full} settings`}
           actions={<p role="status" aria-live="polite" className={cn('text-[13px]', error ? 'text-danger' : 'text-ink3')}>{pending > 0 ? 'Saving…' : error ? 'Not saved' : saved ? 'Saved' : ''}</p>} />
 
         <div className="grid items-start gap-6 lg:grid-cols-[13.5rem_minmax(0,1fr)]">

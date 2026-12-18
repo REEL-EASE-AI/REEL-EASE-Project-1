@@ -14,7 +14,6 @@ import { WAKE_NAMES } from '../../lib/wakeWord'
 import { setWakeOn, useWakeOn, useWakeStatus, useWakeWord } from './wake'
 import { SENSITIVITY_BARS, spokenLang, useOraAccount, useOraDevice } from '../ora/oraSettings'
 import { playCue, speak, useSpeaking } from '../ora/voice'
-import { normalisePreferences } from '../../lib/preferences'
 
 interface AssistantUi {
   isOpen: boolean
@@ -186,7 +185,7 @@ function Bubble({ pendingPrompt, clearPrompt, voice, clearVoice }: { pendingProm
   const account = useOraAccount()
   const [device] = useOraDevice()
   const allowed = device.micAllowed
-  const listening = wakeOn && allowed && Boolean(user) && !holding && !isOpen && visible
+  const listening = wakeOn && allowed && Boolean(user) && !holding && !isOpen && visible && inApp
   const wakeStatus = useWakeStatus()
   // The microphone is read from the moment the browser confirms it is listening, so the room is already known when the name
   // is heard, and there is no wait for the microphone to open.
@@ -248,12 +247,15 @@ function Bubble({ pendingPrompt, clearPrompt, voice, clearVoice }: { pendingProm
   // The assistant works from the signed-in user's own data, so a signed-out visitor sees no button and no chat.
   // If the user signs out with the chat open, it must not still be open the next time someone signs in.
   useEffect(() => { if (!user && !loading) close() }, [user, loading, close])
+  // The button and the chat belong to the signed-in app (the dashboard and its pages): not the landing page, the Terms or the sign-in
+  // pages. Leaving the app closes the chat, and it is not listening for its name out there. The conversation is kept in the tab.
+  useEffect(() => { if (!inApp) close() }, [inApp, close])
 
-  if (loading || !user || holding) return null
+  if (loading || !user || holding || !inApp) return null
 
-  // Until the user moves it, the button sits bottom right (above the mobile tab bar inside the app).
-  const fabPos = inApp ? 'bottom-[72px] lg:bottom-6' : 'bottom-5'
-  const panelPos = inApp ? 'sm:bottom-[140px] lg:bottom-24' : 'sm:bottom-24'
+  // Until the user moves it, the button sits bottom right, above the mobile tab bar.
+  const fabPos = 'bottom-[72px] lg:bottom-6'
+  const panelPos = 'sm:bottom-[140px] lg:bottom-24'
   const at = spot ? spotToPx(spot) : null
   const box = at && wide ? panelBox(at.left, at.top) : null
 
@@ -285,7 +287,6 @@ function Bubble({ pendingPrompt, clearPrompt, voice, clearVoice }: { pendingProm
         {isOpen && <span aria-hidden="true" className="assistant-ring pointer-events-none absolute -inset-[7px] rounded-full" />}
         {showRing && <CallRing speaking={ring.state === 'voice'} level={ring.level} leaving={!called || isOpen} />}
         <FabFace target={fab} petted={petted || dragging} />
-        {!isOpen && <WaitingDot />}
         {!isOpen && micOn && (
           <span role="img" aria-label={`Microphone on: listening for the name ${twin.name}`} title="Microphone on: listening for its name"
             className="absolute -bottom-0.5 -right-0.5 grid h-[18px] w-[18px] place-items-center rounded-full border-2 border-card bg-card text-accent">
@@ -366,12 +367,4 @@ function FabFace({ target, petted }: { target: RefObject<HTMLElement>; petted: b
 
   const mood: Mood = petted ? 'happy' : look ? 'watching' : 'idle'
   return <AssistantMark size={28} mood={mood} look={look ?? undefined} className={petted ? 'nuzzle' : undefined} />
-}
-
-/** Red dot on the bubble when the assistant has proposed something that is waiting for approval. */
-export function WaitingDot() {
-  const { actions, settings } = useStore()
-  if (!normalisePreferences(settings.preferences).oraNotify) return null // the person turned ORA's notifications off
-  if (!actions.some((a) => a.status === 'proposed')) return null
-  return <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-card bg-danger" aria-label="A proposal is waiting" />
 }

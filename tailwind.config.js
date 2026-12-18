@@ -16,6 +16,8 @@ export default {
         line: 'rgb(var(--ink) / 0.09)',
         accent: { DEFAULT: v('accent'), hover: v('accent-hover'), soft: 'rgb(var(--accent) / 0.12)' },
         danger: '#e5484d',
+        // The see-through wash behind a pop-up card: dark blue at 60% in the light theme, black at 70% in the dark theme.
+        scrim: 'rgb(var(--scrim) / var(--scrim-alpha))',
       },
       fontFamily: {
         sans: ['"Plus Jakarta Sans Variable"', 'system-ui', 'sans-serif'],

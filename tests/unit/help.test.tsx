@@ -24,8 +24,9 @@ async function show() {
 }
 const panel = () => screen.getByRole('dialog', { name: 'Help & Support' })
 
-beforeEach(() => assistant.open.mockClear())
-afterEach(() => cleanup())
+// No support address unless a test sets one: what is in the developer's own .env.local must not decide the result.
+beforeEach(() => { assistant.open.mockClear(); vi.stubEnv('VITE_SUPPORT_EMAIL', '') })
+afterEach(() => { cleanup(); vi.unstubAllEnvs() })
 
 describe('the Help & Support panel', () => {
   it('is closed until the help icon is pressed, and then lists the topics and a way to ask ORA', async () => {
@@ -43,7 +44,7 @@ describe('the Help & Support panel', () => {
       'Asking Taskflo AI (ORA)When it does not answer, or a change is not saved.',
       'Voice and microphoneWhen it cannot hear you, or you cannot hear it.',
       'Ask Taskflo AI (ORA)Open the chat to ask about your tasks and schedule, or have it add one.',
-      'Reload page',
+      'Email support', // greyed out until a support address is set
     ])
     expect(assistant.open).not.toHaveBeenCalled()
   })
@@ -61,7 +62,42 @@ describe('the Help & Support panel', () => {
     await user.click(await show())
     expect(within(panel()).queryByText(/docs|documentation|discord|community|contact support|supabase|status page/i)).not.toBeInTheDocument()
     expect(within(panel()).getByText(/no support desk yet/i)).toBeInTheDocument()
-    expect(within(panel()).getByRole('link', { name: 'Terms of Service' })).toHaveAttribute('href', '/terms')
+    expect(within(panel()).queryByRole('link', { name: 'Terms of Service' })).not.toBeInTheDocument() // no Terms button in the panel
+    // and "Still stuck?" sits right under the topics, not pushed to the bottom of the panel with a gap above it
+    expect(within(panel()).getByText('Still stuck?').parentElement!.className).not.toMatch(/mt-auto/)
+  })
+
+  it('has no Reload page button, and while no support address is set Email support is there but greyed out, and goes nowhere', async () => {
+    const user = userEvent.setup()
+    await user.click(await show())
+    expect(within(panel()).queryByRole('button', { name: /reload/i })).not.toBeInTheDocument()
+    const mail = within(panel()).getByRole('button', { name: 'Email support' })
+    expect(mail).toBeDisabled()
+    expect(mail).toHaveAttribute('title', 'Support email is not set up yet')
+    expect(within(panel()).queryByRole('link', { name: /email support/i })).not.toBeInTheDocument()
+    expect(panel().querySelector('a[href^="mailto:"]')).toBeNull()
+    expect(within(panel()).getByText(/no support desk yet/i)).toBeInTheDocument() // and the text says the same
+  })
+
+  it('offers to email the support team when an address is set', async () => {
+    vi.stubEnv('VITE_SUPPORT_EMAIL', 'help@example.org')
+    const user = userEvent.setup()
+    await user.click(await show())
+    const mail = within(panel()).getByRole('link', { name: 'Email support' })
+    expect(mail).toHaveAttribute('href', 'mailto:help@example.org?subject=Taskflo%20support') // a blank message for them to write: nothing about them is added
+    expect(within(panel()).queryByRole('link', { name: 'Terms of Service' })).not.toBeInTheDocument()
+    expect(within(panel()).getByText(/email the support team at help@example\.org/)).toBeInTheDocument()
+    expect(within(panel()).queryByText(/no support desk yet/i)).not.toBeInTheDocument() // that sentence would no longer be true
+    expect(within(panel()).queryByRole('button', { name: /reload/i })).not.toBeInTheDocument()
+  })
+
+  it('does not take something that is not an address for one', async () => {
+    vi.stubEnv('VITE_SUPPORT_EMAIL', 'help@example.org?cc=someone@else.com')
+    const user = userEvent.setup()
+    await user.click(await show())
+    expect(within(panel()).queryByRole('link', { name: 'Email support' })).not.toBeInTheDocument()
+    expect(within(panel()).getByRole('button', { name: 'Email support' })).toBeDisabled()
+    expect(within(panel()).getByText(/no support desk yet/i)).toBeInTheDocument()
   })
 
   it('opens a topic to its problems, one answer at a time, and goes back', async () => {
@@ -98,7 +134,7 @@ describe('the Help & Support panel', () => {
     await user.click(await show())
     await user.click(within(panel()).getByRole('button', { name: /^Asking Taskflo AI \(ORA\)/ }))
     await user.click(within(panel()).getByRole('button', { name: 'Where are my earlier chats?' }))
-    const link = within(panel()).getByRole('link', { name: 'Open Conversation' })
+    const link = within(panel()).getByRole('link', { name: 'Open History' })
     expect(link).toHaveAttribute('href', '/app/settings/ora/conversation')
     await user.click(link)
     expect(screen.queryByRole('dialog', { name: 'Help & Support' })).not.toBeInTheDocument()

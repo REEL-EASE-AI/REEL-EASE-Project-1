@@ -1,18 +1,19 @@
 import { Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../../app/AuthProvider'
+import { Button } from '../../../components/ui/Button'
 import { ConfirmDialog } from '../../../components/ui/Dialog'
 import { cn } from '../../../lib/cn'
 import type { ChatMessage } from '../../../types'
-import { CHAT_CLEARED, CHAT_SAVED, chatTitle, deleteChat, loadChat, loadHistory } from '../../ai-assistant/chatMemory'
+import { CHAT_CLEARED, CHAT_SAVED, chatTitle, clearChat, deleteChat, loadChat, loadHistory } from '../../ai-assistant/chatMemory'
 import { TWIN } from '../../ai-assistant/twin'
-import { Group, useOra } from '../ui'
+import { Group, Row, Rows, useOra } from '../ui'
 
 interface Entry { id: string; title: string; messages: ChatMessage[] }
 
 /**
  * The conversations the person has had with ORA, one line each, newest first, named by what was asked first. Opening one shows
- * what was said, and each can be deleted. Nothing else is on this page. Where they are kept, when one ends and deleting them all are in Privacy.
+ * what was said, and each can be deleted. Below the list, the person can clear the whole history if they wish.
  */
 export function Conversation() {
   const { user } = useAuth()
@@ -20,6 +21,8 @@ export function Conversation() {
   const [entries, setEntries] = useState<Entry[]>([])
   const [open, setOpen] = useState<string | null>(null)
   const [asking, setAsking] = useState<Entry | null>(null)
+  const [clearing, setClearing] = useState(false)
+  const [cleared, setCleared] = useState(false)
 
   useEffect(() => {
     const read = () => {
@@ -37,7 +40,8 @@ export function Conversation() {
   }, [user, account.chatKeep, account.chatEndsMin])
 
   return (
-    <Group label="Conversation">
+    <div className="grid gap-6">
+    <Group label="History">
       {entries.length === 0 ? (
         <p className="py-8 text-center text-[14px] text-ink2">No conversation kept yet.</p>
       ) : (
@@ -84,5 +88,27 @@ export function Conversation() {
           body={<p>“{asking.title}” will be deleted for good. Your other conversations, tasks and schedule are not touched.</p>} />
       )}
     </Group>
+
+    <Group title="Clear history">
+      <Rows>
+        <Row label="Delete all conversations" hint={`${entries.length} ${entries.length === 1 ? 'conversation' : 'conversations'} kept`}>
+          <div className="flex items-center gap-3">
+            {cleared && entries.length === 0 && <span role="status" className="text-[13px] text-accent">History cleared</span>}
+            <Button variant="secondary" disabled={entries.length === 0} onClick={() => setClearing(true)}>Clear history</Button>
+          </div>
+        </Row>
+      </Rows>
+    </Group>
+    {clearing && (
+      <ConfirmDialog title="Clear all history?" confirmLabel="Yes, clear it" onClose={() => setClearing(false)}
+        onConfirm={() => {
+          if (user) clearChat(user.id) // also empties the chat window if it is open
+          setOpen(null)
+          setCleared(true)
+          setClearing(false)
+        }}
+        body={<p>This permanently deletes every conversation you have had with {TWIN.full}, and empties the chat window. Your tasks, schedule and activity log are not touched.</p>} />
+    )}
+    </div>
   )
 }

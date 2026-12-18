@@ -2,7 +2,6 @@ import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../app/AuthProvider'
 import { Button } from '../../components/ui/Button'
-import { Dialog } from '../../components/ui/Dialog'
 import { Field } from '../../components/ui/Field'
 import { Notice } from '../../components/ui/Notice'
 import { useAction } from '../../hooks/useAction'
@@ -10,14 +9,10 @@ import { checkPassword } from '../../lib/validation'
 import { Line, Lines, SettingsCard } from './ui'
 
 const PROVIDER_NAMES: Record<string, string> = { google: 'Google', github: 'GitHub', discord: 'Discord' }
-/** What has to be typed to delete an account: not something a stray click or key can do. */
-export const DELETE_WORD = 'DELETE'
-
-/** Password, what kind of account it is, logging out, and deleting it. */
+/** Password and logging out. */
 export function AccountCard() {
   const { user, logout } = useAuth()
   const nav = useNavigate()
-  const [deleting, setDeleting] = useState(false)
   const out = useAction()
   const outside = user?.provider && user.provider !== 'email' ? (PROVIDER_NAMES[user.provider] ?? user.provider) : null
 
@@ -29,13 +24,7 @@ export function AccountCard() {
         <Line label="Log out" note={out.error ?? undefined}>
           <Button variant="secondary" size="sm" disabled={out.busy} onClick={() => void out.run(async () => { await logout(); nav('/', { replace: true }) })}>Log out</Button>
         </Line>
-
-        <Line label="Delete account">
-          <button type="button" onClick={() => setDeleting(true)} className="h-8 rounded-control text-[13px] font-medium text-danger transition-colors duration-150 ease-calm hover:underline">Delete account</button>
-        </Line>
       </Lines>
-
-      {deleting && <DeleteAccount needsPassword={!outside} onClose={() => setDeleting(false)} />}
     </SettingsCard>
   )
 }
@@ -87,35 +76,5 @@ function ChangePassword() {
         </li>
       )}
     </>
-  )
-}
-
-function DeleteAccount({ needsPassword, onClose }: { needsPassword: boolean; onClose: () => void }) {
-  const { deleteAccount } = useAuth()
-  const nav = useNavigate()
-  const [password, setPassword] = useState('')
-  const [typed, setTyped] = useState('')
-  const action = useAction()
-  const ready = typed === DELETE_WORD && (!needsPassword || password.length > 0)
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault()
-    if (!ready) return
-    const ok = await action.run(async () => { await deleteAccount(password); return true })
-    if (ok) nav('/', { replace: true })
-  }
-
-  return (
-    <form onSubmit={(e) => void submit(e)} noValidate>
-      <Dialog title="Delete your account?" onClose={onClose}
-        footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" variant="danger" disabled={!ready || action.busy}>Delete my account</Button></>}>
-        <div className="space-y-4">
-          <p className="text-ink2">This permanently deletes your account and everything in it: your lists, tasks, schedule and reminders, and everything Taskflo AI (ORA) has kept for you. It cannot be undone, and nobody can bring it back.</p>
-          {needsPassword && <Field label="Your password" type="password" autoComplete="current-password" data-autofocus value={password} onChange={(e) => setPassword(e.target.value)} />}
-          <Field label={`Type ${DELETE_WORD} to confirm`} autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} data-autofocus={needsPassword ? undefined : true} />
-          {action.error && <Notice tone="error">{action.error}</Notice>}
-        </div>
-      </Dialog>
-    </form>
   )
 }

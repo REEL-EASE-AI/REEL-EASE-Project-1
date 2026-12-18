@@ -46,7 +46,6 @@ export function ProjectCards() {
       <div className="flex items-end justify-between gap-3">
         <div>
           <h2 className="text-[20px] font-semibold leading-7">Lists</h2>
-          <p className="text-[13px] text-ink">You have <span className="font-semibold">{lists.length}</span> {lists.length === 1 ? 'list' : 'lists'}</p>
         </div>
         <button onClick={() => { setAdding(true); act.clear() }}
           className="inline-flex h-10 items-center gap-2 rounded-control bg-accent/12 px-4 text-[14px] font-semibold text-accent transition-colors duration-150 ease-calm hover:bg-accent/20">
@@ -85,7 +84,7 @@ export function ProjectCards() {
                     </div>
                   </div>
                   <div className="relative mt-5 flex items-center justify-between text-[12px]">
-                    <span className="tnum opacity-90">{mine.length - done} open</span>
+                    <span className="tnum opacity-90">{mine.length - done} {mine.length - done === 1 ? 'Activity' : 'Activities'}</span>
                     <span className="inline-flex items-center gap-1.5 opacity-90"><CalendarDays size={14} strokeWidth={1.5} aria-hidden="true" />{next ? formatDay(next.due_at!) : 'No due date'}</span>
                   </div>
                 </Link>

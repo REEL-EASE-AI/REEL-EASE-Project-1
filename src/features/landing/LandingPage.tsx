@@ -1,18 +1,18 @@
+import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, ListChecks, ShieldCheck, Sparkles } from 'lucide-react'
 import { Logo } from '../../components/ui/Logo'
 import { useAuth } from '../../app/AuthProvider'
-import { useStore } from '../../app/DataProvider'
-import { Avatar } from '../../components/ui/Avatar'
+import { AccountMenu } from '../../components/layout/AccountMenu'
 import { ThemeToggle } from '../../components/ui/ThemeToggle'
 import { SiteNav } from './Nav'
-import { AskOra, InControl, ProductRow } from './sections'
-import { CARD, MAIN, OUTLINE } from './styles'
+import { AskOra, Contact, InControl, ProductRow } from './sections'
+import { installScrollReveal } from '../../lib/scrollReveal'
+import { CARD, MAIN, OUTLINE, reveal } from './styles'
 
 export function LandingPage() {
   const { user } = useAuth()
-  const { settings } = useStore()
-  const name = settings.display_name || user?.email.split('@')[0] || 'You'
+  useEffect(() => installScrollReveal(), []) // blocks ease in as they scroll into view, from above when scrolling back up
   // Only pages that exist. A signed-out visitor who picks one of the app's pages is asked to log in, and then taken to it.
   const columns: Array<{ title: string; links: Array<[string, string]> }> = [
     { title: 'Product', links: [['Dashboard', '/app'], ['My Tasks', '/app/tasks'], ['My Schedule', '/app/schedule'], ['Productivity', '/app/productivity']] },
@@ -29,7 +29,7 @@ export function LandingPage() {
             {user ? (
               <>
                 <Link to="/app" className={`${OUTLINE} h-8 px-3 text-[13px]`}>Dashboard</Link>
-                <Link to="/app/settings" aria-label="Your profile and settings" className="rounded-full"><Avatar name={name} size={32} src={settings.avatar_url} /></Link>
+                <AccountMenu withLinks={false} />
               </>
             ) : (
               <>
@@ -43,14 +43,14 @@ export function LandingPage() {
 
       <main>
         <section className="mx-auto grid max-w-[1200px] gap-x-12 gap-y-8 px-5 pb-16 pt-20 sm:px-8 sm:pt-28 lg:grid-cols-2 lg:pt-36">
-          <h1 className="text-[40px] font-medium leading-[1.1] tracking-[-0.02em] sm:text-[48px] lg:col-start-1 lg:row-start-1 lg:text-[54px]">
+          <h1 {...reveal(0)} className="text-[40px] font-medium leading-[1.1] tracking-[-0.02em] sm:text-[48px] lg:col-start-1 lg:row-start-1 lg:text-[54px]">
             <span className="block">Write it down.</span>{' '}
             <span className="block text-accent">Let the assistant sort the day.</span>
           </h1>
-          <p className="max-w-[28rem] text-[16px] leading-6 text-ink2 lg:col-start-2 lg:row-start-1 lg:pt-5">
-            Taskflo is a notebook for your lists, tasks and schedule. Tell Taskflo AI (ORA) what you need to do in plain words, and it proposes the tasks, the order and the time blocks. You approve every change.
+          <p {...reveal(1)} className="max-w-[28rem] text-[16px] leading-6 text-ink2 lg:col-start-2 lg:row-start-1 lg:pt-5">
+            Taskflo is a notebook for your lists, tasks and schedule. Tell Taskflo AI (ORA) what you need to do in plain words, and it adds the tasks, the order and the time blocks. If it gets something wrong, say “undo” within 30 seconds and it puts it back.
           </p>
-          <div className="flex flex-wrap gap-3 lg:col-start-1 lg:row-start-2">
+          <div {...reveal(2)} className="flex flex-wrap gap-3 lg:col-start-1 lg:row-start-2">
             {user ? (
               <Link to="/app" className={`${MAIN} h-10 px-4 text-[14px]`}>Go to your dashboard</Link>
             ) : (
@@ -63,7 +63,7 @@ export function LandingPage() {
         </section>
 
         <section className="mx-auto grid max-w-[1200px] gap-4 px-5 pb-24 sm:px-8 lg:grid-cols-[2fr_1fr_1fr]">
-          <article className={CARD}>
+          <article {...reveal(0)} className={CARD}>
             <h2 className="flex items-center gap-2.5 text-[17px] font-medium"><ListChecks size={16} strokeWidth={1.5} className="text-ink2" aria-hidden="true" />Lists that stay put</h2>
             <p className="mt-4 text-[14px] leading-[22px] text-ink2">Lists and tasks are <strong className="font-medium text-ink">saved online</strong>, so what you wrote on your laptop is there on your phone.</p>
 
@@ -85,25 +85,21 @@ export function LandingPage() {
             </div>
           </article>
 
-          <article className={CARD}>
-            <h2 className="flex items-center gap-2.5 text-[17px] font-medium"><Sparkles size={16} strokeWidth={1.5} className="text-ink2" aria-hidden="true" />An assistant that asks first</h2>
-            <p className="mt-4 text-[14px] leading-[22px] text-ink2">It reads your own tasks and dates, never invents a deadline, and <strong className="font-medium text-ink">waits for your approval</strong> before changing anything.</p>
+          <article {...reveal(1)} className={CARD}>
+            <h2 className="flex items-center gap-2.5 text-[17px] font-medium"><Sparkles size={16} strokeWidth={1.5} className="text-ink2" aria-hidden="true" />An assistant that just does it</h2>
+            <p className="mt-4 text-[14px] leading-[22px] text-ink2">It reads your own tasks and dates, never invents a deadline, and <strong className="font-medium text-ink">makes the change as soon as you ask</strong>. Say “undo” within 30 seconds and it puts it back.</p>
 
-            {/* A proposal, waiting. */}
+            {/* A change, made. */}
             <div aria-hidden="true" className="mt-8 h-[200px] overflow-hidden">
               <div className="rounded-xl border border-ink/[0.12] bg-page p-4">
-                <p className="meta">Proposed change</p>
+                <p className="meta">Done</p>
                 <p className="mt-1 text-[14px] font-medium">Add 2 tasks to “Home and errands”</p>
                 <p className="mt-1 text-[14px] text-ink2">Visit the bank, tomorrow · Call the garage, no date</p>
-                <div className="mt-3 flex gap-2">
-                  <span className={`${MAIN} h-8 px-3 text-[13px]`}>Approve</span>
-                  <span className={`${OUTLINE} h-8 px-3 text-[13px]`}>Dismiss</span>
-                </div>
               </div>
             </div>
           </article>
 
-          <article className={CARD}>
+          <article {...reveal(2)} className={CARD}>
             <h2 className="flex items-center gap-2.5 text-[17px] font-medium"><ShieldCheck size={16} strokeWidth={1.5} className="text-ink2" aria-hidden="true" />Only yours</h2>
             <p className="mt-4 text-[14px] leading-[22px] text-ink2">Every record belongs to one account and is <strong className="font-medium text-ink">protected at the database</strong>, not just on the screen.</p>
           </article>
@@ -111,6 +107,7 @@ export function LandingPage() {
         <ProductRow />
         <AskOra />
         <InControl />
+        <Contact />
       </main>
       <footer className="border-t border-ink/[0.09]">
         <div className="mx-auto grid max-w-[1200px] gap-10 px-5 py-12 sm:px-8 lg:grid-cols-[2fr_1fr_1fr_1fr]">

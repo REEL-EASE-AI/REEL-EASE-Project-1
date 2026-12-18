@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { AuthProvider } from '../../src/app/AuthProvider'
 import { DataProvider } from '../../src/app/DataProvider'
 import { SchedulePage } from '../../src/features/schedule/SchedulePage'
+import { loadDeleted } from '../../src/features/tasks/taskHistory'
 import { backend } from '../../src/services'
 import { DEMO_EMAIL, DEMO_PASSWORD } from '../../src/services/demoService'
 
@@ -16,6 +17,13 @@ async function setup() {
 }
 
 afterEach(() => cleanup())
+
+describe('the schedule page', () => {
+  it('has no week range line under its heading', async () => {
+    await setup()
+    expect(screen.getByRole('heading', { name: 'My Schedule' }).parentElement!.children).toHaveLength(1)
+  })
+})
 
 describe('deleting from the schedule', () => {
   it('deletes a reminder from its day card, and it is really gone from storage', async () => {
@@ -40,10 +48,32 @@ describe('deleting from the schedule', () => {
     expect((await backend.data(me.id).load()).schedule.some((s) => s.title === 'Dentist')).toBe(false)
   })
 
-  it('does not offer to delete a task from here: tasks are deleted from My Tasks', async () => {
+  it('puts a delete icon on every entry of a day card, the tasks due included', async () => {
     await setup()
-    const dueToday = (await screen.findAllByText(/Task due/)).map((el) => el.closest('li')!)
-    expect(dueToday.length).toBeGreaterThan(0)
-    for (const row of dueToday) expect(within(row).queryByRole('button', { name: /Remove/ })).not.toBeInTheDocument()
+    await screen.findAllByText(/Task due/)
+    const rows = screen.getAllByRole('listitem').filter((li) => / · (Appointment|Time block|Task due|Reminder)/.test(li.textContent ?? ''))
+    expect(rows.some((li) => /· Task due/.test(li.textContent ?? ''))).toBe(true)
+    for (const row of rows) expect(within(row).getByRole('button', { name: /^(Remove|Delete) / })).toBeInTheDocument()
+  })
+
+  it('asks before it deletes a task due that day, deletes it for good, and puts it in the task history', async () => {
+    const user = userEvent.setup()
+    const me = await setup()
+    const row = (await screen.findAllByText(/Task due/))[0].closest('li')!
+    const title = row.querySelector('span.block')!.textContent!
+    const before = (await backend.data(me.id).load()).tasks.length
+    await user.click(within(row).getByRole('button', { name: `Delete ${title}` }))
+    const dialog = screen.getByRole('dialog', { name: 'Delete this task?' })
+    expect(dialog).toHaveTextContent(`“${title}” will be removed for good.`)
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog', { name: 'Delete this task?' })).not.toBeInTheDocument()
+    expect((await backend.data(me.id).load()).tasks).toHaveLength(before) // Cancel deletes nothing
+    expect(loadDeleted(me.id)).toEqual([])
+
+    await user.click(within(row).getByRole('button', { name: `Delete ${title}` }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Delete this task?' })).getByRole('button', { name: 'Delete task' }))
+    await waitFor(async () => expect((await backend.data(me.id).load()).tasks).toHaveLength(before - 1))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Delete this task?' })).not.toBeInTheDocument())
+    expect(loadDeleted(me.id).map((d) => d.text)).toEqual([title])
   })
 })

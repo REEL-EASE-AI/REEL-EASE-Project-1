@@ -1,14 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { AlarmClock, Bell, CalendarDays, CircleAlert, Clock, Sparkles, type LucideIcon } from 'lucide-react'
+import { AlarmClock, Bell, CalendarDays, CircleAlert, Clock, type LucideIcon } from 'lucide-react'
 import { useStore } from '../../app/DataProvider'
-import { useAssistantUi } from '../../features/ai-assistant/AssistantProvider'
-import { TWIN } from '../../features/ai-assistant/twin'
 import { useNow } from '../../hooks/useNow'
 import { listNameOf } from '../../lib/briefing'
 import { cn } from '../../lib/cn'
 import { formatDue, lateLabel } from '../../lib/dates'
-import { normalisePreferences } from '../../lib/preferences'
 
 const DAY = 86_400_000
 const SHOWN = 6
@@ -19,7 +16,7 @@ interface Item {
   tone: 'accent' | 'danger'
   title: string
   sub: string
-  /** Where clicking it goes; 'chat' opens the assistant. */
+  /** Where clicking it goes. */
   to: string
 }
 
@@ -27,13 +24,10 @@ const circle = 'relative grid h-9 w-9 shrink-0 place-items-center rounded-full b
 
 /**
  * The bell in the top bar. Opens a card listing what needs the user's attention, built only from their own data:
- * assistant proposals waiting for approval, reminders that are due, overdue or soon-due tasks and events coming up.
+ * reminders that are due, overdue or soon-due tasks and events coming up.
  */
 export function NotificationsBell() {
-  const { tasks, lists, reminders, schedule, actions, settings } = useStore()
-  const oraNotify = normalisePreferences(settings.preferences).oraNotify
-  const chat = useAssistantUi()
-  const twin = TWIN
+  const { tasks, lists, reminders, schedule } = useStore()
   const nav = useNavigate()
   const now = useNow(30_000)
   const [open, setOpen] = useState(false)
@@ -41,9 +35,6 @@ export function NotificationsBell() {
 
   const items = useMemo(() => {
     const out: Item[] = []
-    for (const a of oraNotify ? actions.filter((x) => x.status === 'proposed') : []) {
-      out.push({ key: `a-${a.id}`, icon: Sparkles, tone: 'accent', title: a.summary, sub: `${twin.name} is waiting for your approval`, to: 'chat' })
-    }
     const dueReminders = reminders.filter((x) => x.status === 'pending' && new Date(x.remind_at).getTime() <= now + DAY)
     // A task that already has a reminder card in the list is not listed a second time.
     const reminded = new Set(dueReminders.map((r) => r.task_id).filter(Boolean))
@@ -62,7 +53,7 @@ export function NotificationsBell() {
       out.push({ key: `e-${e.id}`, icon: CalendarDays, tone: 'accent', title: e.title, sub: `${e.kind === 'block' ? 'Time block' : 'Appointment'} · ${formatDue(e.starts_at)}`, to: '/app/schedule' })
     }
     return out
-  }, [actions, oraNotify, reminders, tasks, schedule, lists, now, twin.name])
+  }, [reminders, tasks, schedule, lists, now])
 
   // The badge is simply how many things need attention right now, so it only goes away when they are dealt with.
   const count = items.length
@@ -78,8 +69,7 @@ export function NotificationsBell() {
 
   const go = (to: string) => {
     setOpen(false)
-    if (to === 'chat') chat.open()
-    else nav(to)
+    nav(to)
   }
 
   const shown = items.slice(0, SHOWN)
@@ -107,10 +97,10 @@ export function NotificationsBell() {
           {items.length === 0 ? (
             <div className="px-4 py-8 text-center">
               <p className="text-[14px] font-medium">You are all caught up</p>
-              <p className="meta mt-1">Reminders, overdue tasks, upcoming events and assistant proposals will show here.</p>
+              <p className="meta mt-1">Reminders, overdue tasks and upcoming events will show here.</p>
             </div>
           ) : (
-            <ul className="slim-scroll max-h-[min(400px,60vh)] overflow-y-auto p-1.5">
+            <ul className="rail-scroll max-h-[min(400px,60vh)] overflow-y-auto p-1.5">
               {shown.map((n) => (
                 <li key={n.key}>
                   <button onClick={() => go(n.to)} className="flex w-full items-start gap-3 rounded-control px-3 py-2.5 text-left transition-colors duration-150 ease-calm hover:bg-raised">

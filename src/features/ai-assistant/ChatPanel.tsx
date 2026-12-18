@@ -1,25 +1,28 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { AlarmClock, ArrowDown, ArrowUp, CalendarDays, CalendarRange, History, ListOrdered, Mic, Plus, Square, Volume2, X } from 'lucide-react'
 import { useAuth } from '../../app/AuthProvider'
 import { useStore } from '../../app/DataProvider'
-import { Button } from '../../components/ui/Button'
 import { Dialog } from '../../components/ui/Dialog'
 import { Notice } from '../../components/ui/Notice'
-import { backend, ServiceError } from '../../services'
+import { backend } from '../../services'
 import type { AiAction, ChatMessage } from '../../types'
-import { ProposalCard } from './ProposalCard'
+import { ChangeCard } from './ChangeCard'
+import { UNDO_WINDOW_MS, carryOut, undoChange, type Made, type Undoable } from './changes'
+import { asksToUndo } from './undoIntent'
 import { TWIN, TwinAvatar } from './twin'
 import { RecordingBar } from './RecordingBar'
 import { formatDay, formatTime } from '../../lib/dates'
 import { cn } from '../../lib/cn'
 import { useTheme } from '../../hooks/useTheme'
 import type { UiAction } from '../../../supabase/functions/_shared/brain'
+import { firstName } from '../../../supabase/functions/_shared/ora'
 import { recognizerCtor, type Recognizer } from '../../lib/speech'
 import { recognitionLang, spokenLang, useOraAccount, useOraDevice } from '../ora/oraSettings'
 import { processDictation } from '../ora/dictation'
 import { canSpeak, playCue, speak, stopSpeaking, useSpeaking } from '../ora/voice'
-import { CHAT_CLEARED, archiveChat, loadChat, saveChat } from './chatMemory'
+import { CHAT_CLEARED, archiveChat, chatTitle, deleteChat, loadChat, loadHistory, saveChat, type PastChat } from './chatMemory'
+import { deletedBetween, forgetDeleted, recordDeleted } from '../tasks/taskHistory'
 
 const SUGGESTIONS = [
   { text: 'What do I have today?', icon: CalendarDays },
@@ -34,8 +37,12 @@ const SUGGESTIONS = [
  *
  * ORA's settings (Settings, ORA) shape it here: the language dictation listens in and how it is written down, whether replies are
  * spoken, where the conversation is kept and when it ends, and
- * whether ORA is paused. Nothing is applied until you approve it, and whether it may be (it may not while ORA is paused) is decided by the server, or in demo mode by the helper, not by this panel.
+ * whether ORA is paused. What ORA is asked to change is changed right away, and the person can undo it for 30 seconds (changes.ts).
+ * Whether it may change anything (it may not while ORA is paused) is decided by the server, or in demo mode by the helper, not by this panel.
  */
+/** One reply's changes, and the message that shows them, so the cards can be marked as undone. */
+type Kept = Undoable & { messageId: string; undone: boolean }
+
 /** How long the chat waits for an answer before saying so. Not a setting. */
 const ANSWER_WAIT_SECONDS = 60
 
@@ -57,6 +64,7 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
   const nav = useNavigate()
   const { setTheme } = useTheme()
   const assistant = useMemo(() => backend.assistant(user!.id), [user])
+  const data = useMemo(() => backend.data(user!.id), [user])
   // In demo mode whether a model answers is only known by asking this computer, so the note under the box waits for that.
   const [engine, setEngine] = useState(assistant.kind)
   useEffect(() => {
@@ -68,9 +76,11 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
   const [hydrated, setHydrated] = useState(false)
   const [input, setInput] = useState('')
   const [thinking, setThinking] = useState(false)
-  const [busyId, setBusyId] = useState<string | null>(null)
+  // What ORA changed in this conversation and what it takes to put it back, newest last. Nothing on screen shows it: the person takes a
+  // change back by saying "undo" within 30 seconds (see takeBack). It is not kept past a reload.
+  const kept = useRef<Kept[]>([])
   const [error, setError] = useState<string | null>(null)
-  const [showActivity, setShowActivity] = useState(false)
+  const [showHistory, setShowHistory] = useState(false)
   const [listening, setListening] = useState(false)
   const [atBottom, setAtBottom] = useState(true)
   const scroller = useRef<HTMLDivElement>(null)
@@ -125,7 +135,7 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
 
   // Cleared from Settings.
   useEffect(() => {
-    const clear = () => { setMessages([]); setInput(''); setError(null) }
+    const clear = () => { kept.current = []; setMessages([]); setInput(''); setError(null) }
     window.addEventListener(CHAT_CLEARED, clear)
     return () => window.removeEventListener(CHAT_CLEARED, clear)
   }, [])
@@ -169,28 +179,37 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
   /** What is said aloud and played when a reply arrives, as this person's settings say. */
   const announce = (res: { reply: string; proposals: AiAction[] }) => {
     const { device: d, account: a } = live.current
-    const waiting = res.proposals.filter((p) => p.status === 'proposed').length
-    if (d.soundEffects) playCue('done', d.volume)
+    const done = res.proposals.filter((p) => p.status === 'applied')
+    const failed = res.proposals.some((p) => p.status === 'failed')
+    if (d.soundEffects) playCue(failed ? 'problem' : 'done', d.volume)
     const said: string[] = []
     if (d.readAloud) said.push(res.reply)
-    if (d.spokenUpdates && waiting) said.push(`${waiting === 1 ? 'A change is' : `${waiting} changes are`} waiting for your approval.`)
+    // The reply already says what was done when it is read out; the short confirmation is for when it is not.
+    else if (d.spokenConfirmations && done.length) said.push(done.length === 1 ? `Done. ${done[0].summary}.` : `Done. ${done.length} changes made.`)
+    if (d.spokenUpdates && failed && !d.readAloud) said.push('That change could not be saved.')
     if (said.length) speak(said.join(' '), d, spokenLang(a))
   }
 
   /** The answer to something said aloud: spoken in full, as the person's own volume and voice settings say, whatever the "read replies aloud" switch is. */
   const speakReply = (res: { reply: string; proposals: AiAction[] }) => {
     const { device: d, account: a } = live.current
-    const waiting = res.proposals.filter((p) => p.status === 'proposed').length
-    if (d.soundEffects) playCue('done', d.volume)
+    const failed = res.proposals.some((p) => p.status === 'failed')
+    if (d.soundEffects) playCue(failed ? 'problem' : 'done', d.volume)
     const said = [res.reply]
-    if (waiting) said.push(`${waiting === 1 ? 'A change is' : `${waiting} changes are`} waiting for your approval. Open the chat to approve it.`)
+    // They may be away from the screen, so they are told how long the chance to undo lasts.
+    if (res.proposals.some((p) => p.status === 'applied')) said.push(`Say undo within ${UNDO_WINDOW_MS / 1000} seconds to take it back.`)
     speak(said.join(' '), d, spokenLang(a))
   }
+
+  /** What ORA says in its own words about changes that did not go through: the reply was written before they were made. */
+  const failureNotes = (proposals: AiAction[]) =>
+    proposals.filter((p) => p.status === 'failed').map((p) => `Sorry, I couldn’t do “${p.summary}”${p.error ? `: ${p.error}` : '.'}`)
 
   const send = async (text: string, aloud = false) => {
     const t = text.trim()
     if (!t || thinking) return
     stopSpeaking()
+    if (kept.current.length && asksToUndo(t)) return takeBack(t, aloud)
     const next: ChatMessage[] = [...messages, { id: crypto.randomUUID(), role: 'user', content: t }]
     setMessages(next)
     setInput('')
@@ -199,7 +218,7 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
     const wait = ANSWER_WAIT_SECONDS
     let late = false
     // Stop waiting after a minute. The request itself cannot be called back, so a late answer is still shown if it comes:
-    // anything it proposed is real and would otherwise be waiting with nothing in the chat to show it.
+    // whatever it changed is real and would otherwise have nothing in the chat to show it.
     const timer = window.setTimeout(() => {
       late = true
       setThinking(false)
@@ -211,11 +230,33 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
       setEngine(assistant.kind)
       runUi(res.ui)
       window.clearTimeout(timer)
-      setMessages((m) => [...m, { id: crypto.randomUUID(), role: 'assistant', content: res.reply, proposals: res.proposals }])
+      // What it was asked to change is changed now, before its answer appears, so the answer never shows a change that has not happened.
+      let made: Made = { proposals: res.proposals, undo: null, notes: [] }
+      if (res.proposals.length) {
+        try {
+          made = await carryOut(assistant, data, res.proposals)
+        } catch (e) {
+          // Nothing was started (the data could not be read first), so nothing is changed and nothing is left waiting.
+          void Promise.allSettled(res.proposals.map((p) => assistant.reject(p.id)))
+          const why = e instanceof Error ? e.message : 'something went wrong'
+          made = {
+            proposals: res.proposals.map((p) => ({ ...p, status: 'rejected' as const, error: `Nothing was changed: ${why}` })),
+            undo: null,
+            notes: ['Sorry, I couldn’t make that change, so nothing has been changed.'],
+          }
+        }
+      }
+      const reply = [res.reply, ...made.notes, ...failureNotes(made.proposals)].join('\n')
+      const id = crypto.randomUUID()
+      setMessages((m) => [...m, { id, role: 'assistant', content: reply, proposals: made.proposals }])
+      if (made.undo) {
+        kept.current = [...kept.current, { ...made.undo, messageId: id, undone: false }].slice(-5)
+        recordDeleted(user!.id, deletedBetween(made.undo.before, made.undo.after)) // for the task history
+      }
       if (late) setError(null)
       if (res.proposals.length) void store.refresh()
-      if (aloud) speakReply(res)
-      else announce(res)
+      if (aloud) speakReply({ reply, proposals: made.proposals })
+      else announce({ reply, proposals: made.proposals })
     } catch (e) {
       window.clearTimeout(timer)
       if (late) return // already told them
@@ -244,37 +285,54 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, pendingPrompt])
 
-  const patchAction = (updated: AiAction) =>
-    setMessages((ms) => ms.map((m) => ({ ...m, proposals: m.proposals?.map((p) => (p.id === updated.id ? updated : p)) })))
-
-  const resolve = async (a: AiAction, approve: boolean) => {
-    setBusyId(a.id)
+  /**
+   * The person said "undo" (or the like). What ORA changed last is put back if that was less than 30 seconds ago, and ORA says what
+   * happened in its own words. Past the 30 seconds it cannot be undone from here, and it says that too. This is not sent to the model:
+   * it is the person's decision, it is instant, and the answer is always true to what was really done.
+   */
+  const takeBack = async (text: string, aloud: boolean) => {
+    const asked: ChatMessage = { id: crypto.randomUUID(), role: 'user', content: text }
+    setMessages((m) => [...m, asked])
+    setInput('')
     setError(null)
+    setThinking(true)
     lastActive.current = Date.now()
-    try {
-      // Applied only after the database confirms; the card flips to "Saved" from the returned record.
-      const updated = approve ? await assistant.apply(a.id, store) : await assistant.reject(a.id)
-      patchAction(updated)
-      await store.refresh()
-      if (approve) {
-        const line = `Saved. ${a.summary}.`
-        setMessages((ms) => [...ms, { id: crypto.randomUUID(), role: 'assistant', content: line }])
-        const { device: d, account: acc } = live.current
-        if (d.soundEffects) playCue('done', d.volume)
-        if (d.spokenConfirmations) speak(line, d, spokenLang(acc))
+    const who = firstName(store.settings.display_name)
+    const hi = who ? ` ${who}` : ''
+    const open = kept.current.filter((k) => !k.undone && k.until > Date.now())
+    const last = open[open.length - 1]
+    let line: string
+    let good = false
+    if (!last) {
+      line = kept.current.some((k) => !k.undone)
+        ? `Sorry${hi}, that was more than ${UNDO_WINDOW_MS / 1000} seconds ago, so I can no longer undo it from here. Tell me what you would like changed and I will do that.`
+        : `There is nothing left to undo${hi ? `, ${who}` : ''}.`
+    } else {
+      try {
+        await undoChange(data, last.before, last.after)
+        last.undone = true
+        forgetDeleted(user!.id, deletedBetween(last.before, last.after).map((d) => d.id)) // they are tasks again, so not history
+        // The log is told too. If that fails the data is still back as it was, and the cards say so.
+        const marked = await assistant.markUndone(last.ids).catch(() => [] as AiAction[])
+        const logged = new Map(marked.map((a) => [a.id, a]))
+        setMessages((ms) => ms.map((m) => (m.id !== last.messageId ? m : {
+          ...m,
+          proposals: m.proposals?.map((p) => (last.ids.includes(p.id) ? (logged.get(p.id) ?? { ...p, status: 'undone' as const }) : p)),
+        })))
+        line = `Ok${hi}, I\u2019ve undone that. Anything else?`
+        good = true
+      } catch (e) {
+        // Part of it may have been put back and part not, so trying again could make copies: it is not offered again.
+        last.undone = true
+        line = e instanceof Error ? e.message : 'I could not undo that. Please check your tasks.'
       }
-    } catch (e) {
-      // Show what the server says really happened to it (expired, failed). With nothing to show, the card is left as it was and
-      // the data is read again, rather than claiming a result that is not known.
-      if (e instanceof ServiceError && e.action) patchAction(e.action)
-      setError(e instanceof Error ? e.message : 'Could not apply the change')
-      void store.refresh()
-      const { device: d, account: acc } = live.current
-      if (d.soundEffects) playCue('problem', d.volume)
-      if (d.spokenUpdates) speak('That change could not be saved.', d, spokenLang(acc))
-    } finally {
-      setBusyId(null)
     }
+    setMessages((ms) => [...ms, { id: crypto.randomUUID(), role: 'assistant', content: line }])
+    void store.refresh()
+    setThinking(false)
+    const { device: d, account: acc } = live.current
+    if (d.soundEffects) playCue(good ? 'done' : 'problem', d.volume)
+    if (aloud || d.readAloud || (good && d.spokenConfirmations)) speak(line, d, spokenLang(acc))
   }
 
   const submit = (e: FormEvent) => {
@@ -285,10 +343,28 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
   const newChat = () => {
     cancelDictation()
     if (messages.length) archiveChat(user!.id, account.chatKeep, messages) // the one being left goes to the history
+    kept.current = [] // what was changed in it can no longer be taken back from here
     setMessages([])
     setInput('')
     setError(null)
     field.current?.focus()
+  }
+
+  /**
+   * Picks an earlier conversation up where it stopped, as soon as it is clicked in the history: there is no question first. The one on screen is not lost: it goes to the history first. The chosen one
+   * leaves the history, because it is the chat again (and goes back there, as one conversation, when it ends).
+   */
+  const continuePast = (p: PastChat) => {
+    if (thinking) return
+    cancelDictation()
+    if (messages.length) archiveChat(user!.id, account.chatKeep, messages)
+    deleteChat(user!.id, account.chatKeep, p.id)
+    kept.current = []
+    setMessages(p.messages)
+    setInput('')
+    setError(null)
+    setShowHistory(false)
+    window.setTimeout(() => field.current?.focus(), 0)
   }
 
   const startDictation = () => {
@@ -337,13 +413,13 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
     recognizer.current?.abort()
   }
 
-  const history = store.actions.filter((a) => a.status !== 'proposed').slice(0, 10)
+  // The earlier conversations, read when the list is opened (newest first). The one on screen is not in it: it is the chat itself.
+  const past = useMemo(() => (showHistory && user ? loadHistory(user.id, account.chatKeep) : []), [showHistory, user, account.chatKeep])
   const round = 'grid h-9 w-9 shrink-0 place-items-center rounded-full transition-colors duration-150 ease-calm'
   const iconBtn = 'grid h-9 w-9 place-items-center rounded-full text-ink2 transition-colors duration-150 ease-calm hover:bg-raised hover:text-ink'
   const lastReply = [...messages].reverse().find((m) => m.role === 'assistant')
-  const waiting = store.actions.some((a) => a.status === 'proposed')
   // What it is doing right now, in one phrase, so it is never unclear whether it is listening, thinking or speaking.
-  const status = speaking ? 'Speaking' : listening ? 'Listening' : thinking ? 'Thinking' : waiting ? 'Needs your approval' : 'Your personal assistant'
+  const status = speaking ? 'Speaking' : listening ? 'Listening' : thinking ? 'Thinking' : 'Your personal assistant'
 
   return (
     <>
@@ -351,7 +427,7 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
         <TwinAvatar size={36} />
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-[15px] font-semibold leading-5">{twin.full}</h2>
-          <p className={cn('meta truncate', waiting && 'text-ink2')} data-testid="chat-status">{status}</p>
+          <p className="meta truncate" data-testid="chat-status">{status}</p>
         </div>
         {speaking ? (
           <button onClick={stopSpeaking} aria-label="Stop speaking" title="Stop speaking (Esc)" className={iconBtn}><Square size={16} strokeWidth={1.5} /></button>
@@ -359,11 +435,11 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
           <button onClick={() => speak(lastReply.content, device, spokenLang(account))} aria-label="Repeat last reply" title="Repeat last reply" className={iconBtn}><Volume2 size={18} strokeWidth={1.5} /></button>
         ) : null}
         <button onClick={newChat} aria-label="New chat" title="New chat" className={iconBtn}><Plus size={18} strokeWidth={1.5} /></button>
-        <button onClick={() => setShowActivity(true)} aria-label="Assistant activity" title="Activity" className={iconBtn}><History size={18} strokeWidth={1.5} /></button>
+        <button onClick={() => setShowHistory(true)} aria-label="Conversation history" title="History" className={iconBtn}><History size={18} strokeWidth={1.5} /></button>
         <button onClick={onClose} aria-label="Close chat" title="Close" className={iconBtn}><X size={18} strokeWidth={1.5} /></button>
       </header>
 
-      <div ref={scroller} className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-4 pt-4">
+      <div ref={scroller} className="rail-scroll min-h-0 flex-1 overflow-y-auto px-4 pt-4">
         {!hasChat ? (
           <div className="flex min-h-full flex-col justify-center pb-6">
             <h3 className="text-center text-[22px] font-medium leading-8">Ready when you are</h3>
@@ -378,7 +454,7 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
               ))}
             </ul>
             <p className="meta mt-5 px-3 leading-5">
-              I am an assistant for your tasks, not a copy of you. I answer from your own data and change nothing without your say-so.
+              I am an assistant for your tasks, not a copy of you. I answer from your own data, and I do what you ask right away.
             </p>
           </div>
         ) : (
@@ -386,15 +462,11 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
             {messages.map((m) => (
               <div key={m.id} className={cn('flex', m.role === 'user' && 'justify-end')}>
                 {m.role === 'user' ? (
-                  <p className="max-w-[85%] whitespace-pre-wrap break-words rounded-[20px] bg-raised px-4 py-2.5">{m.content}</p>
+                  <p className="max-w-[85%] whitespace-pre-wrap break-words rounded-[20px] bg-raised px-4 py-2.5 text-[12px] leading-5">{m.content}</p>
                 ) : (
                   <div className="w-full space-y-3">
-                    <p className="whitespace-pre-wrap break-words text-[14px] leading-6">{m.content}</p>
-                    {m.proposals?.map((a) => (
-                      <ProposalCard key={a.id} action={a} busy={busyId === a.id}
-                        schedule={store.schedule} tasks={store.tasks}
-                        onApprove={() => void resolve(a, true)} onReject={() => void resolve(a, false)} />
-                    ))}
+                    <p className="whitespace-pre-wrap break-words text-[12px] leading-5">{m.content}</p>
+                    {m.proposals?.map((a) => <ChangeCard key={a.id} action={a} />)}
                   </div>
                 )}
               </div>
@@ -441,22 +513,19 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
         )}
       </div>
 
-      {showActivity && (
-        <Dialog title="Assistant activity" onClose={() => setShowActivity(false)} footer={
-          <>
-            <Link to="/app/settings/ora/activity" onClick={() => { setShowActivity(false); onClose() }}
-              className="mr-auto inline-flex h-10 items-center rounded-control px-3 text-[14px] text-accent hover:underline">All activity</Link>
-            <Button variant="secondary" onClick={() => setShowActivity(false)}>Close</Button>
-          </>
-        }>
-          {history.length === 0 ? (
-            <p className="text-ink2">Changes the assistant proposes or makes will be listed here.</p>
+      {showHistory && (
+        // No buttons along the bottom: clicking an earlier conversation carries on from it at once. Escape or a click outside closes this.
+        <Dialog title="Conversation history" onClose={() => setShowHistory(false)}>
+          {past.length === 0 ? (
+            <p className="text-ink2">Earlier conversations with {twin.full} will be listed here.</p>
           ) : (
-            <ul className="ruled max-h-[50vh] overflow-y-auto">
-              {history.map((a) => (
-                <li key={a.id} className="py-2.5">
-                  <p className="text-[14px] leading-5">{a.summary}</p>
-                  <p className="meta mt-0.5">{a.status} · {formatDay(a.created_at)} {formatTime(a.created_at)}</p>
+            <ul aria-label={`Your earlier conversations with ${twin.full}`} className="rail-scroll ruled max-h-[50vh] overflow-y-auto">
+              {past.map((p) => (
+                <li key={p.id}>
+                  <button type="button" disabled={thinking} onClick={() => continuePast(p)} className="block w-full py-2.5 text-left disabled:opacity-50">
+                    <span className="block truncate text-[14px] leading-5">{chatTitle(p.messages)}</span>
+                    <span className="meta mt-0.5 block">{formatDay(new Date(p.at))}, {formatTime(new Date(p.at).toISOString())}</span>
+                  </button>
                 </li>
               ))}
             </ul>

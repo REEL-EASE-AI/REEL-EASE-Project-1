@@ -15,10 +15,12 @@ import { SchedulePage } from '../features/schedule/SchedulePage'
 import { ProductivityPage } from '../features/productivity/ProductivityPage'
 import { OraSettingsPage } from '../features/ora/OraSettingsPage'
 import { SettingsPage } from '../features/settings/SettingsPage'
+import { ScrollToTop } from './ScrollToTop'
 
 export function App() {
   return (
     <BrowserRouter>
+      <ScrollToTop />
       <AuthProvider>
         <DataProvider>
         <AssistantProvider>

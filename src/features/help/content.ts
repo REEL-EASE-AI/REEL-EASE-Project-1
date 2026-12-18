@@ -59,7 +59,7 @@ export const TOPICS: Topic[] = [
       },
       {
         id: 'find', question: 'I cannot find a task',
-        answer: ['Use the search box at the top (press Ctrl K, or ⌘K on a Mac). It searches your task names and your list names.'],
+        answer: ['Use the search box at the top (press the / key). It searches your task names and your list names.'],
       },
       {
         id: 'deleted-list', question: 'My tasks vanished after I deleted a list',
@@ -85,17 +85,17 @@ export const TOPICS: Topic[] = [
         answer: ['Taskflo AI (ORA) waits up to a minute and then tells you it has not answered. If the answer arrives late it still appears in the chat. Check your connection, then ask again.'],
       },
       {
-        id: 'handled', question: 'It says a proposal was already handled',
-        answer: ['A proposal can be approved or dismissed once. If you did that already, perhaps in another tab, there is nothing more to do. If you still want the change, ask Taskflo AI (ORA) again.'],
+        id: 'not-made', question: 'It says a change did not go through',
+        answer: ['The card in the chat says why, and nothing was changed. Common reasons are that Taskflo AI (ORA) is paused, that the task or list was already deleted, or that the connection dropped. Sort that out, then ask again.'],
       },
       {
         id: 'wrong', question: 'Taskflo AI (ORA) got my request wrong',
-        answer: ['Press Dismiss: nothing is saved until you approve it. Then ask again with more detail. Taskflo AI (ORA) does not guess a date or a time, so say them in your request.'],
+        answer: ['Say or type “undo” within 30 seconds of the change and it puts things back as they were. After 30 seconds it cannot be undone from the chat, so change it back yourself on the page or ask Taskflo AI (ORA) to fix it. Then ask again with more detail: it does not guess a date or a time, so say them in your request.'],
       },
       {
         id: 'old-chats', question: 'Where are my earlier chats?',
-        answer: ['They are listed by title in Conversation. Open one to read it, or delete it there. Where they are kept is chosen in Privacy & security, and by default they are kept until you close the tab.'],
-        link: { label: 'Open Conversation', to: `${SETTINGS}/conversation` },
+        answer: ['They are listed by title in History. Open one to read it, or delete it there, or clear them all. By default they are kept until you close the tab.'],
+        link: { label: 'Open History', to: `${SETTINGS}/conversation` },
       },
       {
         id: 'basic', question: 'Taskflo AI (ORA) only understands a few things', only: 'demo',
@@ -119,8 +119,8 @@ export const TOPICS: Topic[] = [
       },
       {
         id: 'mic-off', question: 'It says the microphone is switched off',
-        answer: ['Microphone on this device is a switch in Privacy & security. While it is off, Taskflo AI (ORA) never touches the microphone on this computer, for its name, for dictation or for a test.'],
-        link: { label: 'Open Privacy & security', to: `${SETTINGS}/privacy` },
+        answer: ['Microphone on this device is a switch in Voice & listening. While it is off, Taskflo AI (ORA) never touches the microphone on this computer, for its name, for dictation or for a test.'],
+        link: { label: 'Open Voice & listening', to: `${SETTINGS}/voice` },
       },
       {
         id: 'no-sound', question: 'The microphone test shows no sound',
@@ -129,8 +129,8 @@ export const TOPICS: Topic[] = [
       },
       {
         id: 'spelling', question: 'It writes a name or a word wrongly',
-        answer: ['Add the name under My words, or add a correction for the word it keeps getting wrong. Both are in Voice recognition.'],
-        link: { label: 'Open Voice recognition', to: `${SETTINGS}/recognition` },
+        answer: ['Add the name under My words, or add a correction for the word it keeps getting wrong. Both are in Personalize Voice.'],
+        link: { label: 'Open Personalize Voice', to: `${SETTINGS}/recognition` },
       },
       {
         id: 'silent', question: 'I cannot hear the replies from Taskflo AI (ORA)',

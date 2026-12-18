@@ -4,6 +4,7 @@ import { useStore } from '../../app/DataProvider'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { ListBar } from '../lists/ListBar'
 import { TaskForm } from './TaskForm'
+import { TaskHistoryButton } from './TaskHistoryButton'
 import { TasksTable } from './TasksTable'
 
 /** One table for every task. The list bar filters it; the form adds to any list. */
@@ -28,7 +29,7 @@ export function TasksPage() {
 
   return (
     <>
-      <PageHeader title="My Tasks" sub={sub} />
+      <PageHeader title="My Tasks" sub={sub} actions={<TaskHistoryButton />} />
       <section aria-label={active ? `Tasks in ${active.name}` : 'All tasks'} className="card overflow-hidden">
         {lists.length > 0 && <TaskForm key={active?.id ?? 'all'} defaultListId={active?.id ?? lists[0].id} />}
         <ListBar active={active} onCreated={(l) => nav(`/app/tasks/${l.id}`)} onDeleted={() => nav('/app/tasks')} />

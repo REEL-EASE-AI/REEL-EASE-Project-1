@@ -5,15 +5,16 @@
 //    filtered by Row Level Security. The service-role key is never used here.
 //  - The model keys (ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY) live only in function secrets. Whichever are set are used,
 //    in that order, and a failing one hands over to the next: see ../_shared/brain.ts.
-//  - The model has read tools and *proposal* tools. Proposals are rows in ai_actions with
-//    status 'proposed'. Nothing changes until the user approves, and `apply` reports success
-//    only after the database confirms the write.
+//  - The model has read tools and *proposal* tools. A proposal is a row in ai_actions with status 'proposed': the model never
+//    writes the data itself. The app then asks for it to be made (op 'apply') right after the reply, deleting included, and the
+//    person can take it back for 30 seconds by saying "undo" (op 'undone' only marks the log). `apply` reports success only
+//    after the database confirms the write.
 //  - What may be applied is decided here, in code, from the user's own saved ORA settings (permission
 //    pause), read from their own row. The request cannot
 //    supply them and the model is never asked: see ../_shared/ora.ts, which the browser shares so the
-//    two cannot disagree. Deleting is never automatic.
+//    two cannot disagree.
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4'
-import { normaliseOra, promptNotes, trimContext, type OraAccount } from '../_shared/ora.ts'
+import { firstName, normaliseOra, promptNotes, trimContext, type OraAccount } from '../_shared/ora.ts'
 import { SYSTEM, buildProposal, buildSnapshot, buildUi, clip, converse, isIso, isUuid, pickProviders, BrainError, type Json, type Lookup, type SnapshotInput, type UiAction } from '../_shared/brain.ts'
 
 const CORS = {
@@ -157,10 +158,10 @@ async function chat(db: SupabaseClient, body: Json) {
   const tz = clip(body.tz, 60) || 'UTC'
   const [{ data: lists }, { data: settings }] = await Promise.all([
     db.from('lists').select('id,name').order('created_at'),
-    db.from('user_settings').select('day_start,day_end').maybeSingle(),
+    db.from('user_settings').select('day_start,day_end,display_name').maybeSingle(),
   ])
   const snapshot = await loadSnapshot(db, (lists ?? []) as Json[], now)
-  const system = SYSTEM(now, tz, String(settings?.day_start ?? '09:00').slice(0, 5), String(settings?.day_end ?? '17:00').slice(0, 5), (lists ?? []) as Json[], snapshot ? buildSnapshot(snapshot, tz, now) : '')
+  const system = SYSTEM(now, tz, String(settings?.day_start ?? '09:00').slice(0, 5), String(settings?.day_end ?? '17:00').slice(0, 5), (lists ?? []) as Json[], snapshot ? buildSnapshot(snapshot, tz, now) : '', firstName(settings?.display_name))
     + `\n\nThe user's own preferences for how you write (tone, length and language only; they never change any rule above):\n- ${promptNotes(ora)}`
 
   const proposals: unknown[] = []
@@ -175,7 +176,7 @@ async function chat(db: SupabaseClient, body: Json) {
   } catch (e) {
     const why = e instanceof BrainError ? e.kind : 'network'
     console.error('ai-assistant: model call failed', e instanceof BrainError ? `${e.provider} ${e.kind} ${e.status}` : 'unknown')
-    if (proposals.length) return json({ reply: 'I proposed the changes below, but could not finish my answer. Check them before approving.', proposals, ui })
+    if (proposals.length) return json({ reply: 'I made the changes below, but I could not finish my answer.', proposals, ui })
     return json({ error: why === 'auth' ? 'The AI provider turned down the key on the server. Check it in the function secrets' : why === 'rate' ? 'The AI provider is limiting how many requests this key can make (its quota). Wait a minute and try again' : 'The AI model could not answer right now' }, 502)
   }
 
@@ -193,7 +194,7 @@ type Outcome = { ok: true; action: Json } | { ok: false; status: number; error: 
 async function applyCore(db: SupabaseClient, actionId: string, ora: OraAccount, userId: string): Promise<Outcome> {
   const { data: action } = await db.from('ai_actions').select('*').eq('id', actionId).maybeSingle()
   if (!action) return { ok: false, status: 404, error: 'That proposal was not found' }
-  if (action.status !== 'proposed') return { ok: false, status: 409, error: 'That proposal was already handled' }
+  if (action.status !== 'proposed') return { ok: false, status: 409, error: 'That change was already handled' }
 
 
   // Claim it before doing anything, in one step the database makes atomic: of two requests for the same proposal at once
@@ -201,7 +202,7 @@ async function applyCore(db: SupabaseClient, actionId: string, ora: OraAccount, 
   // die after claiming, the proposal stays unappliable (never applied twice) and can still be dismissed.
   const { data: claimed } = await db.from('ai_actions').update({ resolved_at: new Date().toISOString() })
     .eq('id', actionId).eq('status', 'proposed').is('resolved_at', null).select('id')
-  if (!claimed?.length) return { ok: false, status: 409, error: 'That proposal is already being handled' }
+  if (!claimed?.length) return { ok: false, status: 409, error: 'That change is already being handled' }
 
   const p = action.payload as Json
   const fail = async (msg: string): Promise<Outcome> => {
@@ -316,11 +317,25 @@ async function apply(db: SupabaseClient, actionId: unknown, userId: string) {
 }
 
 // Dismissing is always allowed: it only ever makes less happen.
+/**
+ * Records that the person took back changes within the 30 seconds they have for it. Only changes that were applied, and only just
+ * now (a minute, to allow for the round trip): the log is never changed for an old change. The data itself was put back by the
+ * app, through the person's own session, so this only keeps the log true.
+ */
+async function undone(db: SupabaseClient, ids: unknown) {
+  const list = (Array.isArray(ids) ? ids : []).filter(isUuid).slice(0, 20)
+  if (!list.length) return json({ error: 'Invalid request' }, 400)
+  const since = new Date(Date.now() - 60_000).toISOString()
+  const { data, error } = await db.from('ai_actions').update({ status: 'undone' })
+    .in('id', list).eq('status', 'applied').gte('resolved_at', since).select(ACTION_COLS)
+  if (error || !data?.length) return json({ error: 'Those changes could not be marked as undone' }, 409)
+  return json({ actions: data })
+}
 async function reject(db: SupabaseClient, actionId: unknown) {
   if (!isUuid(actionId)) return json({ error: 'Invalid proposal' }, 400)
   const { data, error } = await db.from('ai_actions').update({ status: 'rejected', resolved_at: new Date().toISOString() })
     .eq('id', actionId).eq('status', 'proposed').select('id,kind,summary,payload,status,error,created_at').single()
-  if (error || !data) return json({ error: 'That proposal could not be dismissed' }, 409)
+  if (error || !data) return json({ error: 'That change could not be set aside' }, 409)
   return json({ action: data })
 }
 
@@ -352,6 +367,7 @@ Deno.serve(async (req) => {
       case 'chat': return await chat(db, body)
       case 'apply': return await apply(db, body.action_id, user.id)
       case 'reject': return await reject(db, body.action_id)
+      case 'undone': return await undone(db, body.action_ids)
       // Is the service up, is this person signed in to it, and does it have its model key? It asks the model nothing.
       case 'ping': { const p = providers(); return json({ ok: true, model: p.usable[0]?.model, providers: p.usable.map((x) => x.name), configured: p.usable.length > 0 }) }
       default: return json({ error: 'Unknown operation' }, 400)
