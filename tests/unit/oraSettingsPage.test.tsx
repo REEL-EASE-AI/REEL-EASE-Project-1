@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from '../../src/app/AuthProvider'
 import { DataProvider, useStore } from '../../src/app/DataProvider'
 import { useWakeOn, useWakeWord } from '../../src/features/ai-assistant/wake'
-import { CHAT_CLEARED, archiveChat, clearChat, hasKeptChat, saveChat } from '../../src/features/ai-assistant/chatMemory'
+import { CHAT_CLEARED, archiveChat, clearChat, hasKeptChat, loadChat, loadHistory, saveChat } from '../../src/features/ai-assistant/chatMemory'
 import { OraSettingsPage } from '../../src/features/ora/OraSettingsPage'
 import { WAKE_NAMES } from '../../src/lib/wakeWord'
 import { backend } from '../../src/services'
@@ -80,18 +80,32 @@ afterEach(() => {
 })
 
 describe('the sections', () => {
-  it('opens Voice & listening at the bare address, with ten sections and no Overview', async () => {
+  it('opens Voice & listening at the bare address, with six sections, and no Overview, AI engine, Command execution, Advanced or Activity & logs', async () => {
     await open('/app/settings/ora')
     expect(screen.getByRole('region', { name: 'Voice & listening' })).toBeInTheDocument()
     const nav = screen.getByRole('navigation', { name: 'ORA settings sections' })
-    expect(within(nav).getAllByRole('link')).toHaveLength(10)
+    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual([
+      'Voice & listening', 'Voice recognition', 'Voice & responses', 'Conversation', 'Permissions & approvals',
+      'Privacy & security',
+    ])
     expect(within(nav).queryByRole('link', { name: 'Overview' })).not.toBeInTheDocument()
+    for (const gone of ['AI engine', 'Command execution', 'Advanced', 'Activity & logs']) expect(within(nav).queryByRole('link', { name: gone })).not.toBeInTheDocument()
     expect(within(nav).getByRole('link', { name: 'Voice & listening' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('sends an address that is not a section to the first section', async () => {
     await open('/app/settings/ora/nothing-here')
     expect(screen.getByRole('region', { name: 'Voice & listening' })).toBeInTheDocument()
+  })
+
+  it('sends the addresses of the sections that were taken out to the first section too', async () => {
+    for (const old of ['engine', 'commands', 'advanced', 'activity']) {
+      cleanup()
+      await open(`/app/settings/ora/${old}`)
+      expect(screen.getByRole('region', { name: 'Voice & listening' })).toBeInTheDocument()
+    }
+    expect(screen.queryByText('Stop waiting for an answer after')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Test connection' })).not.toBeInTheDocument()
   })
 
   it('has none of the things that were taken out of Voice & listening', async () => {
@@ -188,7 +202,7 @@ describe('Conversation', () => {
       saveChat(id, 'tab', said)
     })
     const list = screen.getByRole('list', { name: 'Your conversations with ORA' })
-    const rows = within(list).getAllByRole('button')
+    const rows = within(list).getAllByRole('button', { expanded: false }) // the titles; each also has a delete button
     expect(rows.map((r) => r.textContent)).toEqual(['What is on today', 'Plan my week please', 'So when I say do this do that do this…'])
     expect(screen.queryByText('You have a dentist visit at 3pm.')).not.toBeInTheDocument() // nothing is opened until asked
     const page = list.closest('section')!
@@ -215,6 +229,39 @@ describe('Conversation', () => {
     expect(screen.queryByText('Here is a plan.')).not.toBeInTheDocument()
   })
 
+  it('deletes one conversation after a question, and leaves the others alone', async () => {
+    const user = userEvent.setup()
+    const me = await open('/app/settings/ora/conversation', (id) => { archiveChat(id, 'tab', oldest, 1000); archiveChat(id, 'tab', earlier, 2000); saveChat(id, 'tab', said) })
+    await user.click(screen.getByRole('button', { name: 'Plan my week please' })) // open it, so closing it with the delete can be seen
+    expect(screen.getByText('Here is a plan.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Delete conversation: Plan my week please' }))
+    expect(screen.getByText('Delete this conversation?')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByRole('button', { name: 'Plan my week please' })).toBeInTheDocument() // "Cancel" deletes nothing
+    await user.click(screen.getByRole('button', { name: 'Delete conversation: Plan my week please' }))
+    await user.click(screen.getByRole('button', { name: 'Delete conversation' }))
+    expect(screen.queryByRole('button', { name: 'Plan my week please' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Here is a plan.')).not.toBeInTheDocument()
+    const list = screen.getByRole('list', { name: 'Your conversations with ORA' })
+    expect(within(list).getAllByRole('button', { expanded: false }).map((r) => r.textContent)).toEqual(['What is on today', 'So when I say do this do that do this…'])
+    expect(loadHistory(me.id, 'tab').map((p) => p.id)).toEqual(['o1'])
+    expect(loadChat(me.id, 'tab', 0)).toHaveLength(3)
+  })
+
+  it('deleting the conversation in progress tells an open chat to empty itself', async () => {
+    const user = userEvent.setup()
+    const me = await open('/app/settings/ora/conversation', (id) => { archiveChat(id, 'tab', earlier, 2000); saveChat(id, 'tab', said) })
+    const cleared = vi.fn()
+    window.addEventListener(CHAT_CLEARED, cleared)
+    await user.click(screen.getByRole('button', { name: 'Delete conversation: What is on today' }))
+    await user.click(screen.getByRole('button', { name: 'Delete conversation' }))
+    window.removeEventListener(CHAT_CLEARED, cleared)
+    expect(cleared).toHaveBeenCalledTimes(1)
+    expect(loadChat(me.id, 'tab', 0)).toEqual([])
+    expect(screen.queryByRole('button', { name: 'What is on today' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Plan my week please' })).toBeInTheDocument()
+  })
+
   it('says so when there is nothing kept, and follows the chat as it is written, ended and deleted', async () => {
     const me = await open('/app/settings/ora/conversation')
     expect(screen.getByText('No conversation kept yet.')).toBeInTheDocument()
@@ -222,7 +269,7 @@ describe('Conversation', () => {
     expect(await screen.findByRole('button', { name: 'What is on today' })).toBeInTheDocument()
     act(() => { archiveChat(me.id, 'tab', said.slice(0, 1)); saveChat(me.id, 'tab', []) }) // New chat: the one in progress moves down, nothing is lost
     expect(await screen.findByRole('button', { name: 'What is on today' })).toBeInTheDocument()
-    expect(within(screen.getByRole('list', { name: 'Your conversations with ORA' })).getAllByRole('button')).toHaveLength(1) // moved, not listed twice
+    expect(within(screen.getByRole('list', { name: 'Your conversations with ORA' })).getAllByRole('button', { expanded: false })).toHaveLength(1) // moved, not listed twice
     act(() => { clearChat(me.id) })
     expect(await screen.findByText('No conversation kept yet.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'What is on today' })).not.toBeInTheDocument()
@@ -268,10 +315,13 @@ describe('saving', () => {
 })
 
 describe('permissions', () => {
-  it('has no approvals card, no expiry and no list of promises: only the level, the rules and what it can never do', async () => {
+  it('has no approvals card, no expiry and no lists of promises or refusals: only the level and the rules', async () => {
     await open('/app/settings/ora/permissions')
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['How much it may do on its own', 'Changes it may apply by itself', 'It can never'])
-    for (const gone of [/Approvals/, /Unanswered approvals expire after/, /Waiting for you now/, /Always true/, /A proposal can be approved once/, /cannot be edited after it is made/]) {
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['How much it may do on its own', 'Changes it may apply by itself', 'Pause and emergency stop'])
+    for (const gone of [/How changes are carried out/, /Latest commands/, /Parallel execution/, /Automatic retries/, /Task priorities/, /One at a time, each when you approve/]) {
+      expect(screen.queryByText(gone)).not.toBeInTheDocument()
+    }
+    for (const gone of [/Approvals/, /Unanswered approvals expire after/, /Waiting for you now/, /Always true/, /It can never/, /Send email or messages/, /See anyone else/, /A proposal can be approved once/, /cannot be edited after it is made/]) {
       expect(screen.queryByText(gone)).not.toBeInTheDocument()
     }
   })
@@ -312,7 +362,7 @@ describe('permissions', () => {
 describe('pause and emergency stop', () => {
   it('pauses and resumes, saved on the account', async () => {
     const user = userEvent.setup()
-    const me = await open('/app/settings/ora/commands')
+    const me = await open('/app/settings/ora/permissions')
     await user.click(screen.getByRole('switch', { name: 'Pause ORA' }))
     expect(await screen.findByText('Saved')).toBeInTheDocument()
     expect((await stored(me.id)).ora?.paused).toBe(true)
@@ -324,7 +374,7 @@ describe('pause and emergency stop', () => {
     const user = userEvent.setup()
     const waiting = action({ summary: 'Add two tasks' })
     const done = action({ summary: 'Mark one done', status: 'applied' })
-    const me = await open('/app/settings/ora/commands', (id) => { demoActions(id).add(done); demoActions(id).add(waiting) })
+    const me = await open('/app/settings/ora/permissions', (id) => { demoActions(id).add(done); demoActions(id).add(waiting) })
     await user.click(screen.getByRole('button', { name: 'Stop everything' }))
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getByText('Stop everything now?')).toBeInTheDocument()

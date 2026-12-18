@@ -4,7 +4,7 @@ import {
   promptNotes, trimContext,
 } from '../../supabase/functions/_shared/ora'
 import {
-  DEFAULT_DEVICE, normaliseDevice, readOraDevice, resetOraDevice, writeOraDevice,
+  DEFAULT_DEVICE, normaliseDevice, readOraDevice, writeOraDevice,
 } from '../../src/features/ora/oraSettings'
 import { processDictation } from '../../src/features/ora/dictation'
 import { chunks, speakable } from '../../src/features/ora/voice'
@@ -14,14 +14,14 @@ const auto = { rules: Object.fromEntries(AUTO_KINDS.map((k) => [k, 'auto'])) }
 
 describe('normaliseOra', () => {
   it('turns nothing, junk and the wrong types into the defaults', () => {
-    for (const bad of [undefined, null, 5, 'x', [], { level: 'high', paused: 'yes', style: 7, waitSec: 4 }]) {
+    for (const bad of [undefined, null, 5, 'x', [], { level: 'high', paused: 'yes', style: 7 }]) {
       expect(normaliseOra(bad)).toEqual(DEFAULT_ORA)
     }
   })
 
   it('keeps valid values and drops invalid ones one by one', () => {
-    const o = normaliseOra({ level: 3, style: 'friendly', length: 'huge', language: 'en-NG', sensitivity: 'high', waitSec: 7, paused: true })
-    expect(o).toMatchObject({ level: 3, style: 'friendly', length: 'balanced', language: 'en-NG', sensitivity: 'high', waitSec: 60, paused: true })
+    const o = normaliseOra({ level: 3, style: 'friendly', length: 'huge', language: 'en-NG', sensitivity: 'high', paused: true })
+    expect(o).toMatchObject({ level: 3, style: 'friendly', length: 'balanced', language: 'en-NG', sensitivity: 'high', paused: true })
   })
 
   it('refuses a language tag that is not one, so it cannot carry text into the model prompt', () => {
@@ -95,6 +95,13 @@ describe('decide: what may happen to a proposal', () => {
   })
 })
 
+describe('settings that were taken out', () => {
+  it('are dropped from an older save, and have no default', () => {
+    expect(normaliseOra({ ...DEFAULT_ORA, waitSec: 30 })).not.toHaveProperty('waitSec')
+    expect(DEFAULT_ORA).not.toHaveProperty('waitSec')
+  })
+})
+
 describe('approvals', () => {
   it('do not expire: there is no setting for it, and one an older save left behind is dropped', () => {
     expect(normaliseOra({ ...DEFAULT_ORA, approvalExpiryMin: 60 })).not.toHaveProperty('approvalExpiryMin')
@@ -151,8 +158,6 @@ describe('device settings', () => {
     expect(readOraDevice('a')).toMatchObject({ readAloud: true, rate: 1.3 })
     expect(readOraDevice('a')).not.toBe(a)
     expect(readOraDevice('b')).toEqual(DEFAULT_DEVICE)
-    resetOraDevice('a')
-    expect(readOraDevice('a')).toEqual(DEFAULT_DEVICE)
   })
 
   it('survives a damaged stored value', () => {

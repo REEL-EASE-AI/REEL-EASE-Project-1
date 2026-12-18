@@ -59,7 +59,7 @@ export function RegisterPage() {
         </div>
         <Button type="submit" size="lg" className="w-full" disabled={busy || !agreed}>{busy ? 'Creating account' : 'Create account'}</Button>
       </form>
-      {confirming && <ConfirmEmailDialog email={confirming} onClose={closeConfirm} onDone={() => { setAgreed(false); nav('/app', { replace: true }) }} />}
+      {confirming && <ConfirmEmailDialog email={confirming} onClose={closeConfirm} onDone={() => { setAgreed(false); nav('/', { replace: true }) }} />}
     </AuthLayout>
   )
 }

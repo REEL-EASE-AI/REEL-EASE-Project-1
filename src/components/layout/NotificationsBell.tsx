@@ -8,6 +8,7 @@ import { useNow } from '../../hooks/useNow'
 import { listNameOf } from '../../lib/briefing'
 import { cn } from '../../lib/cn'
 import { formatDue, lateLabel } from '../../lib/dates'
+import { normalisePreferences } from '../../lib/preferences'
 
 const DAY = 86_400_000
 const SHOWN = 6
@@ -29,7 +30,8 @@ const circle = 'relative grid h-9 w-9 shrink-0 place-items-center rounded-full b
  * assistant proposals waiting for approval, reminders that are due, overdue or soon-due tasks and events coming up.
  */
 export function NotificationsBell() {
-  const { tasks, lists, reminders, schedule, actions } = useStore()
+  const { tasks, lists, reminders, schedule, actions, settings } = useStore()
+  const oraNotify = normalisePreferences(settings.preferences).oraNotify
   const chat = useAssistantUi()
   const twin = TWIN
   const nav = useNavigate()
@@ -39,7 +41,7 @@ export function NotificationsBell() {
 
   const items = useMemo(() => {
     const out: Item[] = []
-    for (const a of actions.filter((x) => x.status === 'proposed')) {
+    for (const a of oraNotify ? actions.filter((x) => x.status === 'proposed') : []) {
       out.push({ key: `a-${a.id}`, icon: Sparkles, tone: 'accent', title: a.summary, sub: `${twin.name} is waiting for your approval`, to: 'chat' })
     }
     const dueReminders = reminders.filter((x) => x.status === 'pending' && new Date(x.remind_at).getTime() <= now + DAY)
@@ -60,7 +62,7 @@ export function NotificationsBell() {
       out.push({ key: `e-${e.id}`, icon: CalendarDays, tone: 'accent', title: e.title, sub: `${e.kind === 'block' ? 'Time block' : 'Appointment'} · ${formatDue(e.starts_at)}`, to: '/app/schedule' })
     }
     return out
-  }, [actions, reminders, tasks, schedule, lists, now, twin.name])
+  }, [actions, oraNotify, reminders, tasks, schedule, lists, now, twin.name])
 
   // The badge is simply how many things need attention right now, so it only goes away when they are dealt with.
   const count = items.length

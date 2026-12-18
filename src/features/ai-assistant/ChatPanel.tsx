@@ -31,9 +31,12 @@ const SUGGESTIONS = [
  * is still on its way) is never lost when you close the bubble or move between pages.
  *
  * ORA's settings (Settings, ORA) shape it here: the language dictation listens in and how it is written down, whether replies are
- * spoken, how long to wait for an answer, where the conversation is kept and when it ends, and
+ * spoken, where the conversation is kept and when it ends, and
  * whether ORA is paused. What it may apply by itself is decided by the server (or, in demo mode, by the helper), not by this panel.
  */
+/** How long the chat waits for an answer before saying so. Not a setting. */
+const ANSWER_WAIT_SECONDS = 60
+
 export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt }: {
   open: boolean
   onClose: () => void
@@ -170,9 +173,9 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt }: {
     setInput('')
     setError(null)
     setThinking(true)
-    const wait = account.waitSec
+    const wait = ANSWER_WAIT_SECONDS
     let late = false
-    // Stop waiting after the chosen time. The request itself cannot be called back, so a late answer is still shown if it comes:
+    // Stop waiting after a minute. The request itself cannot be called back, so a late answer is still shown if it comes:
     // anything it proposed is real and would otherwise be waiting with nothing in the chat to show it.
     const timer = window.setTimeout(() => {
       late = true

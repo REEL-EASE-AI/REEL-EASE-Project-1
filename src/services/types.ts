@@ -49,6 +49,16 @@ export interface AuthService {
   resetPassword(newPassword: string, token: string | null): Promise<void>
   /** Checks the current password first, then sets the new one. */
   changePassword(currentPassword: string, newPassword: string): Promise<void>
+  /**
+   * Asks for a new email address, after checking the password. Online, the address changes only when the link sent to the new one is
+   * opened, so this resolves with 'pending'. Demo mode has no mail, so it changes at once and resolves with 'done'.
+   */
+  changeEmail(password: string, newEmail: string): Promise<'pending' | 'done'>
+  /**
+   * Deletes the account and everything in it, for good. Checks the password first (an account made with Google, GitHub or Discord
+   * has none, so pass an empty one). Resolves only once the account is gone, and signs this browser out.
+   */
+  deleteAccount(password: string): Promise<void>
 }
 
 /** Every write resolves only after storage confirms it, and rejects with ServiceError otherwise. */
@@ -86,11 +96,6 @@ export interface AssistantService {
   /** Performs an approved proposal. Resolves only once the database confirms it. */
   apply(actionId: string, snapshot: Snapshot): Promise<AiAction>
   reject(actionId: string): Promise<AiAction>
-  /**
-   * Checks that the assistant service is reachable, that this person is signed in to it, and that it has its model key. It does
-   * not ask the model anything. Absent for the basic helper, which has no service to check.
-   */
-  ping?(): Promise<{ ok: boolean; model: string; configured: boolean }>
 }
 
 export interface Backend {

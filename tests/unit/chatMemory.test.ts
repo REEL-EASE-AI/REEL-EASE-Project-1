@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  CHAT_CLEARED, CHAT_SAVED, archiveChat, chatTitle, clearChat, hasKeptChat, loadChat, loadHistory, saveChat,
+  CHAT_CLEARED, CHAT_SAVED, archiveChat, chatTitle, clearChat, deleteChat, hasKeptChat, loadChat, loadHistory, saveChat,
 } from '../../src/features/ai-assistant/chatMemory'
 import type { ChatMessage } from '../../src/types'
 
@@ -142,5 +142,52 @@ describe('the conversation in progress, and the history around it', () => {
   it('counts a history on its own as something kept', () => {
     archiveChat(ME, 'tab', chat('old'))
     expect(hasKeptChat(ME)).toBe(true)
+  })
+})
+
+describe('deleting one conversation', () => {
+  it('removes a finished conversation and leaves the others, and tells a page showing the list', () => {
+    archiveChat(ME, 'tab', chat('a'), 1)
+    archiveChat(ME, 'tab', chat('b'), 2)
+    saveChat(ME, 'tab', chat('now'))
+    const saved = vi.fn(); const cleared = vi.fn()
+    window.addEventListener(CHAT_SAVED, saved); window.addEventListener(CHAT_CLEARED, cleared)
+    deleteChat(ME, 'tab', 'a-1')
+    window.removeEventListener(CHAT_SAVED, saved); window.removeEventListener(CHAT_CLEARED, cleared)
+    expect(loadHistory(ME, 'tab').map((p) => p.id)).toEqual(['b-1'])
+    expect(loadChat(ME, 'tab', 0)).toHaveLength(2) // the one in progress is untouched
+    expect(saved).toHaveBeenCalledTimes(1)
+    expect(cleared).not.toHaveBeenCalled() // an open chat has nothing to empty
+  })
+
+  it('removes the one in progress too, and tells an open chat to empty itself', () => {
+    archiveChat(ME, 'tab', chat('old'))
+    saveChat(ME, 'tab', chat('now'))
+    const cleared = vi.fn()
+    window.addEventListener(CHAT_CLEARED, cleared)
+    deleteChat(ME, 'tab', 'now-1')
+    window.removeEventListener(CHAT_CLEARED, cleared)
+    expect(loadChat(ME, 'tab', 0)).toEqual([])
+    expect(loadHistory(ME, 'tab').map((p) => p.id)).toEqual(['old-1'])
+    expect(cleared).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves nothing behind when the last one goes, and does nothing for one that is not there', () => {
+    archiveChat(ME, 'tab', chat('a'))
+    deleteChat(ME, 'tab', 'nothing-like-this')
+    expect(loadHistory(ME, 'tab')).toHaveLength(1)
+    deleteChat(ME, 'tab', 'a-1')
+    expect(hasKeptChat(ME)).toBe(false)
+    expect(sessionStorage.length).toBe(0)
+  })
+
+  it('only touches the place the person chose, and nobody else\'s', () => {
+    archiveChat(ME, 'device', chat('a'))
+    archiveChat('someone-else', 'device', chat('a'))
+    deleteChat(ME, 'tab', 'a-1') // "until this tab is closed" holds nothing, so there is nothing to delete
+    expect(loadHistory(ME, 'device')).toHaveLength(1)
+    deleteChat(ME, 'device', 'a-1')
+    expect(loadHistory(ME, 'device')).toEqual([])
+    expect(loadHistory('someone-else', 'device')).toHaveLength(1)
   })
 })

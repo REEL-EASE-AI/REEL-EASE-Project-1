@@ -46,7 +46,7 @@ describe('the top bar on a desktop screen', () => {
     expect(within(crumbs).getByText('Dashboard')).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('textbox', { name: 'Search tasks and lists' })).toHaveAttribute('placeholder', 'Search...')
     expect(screen.getByText('Ctrl K')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Ask ORA for help' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Help' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Notifications/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Your account' })).toBeInTheDocument()
   })
@@ -84,11 +84,12 @@ describe('the top bar on a desktop screen', () => {
     expect(await screen.findByText('No matches')).toBeInTheDocument()
   })
 
-  it('the help button opens the assistant', async () => {
+  it('the help button opens the Help & Support panel, not the chat', async () => {
     const user = userEvent.setup()
     await show('/app')
-    await user.click(await screen.findByRole('button', { name: 'Ask ORA for help' }))
-    expect(assistant.open).toHaveBeenCalledTimes(1)
+    await user.click(await screen.findByRole('button', { name: 'Help' }))
+    expect(screen.getByRole('dialog', { name: 'Help & Support' })).toBeInTheDocument()
+    expect(assistant.open).not.toHaveBeenCalled()
   })
 
   it('the picture opens a menu with My profile and Log out, and never shows the email', async () => {

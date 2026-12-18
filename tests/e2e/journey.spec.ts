@@ -25,6 +25,9 @@ test('visitor is redirected, then registers, creates a list and a task, and keep
   await expect(page.getByRole('heading', { name: 'Verified successfully' })).toBeVisible({ timeout: 20000 })
   await expect(page).toHaveURL(/\/register$/)
   await page.getByRole('button', { name: 'Continue' }).click()
+  // Signing up leads to the home page. From there Dashboard takes them into the app.
+  await expect(page).toHaveURL(/\/$/)
+  await page.getByRole('banner').getByRole('link', { name: 'Dashboard' }).click()
   await expect(page).toHaveURL(/\/app$/)
 
   await page.goto('/app/tasks')

@@ -42,9 +42,6 @@ export function remoteAssistant(client: SupabaseClient): AssistantService {
       const res = await call<{ action: AiAction }>(client, { op: 'apply', action_id: actionId })
       return res.action
     },
-    async ping() {
-      return call<{ ok: boolean; model: string; configured: boolean }>(client, { op: 'ping' })
-    },
     async reject(actionId: string): Promise<AiAction> {
       const res = await call<{ action: AiAction }>(client, { op: 'reject', action_id: actionId })
       return res.action

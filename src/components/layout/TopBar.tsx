@@ -1,14 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useMatch, useNavigate } from 'react-router-dom'
 import { CircleHelp, LogOut, Search, UserRound } from 'lucide-react'
 import { useAuth } from '../../app/AuthProvider'
 import { useStore } from '../../app/DataProvider'
-import { useAssistantUi } from '../../features/ai-assistant/AssistantProvider'
-import { TWIN } from '../../features/ai-assistant/twin'
 import { useMedia } from '../../hooks/useMedia'
 import { cn } from '../../lib/cn'
 import { Avatar } from '../ui/Avatar'
 import { Logo } from '../ui/Logo'
+import { HelpPanel } from '../../features/help/HelpPanel'
 import { NotificationsBell } from './NotificationsBell'
 
 /** From here the sidebar rail and the slim top bar are used; below it the tab bar and the small header. Matches Tailwind's lg. */
@@ -113,14 +112,18 @@ function Crumbs() {
   )
 }
 
-/** Opens the assistant, which can answer questions about using TaskFlow. */
+/** Opens the Help & Support panel, and closes it again. */
 function HelpButton() {
-  const chat = useAssistantUi()
-  const twin = TWIN
+  const [open, setOpen] = useState(false)
+  const button = useRef<HTMLButtonElement>(null)
+  const close = useCallback((restoreFocus: boolean) => { setOpen(false); if (restoreFocus) button.current?.focus() }, [])
   return (
-    <button type="button" onClick={() => chat.open()} aria-label={`Ask ${twin.name} for help`} title="Help" className={iconButton}>
-      <CircleHelp size={16} strokeWidth={1.5} aria-hidden="true" />
-    </button>
+    <>
+      <button ref={button} type="button" onClick={() => (open ? close(false) : setOpen(true))} aria-label="Help" aria-haspopup="dialog" aria-expanded={open} title="Help" className={iconButton}>
+        <CircleHelp size={16} strokeWidth={1.5} aria-hidden="true" />
+      </button>
+      {open && <HelpPanel onClose={close} opener={button} />}
+    </>
   )
 }
 

@@ -1,7 +1,7 @@
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, renderHook, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { ThemeList } from '../../src/components/ui/ThemeList'
 import { ThemeToggle } from '../../src/components/ui/ThemeToggle'
+import { useTheme } from '../../src/hooks/useTheme'
 
 // A computer whose light or dark setting the test can flip, telling anything that is listening.
 let computerIsDark = false
@@ -21,73 +21,57 @@ beforeEach(() => {
 afterEach(() => cleanup())
 
 const isDark = () => document.documentElement.classList.contains('dark')
-const choice = () => screen.getAllByRole('radio').map((r) => `${r.textContent}:${r.getAttribute('aria-checked')}`).join(' ')
 
-describe('theme choice in settings', () => {
-  it('lists System, Dark and Light under a Theme heading, with the one in use marked', async () => {
+describe('the Dark and Light switch in the sidebar', () => {
+  it('offers Dark and Light, with what is on screen marked', async () => {
     const user = userEvent.setup()
-    render(<ThemeList />)
-    expect(screen.getByRole('radiogroup', { name: 'Theme' })).toBeInTheDocument()
-    expect(screen.getAllByRole('radio').map((r) => r.textContent)).toEqual(['System', 'Dark', 'Light'])
-    await user.click(screen.getByRole('radio', { name: 'Light' }))
-    expect(choice()).toBe('System:false Dark:false Light:true')
+    render(<ThemeToggle />)
+    expect(screen.getByRole('group', { name: 'Theme' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Light' }))
+    expect(screen.getByRole('button', { name: 'Light' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('switches the whole app and remembers the choice', async () => {
     const user = userEvent.setup()
-    render(<ThemeList />)
-    await user.click(screen.getByRole('radio', { name: 'Dark' }))
+    render(<ThemeToggle />)
+    await user.click(screen.getByRole('button', { name: 'Dark' }))
     expect(isDark()).toBe(true)
     expect(localStorage.getItem('taskflow.theme')).toBe('dark')
-    await user.click(screen.getByRole('radio', { name: 'Light' }))
+    await user.click(screen.getByRole('button', { name: 'Light' }))
     expect(isDark()).toBe(false)
     expect(localStorage.getItem('taskflow.theme')).toBe('light')
   })
+})
 
-  it('System follows the computer, live, until something else is picked', async () => {
-    const user = userEvent.setup()
+describe('the theme itself', () => {
+  it('can follow the computer, live, until something else is picked', () => {
     computerIsDark = true
-    render(<ThemeList />)
-    await user.click(screen.getByRole('radio', { name: 'System' }))
+    const { result } = renderHook(() => useTheme())
+    act(() => result.current.setTheme('system'))
     expect(isDark()).toBe(true)
     expect(localStorage.getItem('taskflow.theme')).toBe('system')
     computerChanges(false)
     expect(isDark()).toBe(false)
     computerChanges(true)
     expect(isDark()).toBe(true)
-    await user.click(screen.getByRole('radio', { name: 'Light' }))
+    act(() => result.current.setTheme('light'))
     computerChanges(false)
     computerChanges(true)
     expect(isDark()).toBe(false) // Light means light, whatever the computer does
   })
 
-  it('moves between the three with the arrow keys and has a single tab stop', async () => {
+  it('keeps the sidebar switch showing what is on screen, including while the computer decides', async () => {
     const user = userEvent.setup()
-    render(<ThemeList />)
-    await user.click(screen.getByRole('radio', { name: 'Dark' }))
-    await user.keyboard('{ArrowDown}')
-    expect(choice()).toBe('System:false Dark:false Light:true')
-    await user.keyboard('{ArrowDown}')
-    expect(choice()).toBe('System:true Dark:false Light:false') // wraps round
-    await user.keyboard('{ArrowUp}')
-    expect(choice()).toBe('System:false Dark:false Light:true')
-    expect(screen.getAllByRole('radio').filter((r) => r.tabIndex === 0)).toHaveLength(1)
-  })
-
-  it('keeps the sidebar switch in step, including while System is chosen', async () => {
-    const user = userEvent.setup()
-    render(<><ThemeList /><ThemeToggle /></>)
-    const sidebar = (name: string) => screen.getByRole('button', { name })
-    await user.click(screen.getByRole('radio', { name: 'Dark' }))
-    expect(sidebar('Dark')).toHaveAttribute('aria-pressed', 'true')
-    expect(sidebar('Light')).toHaveAttribute('aria-pressed', 'false')
+    const { result } = renderHook(() => useTheme())
+    render(<ThemeToggle />)
     computerIsDark = false
-    await user.click(screen.getByRole('radio', { name: 'System' }))
-    expect(sidebar('Light')).toHaveAttribute('aria-pressed', 'true') // shows what is on screen
+    act(() => result.current.setTheme('system'))
+    expect(screen.getByRole('button', { name: 'Light' })).toHaveAttribute('aria-pressed', 'true')
     computerChanges(true)
-    expect(sidebar('Dark')).toHaveAttribute('aria-pressed', 'true')
-    await user.click(sidebar('Light')) // pressing it picks Light outright
-    expect(choice()).toBe('System:false Dark:false Light:true')
+    expect(screen.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('button', { name: 'Light' })) // pressing it picks Light outright
     expect(isDark()).toBe(false)
+    expect(result.current.theme).toBe('light')
   })
 })

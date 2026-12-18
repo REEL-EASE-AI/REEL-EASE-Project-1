@@ -8,7 +8,7 @@ import { useAuth } from './AuthProvider'
 
 const EMPTY: Snapshot = {
   lists: [], tasks: [], schedule: [], reminders: [], actions: [],
-  settings: { display_name: null, avatar_url: null, cover_style: null, browser_notifications: false, day_start: '09:00', day_end: '17:00' },
+  settings: { display_name: null, avatar_url: null, browser_notifications: false, day_start: '09:00', day_end: '17:00' },
 }
 
 interface Store extends Snapshot {

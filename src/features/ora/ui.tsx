@@ -215,18 +215,3 @@ export function Facts({ items }: { items: Array<{ name: string; value: ReactNode
   )
 }
 
-/** A short list of facts with a tick or a cross, such as what ORA always does and what it can never do. */
-export function Checklist({ items, kind }: { items: string[]; kind: 'always' | 'never' }) {
-  return (
-    <ul className="grid gap-2 text-[14px] leading-5">
-      {items.map((t) => (
-        <li key={t} className="flex items-start gap-2.5">
-          <span aria-hidden="true" className={cn('mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full text-[10px] font-bold', kind === 'always' ? 'bg-accent-soft text-accent' : 'bg-ink/10 text-ink2')}>
-            {kind === 'always' ? '✓' : '✕'}
-          </span>
-          <span>{t}</span>
-        </li>
-      ))}
-    </ul>
-  )
-}

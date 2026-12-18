@@ -1,0 +1,355 @@
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { AuthProvider } from '../../src/app/AuthProvider'
+import { DataProvider, useStore } from '../../src/app/DataProvider'
+import { SettingsPage } from '../../src/features/settings/SettingsPage'
+import { backend } from '../../src/services'
+import { DEMO_EMAIL, DEMO_PASSWORD, peekDemoCode } from '../../src/services/demoService'
+
+// jsdom cannot decode pictures, so the browser-only resize step is replaced by a fixed result here.
+const PICTURE = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBD'
+let refuse = false
+vi.mock('../../src/lib/avatarImage', () => ({
+  AVATAR_ACCEPT: 'image/png,image/jpeg,image/webp,image/gif',
+  fileToAvatar: async () => {
+    if (refuse) throw new Error('Choose a PNG, JPG, WebP or GIF picture')
+    return PICTURE
+  },
+}))
+
+const SAM = 'sam@example.com'
+const PASSWORD = 'correct-horse-1'
+
+/** Shows a marker once the account's data has loaded, so a test never acts on a screen that is still filling in. */
+function Ready() { return useStore().loading ? null : <i data-testid="ready" /> }
+
+async function makeSam() {
+  await backend.auth.register(SAM, PASSWORD, true)
+  return backend.auth.confirmEmail(SAM, peekDemoCode(SAM)!, '')
+}
+
+/**
+ * The settings page for the demo person, or (`as: 'sam'`) for an ordinary account, which the demo account is not: it puts itself
+ * back whenever it is missing. `setup` runs after storage is cleared and before the page is drawn.
+ */
+async function open({ as, setup }: { as?: 'sam'; setup?: () => Promise<void> } = {}) {
+  localStorage.clear(); sessionStorage.clear()
+  refuse = false
+  await setup?.()
+  let me
+  if (as) {
+    await makeSam()
+    me = await backend.auth.login(SAM, PASSWORD)
+  } else {
+    me = await backend.auth.login(DEMO_EMAIL, DEMO_PASSWORD)
+  }
+  await backend.data(me.id).load()
+  render(
+    <MemoryRouter initialEntries={['/app/settings']}>
+      <AuthProvider><DataProvider>
+        <Ready />
+        <Routes>
+          <Route path="/" element={<p>The home page</p>} />
+          <Route path="/app/settings" element={<SettingsPage />} />
+        </Routes>
+      </DataProvider></AuthProvider>
+    </MemoryRouter>,
+  )
+  await screen.findByRole('heading', { level: 1 }, { timeout: 4000 })
+  await screen.findByTestId('ready', {}, { timeout: 4000 })
+  return me
+}
+const stored = async (id: string) => (await backend.data(id).load()).settings
+const card = (name: string) => within(screen.getByRole('region', { name }))
+
+afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+
+describe('the page', () => {
+  it('is the profile header, one way in to ORA, and two cards: Account settings and Notifications', async () => {
+    await open()
+    expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual(['Personal information', 'ORA', 'Account settings', 'Notifications'])
+    expect(card('ORA').getByRole('link', { name: /ORA settings/ })).toHaveAttribute('href', '/app/settings/ora/voice')
+  })
+
+  it('has nothing of what was taken out: no work numbers, no connections, no preferences, appearance, or privacy and security', async () => {
+    await open()
+    for (const gone of [
+      /Completion rate/, /Open tasks/, /Calendar sync/, /Bookings/, /Connections/, /Theme colour/, /Light or dark/, /Reduce motion/, /^Clock$/, /Date order/,
+      /Time zone/, /Two-factor/, /Active sessions/, /Connected devices/, /Log out other devices/,
+    ]) expect(screen.queryByText(gone)).not.toBeInTheDocument()
+    for (const name of ['Preferences', 'Appearance', 'Privacy & security']) expect(screen.queryByRole('region', { name })).not.toBeInTheDocument()
+    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument()
+  })
+})
+
+describe('Personal information', () => {
+  it('shows the picture, full name, username, email address and phone number', async () => {
+    const me = await open()
+    await backend.data(me.id).saveSettings({ username: 'sandra', phone: '+234 803 555 0123' })
+    cleanup()
+    render(<MemoryRouter><AuthProvider><DataProvider><Ready /><SettingsPage /></DataProvider></AuthProvider></MemoryRouter>)
+    const info = await screen.findByRole('region', { name: 'Personal information' })
+    await waitFor(() => expect(within(info).getByText('sandra')).toBeInTheDocument())
+    expect(within(info).getByRole('heading', { name: 'Demo user' })).toBeInTheDocument()
+    expect(within(info).getByText(DEMO_EMAIL)).toBeInTheDocument()
+    expect(within(info).getByText('+234 803 555 0123')).toBeInTheDocument()
+    expect(within(info).getByText(/Member since/)).toBeInTheDocument()
+    expect(within(info).getByRole('button', { name: 'Add profile picture' })).toBeInTheDocument()
+  })
+
+  it('saves the full name, username and phone number together, only after storage confirms', async () => {
+    const user = userEvent.setup()
+    const me = await open()
+    await user.click(screen.getByRole('button', { name: 'Edit profile' }))
+    const dialog = screen.getByRole('dialog', { name: 'Edit profile' })
+    const name = within(dialog).getByLabelText('Full name')
+    await user.clear(name)
+    await user.type(name, 'Sandra Moyo')
+    await user.type(within(dialog).getByLabelText('Username'), 'Sandra_M')
+    await user.type(within(dialog).getByLabelText('Phone number'), '+234 803 555 0123')
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
+    expect(await screen.findByRole('heading', { name: 'Sandra Moyo' })).toBeInTheDocument()
+    const saved = await stored(me.id)
+    expect(saved).toMatchObject({ display_name: 'Sandra Moyo', username: 'sandra_m', phone: '+234 803 555 0123' }) // capitals lowered, number as written
+    expect(screen.queryByRole('dialog', { name: 'Edit profile' })).not.toBeInTheDocument()
+    expect(screen.getByText('sandra_m')).toBeInTheDocument()
+  })
+
+  it('refuses a bad username or phone number with the reason, and saves nothing', async () => {
+    const user = userEvent.setup()
+    const me = await open()
+    await user.click(screen.getByRole('button', { name: 'Edit profile' }))
+    const dialog = screen.getByRole('dialog', { name: 'Edit profile' })
+    await user.type(within(dialog).getByLabelText('Username'), 'no spaces')
+    await user.type(within(dialog).getByLabelText('Phone number'), 'call me')
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
+    expect(await within(dialog).findByText('Use only letters, numbers and underscores')).toBeInTheDocument()
+    expect(within(dialog).getByText('Use only digits, spaces and + ( ) - .')).toBeInTheDocument()
+    expect((await stored(me.id)).username).toBeUndefined()
+    expect((await stored(me.id)).phone).toBeUndefined()
+    expect(screen.getByRole('dialog', { name: 'Edit profile' })).toBeInTheDocument() // still open, to be fixed
+  })
+
+  it('says when a username is taken by another account, and keeps what was saved', async () => {
+    const user = userEvent.setup()
+    const me = await open({
+      setup: async () => {
+        const sam = await makeSam()
+        await backend.data(sam.id).saveSettings({ username: 'taken' })
+        await backend.auth.logout()
+      },
+    })
+    await user.click(screen.getByRole('button', { name: 'Edit profile' }))
+    const dialog = screen.getByRole('dialog', { name: 'Edit profile' })
+    await user.type(within(dialog).getByLabelText('Username'), 'Taken')
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
+    expect(await within(dialog).findByText('That username is taken')).toBeInTheDocument()
+    expect((await stored(me.id)).username).toBeUndefined()
+  })
+
+  it('removes the username and the phone number when their fields are emptied', async () => {
+    const user = userEvent.setup()
+    const me = await open({ setup: async () => undefined })
+    await backend.data(me.id).saveSettings({ username: 'sandra', phone: '+234 803 555 0123' })
+    cleanup()
+    render(<MemoryRouter><AuthProvider><DataProvider><Ready /><SettingsPage /></DataProvider></AuthProvider></MemoryRouter>)
+    await screen.findByText('sandra')
+    await user.click(screen.getByRole('button', { name: 'Edit profile' }))
+    const dialog = screen.getByRole('dialog', { name: 'Edit profile' })
+    await user.clear(within(dialog).getByLabelText('Username'))
+    await user.clear(within(dialog).getByLabelText('Phone number'))
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
+    await waitFor(async () => expect(await stored(me.id)).toMatchObject({ username: null, phone: null }))
+    expect(screen.queryByText('sandra')).not.toBeInTheDocument()
+  })
+
+  it('keeps a profile picture until another is picked, can remove it, and says why a picture was refused', async () => {
+    const user = userEvent.setup({ applyAccept: false })
+    const me = await open()
+    await user.upload(screen.getByLabelText('Choose a profile picture'), new File(['x'], 'me.png', { type: 'image/png' }))
+    expect(await screen.findByRole('button', { name: 'Change profile picture' })).toBeInTheDocument()
+    expect((await stored(me.id)).avatar_url).toBe(PICTURE)
+    expect(screen.getByText('Profile picture updated')).toBeInTheDocument()
+
+    refuse = true
+    await user.upload(screen.getByLabelText('Choose a profile picture'), new File(['x'], 'bad.txt', { type: 'text/plain' }))
+    expect(await screen.findByText('Choose a PNG, JPG, WebP or GIF picture')).toBeInTheDocument()
+    expect((await stored(me.id)).avatar_url).toBe(PICTURE) // the saved one is left alone
+
+    await user.click(screen.getByRole('button', { name: 'Edit profile' }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Edit profile' })).getByRole('button', { name: 'Remove picture' }))
+    await waitFor(async () => expect((await stored(me.id)).avatar_url).toBeNull())
+    expect(await screen.findByRole('button', { name: 'Add profile picture' })).toBeInTheDocument()
+  })
+
+  it('lets the user choose one of seven covers and keeps the choice', async () => {
+    const user = userEvent.setup()
+    const me = await open()
+    await user.click(screen.getByRole('button', { name: 'Change cover' }))
+    const dialog = screen.getByRole('dialog', { name: 'Choose a cover' })
+    expect(within(dialog).getAllByRole('button', { name: /cover$/ })).toHaveLength(7)
+    expect(within(dialog).getByRole('button', { name: 'Dawn cover' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(within(dialog).getByRole('button', { name: 'Forest cover' }))
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Forest cover' })).toHaveAttribute('aria-pressed', 'true'))
+    expect((await stored(me.id)).cover_style).toBe('forest')
+  })
+
+  it('changes the email after the password is checked, and says where it was applied', async () => {
+    const user = userEvent.setup()
+    const me = await open({ as: 'sam' })
+    await user.click(screen.getByRole('button', { name: 'Edit profile' }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Edit profile' })).getByRole('button', { name: 'Change email' }))
+    const dialog = screen.getByRole('dialog', { name: 'Change your email' })
+    await user.type(within(dialog).getByLabelText('New email'), 'not-an-email')
+    await user.click(within(dialog).getByRole('button', { name: 'Change email' }))
+    expect(await within(dialog).findByText('Enter a valid email address')).toBeInTheDocument()
+    expect(within(dialog).getByText('Enter your password')).toBeInTheDocument()
+
+    await user.clear(within(dialog).getByLabelText('New email'))
+    await user.type(within(dialog).getByLabelText('New email'), 'sam.new@example.com')
+    await user.type(within(dialog).getByLabelText('Your password'), 'wrong-password')
+    await user.click(within(dialog).getByRole('button', { name: 'Change email' }))
+    expect(await within(dialog).findByText('Your password is incorrect')).toBeInTheDocument()
+    expect((await backend.auth.getUser())?.email).toBe(SAM)
+
+    await user.clear(within(dialog).getByLabelText('Your password'))
+    await user.type(within(dialog).getByLabelText('Your password'), PASSWORD)
+    await user.click(within(dialog).getByRole('button', { name: 'Change email' }))
+    expect(await screen.findByText('Your email is now sam.new@example.com')).toBeInTheDocument()
+    expect(await backend.auth.getUser()).toMatchObject({ id: me.id, email: 'sam.new@example.com' })
+    expect(card('Personal information').getByText('sam.new@example.com')).toBeInTheDocument()
+  })
+})
+
+describe('Account settings', () => {
+  it('rejects a wrong current password, then changes it so only the new one signs in', async () => {
+    const user = userEvent.setup()
+    await open()
+    await user.click(card('Account settings').getByRole('button', { name: 'Change' }))
+    await user.type(screen.getByLabelText('Current password'), 'not-my-password')
+    await user.type(screen.getByLabelText('New password'), 'short')
+    await user.type(screen.getByLabelText('Repeat new password'), 'different')
+    await user.click(screen.getByRole('button', { name: 'Update password' }))
+    expect(await screen.findByText('Use at least 8 characters')).toBeInTheDocument()
+    expect(screen.getByText('The two passwords do not match')).toBeInTheDocument()
+
+    for (const label of ['Current password', 'New password', 'Repeat new password']) await user.clear(screen.getByLabelText(label))
+    await user.type(screen.getByLabelText('Current password'), 'not-my-password')
+    await user.type(screen.getByLabelText('New password'), 'Another-pass-2')
+    await user.type(screen.getByLabelText('Repeat new password'), 'Another-pass-2')
+    await user.click(screen.getByRole('button', { name: 'Update password' }))
+    expect(await screen.findByText('Your current password is incorrect')).toBeInTheDocument()
+    await expect(backend.auth.login(DEMO_EMAIL, DEMO_PASSWORD)).resolves.toBeTruthy()
+
+    await user.clear(screen.getByLabelText('Current password'))
+    await user.type(screen.getByLabelText('Current password'), DEMO_PASSWORD)
+    await user.click(screen.getByRole('button', { name: 'Update password' }))
+    expect(await screen.findByText('Password updated')).toBeInTheDocument()
+    await expect(backend.auth.login(DEMO_EMAIL, DEMO_PASSWORD)).rejects.toThrow('Email or password is incorrect')
+    await expect(backend.auth.login(DEMO_EMAIL, 'Another-pass-2')).resolves.toBeTruthy()
+  })
+
+  it('says what kind of account it is, and logs out to the home page', async () => {
+    const user = userEvent.setup()
+    await open()
+    const account = card('Account settings')
+    expect(account.getByText('Personal')).toBeInTheDocument()
+    expect(account.getByText('Signed in with email and password.')).toBeInTheDocument()
+    await user.click(account.getByRole('button', { name: 'Log out' }))
+    expect(await screen.findByText('The home page')).toBeInTheDocument()
+    expect(await backend.auth.getUser()).toBeNull()
+  })
+
+  it('deletes the account only when the password is right and DELETE has been typed, and then goes home', async () => {
+    const user = userEvent.setup()
+    await open({ as: 'sam' })
+    await user.click(card('Account settings').getByRole('button', { name: 'Delete account' }))
+    const dialog = screen.getByRole('dialog', { name: 'Delete your account?' })
+    const confirm = within(dialog).getByRole('button', { name: 'Delete my account' })
+    expect(confirm).toBeDisabled()
+    await user.type(within(dialog).getByLabelText('Your password'), 'wrong-password')
+    await user.type(within(dialog).getByLabelText('Type DELETE to confirm'), 'delete') // capitals matter
+    expect(confirm).toBeDisabled()
+    await user.clear(within(dialog).getByLabelText('Type DELETE to confirm'))
+    await user.type(within(dialog).getByLabelText('Type DELETE to confirm'), 'DELETE')
+    expect(confirm).toBeEnabled()
+    await user.click(confirm)
+    expect(await within(dialog).findByText('Your password is incorrect')).toBeInTheDocument()
+    expect(await backend.auth.getUser()).not.toBeNull() // nothing was deleted
+
+    await user.clear(within(dialog).getByLabelText('Your password'))
+    await user.type(within(dialog).getByLabelText('Your password'), PASSWORD)
+    await user.click(confirm)
+    expect(await screen.findByText('The home page')).toBeInTheDocument()
+    expect(await backend.auth.getUser()).toBeNull()
+    await expect(backend.auth.login(SAM, PASSWORD)).rejects.toThrow('Email or password is incorrect')
+  })
+
+  it('lets Cancel close the question without deleting anything', async () => {
+    const user = userEvent.setup()
+    await open({ as: 'sam' })
+    await user.click(card('Account settings').getByRole('button', { name: 'Delete account' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(await backend.auth.getUser()).not.toBeNull()
+  })
+})
+
+describe('Notifications', () => {
+  /** A browser that supports notifications, and answers the permission question as told. */
+  function browser(answer: NotificationPermission) {
+    const ask = vi.fn(async () => answer)
+    vi.stubGlobal('Notification', Object.assign(function Notification() {}, { permission: 'default' as NotificationPermission, requestPermission: ask }))
+    return ask
+  }
+
+  it('is honest about email and push, and has switches only for what works', async () => {
+    browser('granted')
+    await open()
+    const notifications = card('Notifications')
+    expect(notifications.getAllByText('Not available')).toHaveLength(2)
+    expect(notifications.getByText('Email notifications')).toBeInTheDocument()
+    expect(notifications.getByText('Push notifications')).toBeInTheDocument()
+    expect(notifications.getAllByRole('switch').map((s) => s.getAttribute('aria-label'))).toEqual(['Task reminders', 'ORA notifications'])
+  })
+
+  it('turns task reminders on only once the browser has allowed them, and off again', async () => {
+    const user = userEvent.setup()
+    const ask = browser('granted')
+    const me = await open()
+    await user.click(screen.getByRole('switch', { name: 'Task reminders' }))
+    await waitFor(async () => expect((await stored(me.id)).browser_notifications).toBe(true))
+    expect(ask).toHaveBeenCalledTimes(1)
+    await user.click(screen.getByRole('switch', { name: 'Task reminders' }))
+    await waitFor(async () => expect((await stored(me.id)).browser_notifications).toBe(false))
+  })
+
+  it('stays off, and says why, when the browser refuses', async () => {
+    const user = userEvent.setup()
+    browser('denied')
+    const me = await open()
+    await user.click(screen.getByRole('switch', { name: 'Task reminders' }))
+    expect(await screen.findByText(/Permission was not granted/)).toBeInTheDocument()
+    expect((await stored(me.id)).browser_notifications).toBe(false)
+  })
+
+  it('cannot be turned on in a browser without notifications, and says so', async () => {
+    vi.stubGlobal('Notification', undefined)
+    await open()
+    expect(screen.getByRole('switch', { name: 'Task reminders' })).toBeDisabled()
+    expect(screen.getByText('This browser does not support notifications.')).toBeInTheDocument()
+  })
+
+  it('turns ORA notifications off and on, with the account', async () => {
+    const user = userEvent.setup()
+    browser('granted')
+    const me = await open()
+    expect(screen.getByRole('switch', { name: 'ORA notifications' })).toBeChecked() // on until turned off
+    await user.click(screen.getByRole('switch', { name: 'ORA notifications' }))
+    await waitFor(async () => expect((await stored(me.id)).preferences).toEqual({ oraNotify: false }))
+    expect(screen.getByRole('switch', { name: 'ORA notifications' })).not.toBeChecked()
+    await user.click(screen.getByRole('switch', { name: 'ORA notifications' }))
+    await waitFor(async () => expect((await stored(me.id)).preferences).toEqual({ oraNotify: true }))
+  })
+})

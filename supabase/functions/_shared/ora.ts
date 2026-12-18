@@ -27,7 +27,6 @@ export type Sensitivity = (typeof SENSITIVITIES)[number]
 export type ChatKeep = (typeof CHAT_KEEPS)[number]
 
 /** The choices offered for each number. Anything else is put back to the default. */
-export const WAIT_SECONDS = [15, 30, 60, 120] as const
 export const KEEP_DAYS = [0, 7, 30, 90] as const // 0 = keep
 export const CHAT_END_MINUTES = [0, 30, 120] as const // 0 = never
 
@@ -61,7 +60,6 @@ export interface OraAccount {
   chatEndsMin: number
   chatKeep: ChatKeep
   // Assistant and activity
-  waitSec: number
   activityKeepDays: number
 }
 
@@ -84,7 +82,6 @@ export const DEFAULT_ORA: OraAccount = {
   length: 'balanced',
   chatEndsMin: 0,
   chatKeep: 'tab',
-  waitSec: 60,
   activityKeepDays: 0,
 }
 
@@ -131,7 +128,6 @@ export function normaliseOra(raw: unknown): OraAccount {
     length: pick(r.length, LENGTHS, DEFAULT_ORA.length),
     chatEndsMin: pickNum(r.chatEndsMin, CHAT_END_MINUTES, DEFAULT_ORA.chatEndsMin),
     chatKeep: pick(r.chatKeep, CHAT_KEEPS, DEFAULT_ORA.chatKeep),
-    waitSec: pickNum(r.waitSec, WAIT_SECONDS, DEFAULT_ORA.waitSec),
     activityKeepDays: pickNum(r.activityKeepDays, KEEP_DAYS, DEFAULT_ORA.activityKeepDays),
   }
 }

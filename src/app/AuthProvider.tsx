@@ -21,6 +21,9 @@ interface AuthState {
   logout(): Promise<void>
   signInWithProvider(provider: SocialProvider): Promise<void>
   changePassword(currentPassword: string, newPassword: string): Promise<void>
+  changeEmail(password: string, newEmail: string): Promise<'pending' | 'done'>
+  /** Deletes the account for good and signs out. */
+  deleteAccount(password: string): Promise<void>
 }
 
 const Ctx = createContext<AuthState | null>(null)
@@ -61,6 +64,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async logout() { await backend.auth.logout(); setUser(null) },
     signInWithProvider: (provider) => backend.auth.signInWithProvider(provider),
     changePassword: (current, next) => backend.auth.changePassword(current, next),
+    changeEmail: (password, newEmail) => backend.auth.changeEmail(password, newEmail),
+    async deleteAccount(password) { await backend.auth.deleteAccount(password); setUser(null) },
   }), [user, loading, holding])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
