@@ -195,28 +195,29 @@ describe('landing page', () => {
   })
 
   describe('the menus along the top', () => {
-    it('are Product, Assistant and Your data and nothing else along the top: no Terms link, and nothing that does not exist, such as pricing, docs or a blog', async () => {
+    it('is Product and nothing else along the top (no Assistant or Your data menus): no Terms link, and nothing that does not exist, such as pricing, docs or a blog', async () => {
       await show()
       const nav = within(screen.getByRole('navigation', { name: 'Main' }))
-      expect(nav.getAllByRole('button').map((b) => b.textContent)).toEqual(['Product', 'Assistant', 'Your data'])
+      expect(nav.getAllByRole('button').map((b) => b.textContent)).toEqual(['Product'])
+      expect(nav.queryByRole('button', { name: 'Assistant' })).not.toBeInTheDocument()
+      expect(nav.queryByRole('button', { name: 'Your data' })).not.toBeInTheDocument()
       expect(nav.queryByRole('link', { name: 'Terms' })).not.toBeInTheDocument() // the Terms are in the footer
       expect(nav.queryByText(/pricing|docs|blog|developers|solutions/i)).not.toBeInTheDocument()
     })
 
-    it('open by themselves when the pointer is over a name, switch to the next name, and close when the pointer leaves', async () => {
+    it('opens by itself when the pointer is over its name, stays while the pointer is in the list, and closes when the pointer leaves', async () => {
       const user = userEvent.setup()
       await show()
       const nav = within(screen.getByRole('navigation', { name: 'Main' }))
       const product = nav.getByRole('button', { name: 'Product' })
       await user.hover(product)
       expect(product).toHaveAttribute('aria-expanded', 'true')
-      await user.hover(nav.getByRole('button', { name: 'Assistant' })) // the next name opens its own menu instead
+      const schedule = nav.getByRole('link', { name: 'Schedule' })
+      await user.hover(schedule) // the pointer can go down into the list
+      expect(product).toHaveAttribute('aria-expanded', 'true')
+      await user.unhover(schedule)
+      await waitFor(() => expect(nav.queryByRole('link', { name: 'Schedule' })).not.toBeInTheDocument())
       expect(product).toHaveAttribute('aria-expanded', 'false')
-      const undo = nav.getByRole('link', { name: 'Undo' })
-      await user.hover(undo) // the pointer can go down into the list
-      expect(nav.getByRole('link', { name: 'Undo' })).toBeInTheDocument()
-      await user.unhover(undo)
-      await waitFor(() => expect(nav.queryByRole('link', { name: 'Undo' })).not.toBeInTheDocument())
     })
 
     it('stay open after a click on a name, even when the pointer leaves, until that name is clicked again', async () => {
@@ -234,7 +235,7 @@ describe('landing page', () => {
       expect(product).toHaveAttribute('aria-expanded', 'false')
     })
 
-    it('open on a click, one at a time, and close on Escape, on a click elsewhere, and when a choice is made', async () => {
+    it('opens on a click, and closes on Escape, on a click elsewhere, and when a choice is made', async () => {
       const user = userEvent.setup()
       await show()
       const nav = within(screen.getByRole('navigation', { name: 'Main' }))
@@ -243,18 +244,16 @@ describe('landing page', () => {
       await user.click(product)
       expect(product).toHaveAttribute('aria-expanded', 'true')
       expect(nav.getAllByRole('link').map((a) => a.textContent)).toEqual(['Lists and tasks', 'Schedule', 'Reminders', 'Productivity'])
-      await user.click(nav.getByRole('button', { name: 'Assistant' })) // another menu: the first one closes
-      expect(product).toHaveAttribute('aria-expanded', 'false')
-      expect(nav.getByRole('link', { name: 'Undo' })).toBeInTheDocument()
       await user.keyboard('{Escape}')
-      expect(nav.queryByRole('link', { name: 'Undo' })).not.toBeInTheDocument()
-      expect(nav.getByRole('button', { name: 'Assistant' })).toHaveFocus() // back where the person was
-      await user.click(nav.getByRole('button', { name: 'Your data' }))
+      expect(product).toHaveAttribute('aria-expanded', 'false')
+      expect(nav.queryByRole('link', { name: 'Schedule' })).not.toBeInTheDocument()
+      expect(product).toHaveFocus() // back where the person was
+      await user.click(product)
       await user.click(screen.getByRole('heading', { level: 1 })) // anywhere else
-      expect(nav.queryByRole('link', { name: 'Sign in' })).not.toBeInTheDocument()
-      await user.click(nav.getByRole('button', { name: 'Your data' }))
-      await user.click(nav.getByRole('link', { name: 'Your conversations' }))
-      expect(nav.queryByRole('link', { name: 'Your conversations' })).not.toBeInTheDocument()
+      expect(nav.queryByRole('link', { name: 'Schedule' })).not.toBeInTheDocument()
+      await user.click(product)
+      await user.click(nav.getByRole('link', { name: 'Reminders' }))
+      expect(nav.queryByRole('link', { name: 'Reminders' })).not.toBeInTheDocument()
     })
 
     it('only go to places on this page that exist', async () => {
@@ -262,7 +261,7 @@ describe('landing page', () => {
       await show()
       const nav = within(screen.getByRole('navigation', { name: 'Main' }))
       let checked = 0
-      for (const name of ['Product', 'Assistant', 'Your data']) {
+      for (const name of ['Product']) {
         await user.click(nav.getByRole('button', { name }))
         for (const a of nav.getAllByRole('link').filter((l) => l.getAttribute('href')?.startsWith('#'))) {
           const id = a.getAttribute('href')!.slice(1)
@@ -271,7 +270,7 @@ describe('landing page', () => {
         }
         await user.keyboard('{Escape}')
       }
-      expect(checked).toBe(10)
+      expect(checked).toBe(4)
     })
   })
 

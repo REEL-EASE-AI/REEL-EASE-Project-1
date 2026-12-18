@@ -35,7 +35,7 @@ export function Dialog({ title, children, onClose, footer, wide, closeButton }: 
             <h2 className="text-[18px] leading-6">{title}</h2>
             <button type="button" onClick={onClose} aria-label="Close"
               className="-mr-2 -mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink3 transition-colors duration-150 ease-calm hover:bg-raised hover:text-ink">
-              <X size={16} strokeWidth={1.5} aria-hidden="true" />
+              <X className="x-turn" size={16} strokeWidth={1.5} aria-hidden="true" />
             </button>
           </div>
         ) : (

@@ -5,7 +5,7 @@ import { Button } from '../../../components/ui/Button'
 import { ConfirmDialog } from '../../../components/ui/Dialog'
 import { cn } from '../../../lib/cn'
 import type { ChatMessage } from '../../../types'
-import { CHAT_CLEARED, CHAT_SAVED, chatTitle, clearChat, deleteChat, loadChat, loadHistory } from '../../ai-assistant/chatMemory'
+import { CHAT_CLEARED, CHAT_IDLE_MINUTES, CHAT_SAVED, chatTitle, clearChat, deleteChat, loadChat, loadHistory } from '../../ai-assistant/chatMemory'
 import { TWIN } from '../../ai-assistant/twin'
 import { Group, Row, Rows, useOra } from '../ui'
 
@@ -27,7 +27,7 @@ export function Conversation() {
   useEffect(() => {
     const read = () => {
       if (!user) return setEntries([])
-      const current = loadChat(user.id, account.chatKeep, account.chatEndsMin) // first: it may have just ended, and so be in the history
+      const current = loadChat(user.id, account.chatKeep, CHAT_IDLE_MINUTES) // first: it may have just ended, and so be in the history
       const past = loadHistory(user.id, account.chatKeep)
       const now: Entry[] = current.length ? [{ id: current[0]!.id, title: chatTitle(current), messages: current }] : []
       setEntries([...now, ...past.filter((p) => p.id !== now[0]?.id).map((p) => ({ id: p.id, title: chatTitle(p.messages), messages: p.messages }))])
@@ -37,7 +37,7 @@ export function Conversation() {
     window.addEventListener(CHAT_SAVED, read)
     window.addEventListener(CHAT_CLEARED, read)
     return () => { window.removeEventListener(CHAT_SAVED, read); window.removeEventListener(CHAT_CLEARED, read) }
-  }, [user, account.chatKeep, account.chatEndsMin])
+  }, [user, account.chatKeep])
 
   return (
     <div className="grid gap-6">
@@ -94,7 +94,7 @@ export function Conversation() {
         <Row label="Delete all conversations" hint={`${entries.length} ${entries.length === 1 ? 'conversation' : 'conversations'} kept`}>
           <div className="flex items-center gap-3">
             {cleared && entries.length === 0 && <span role="status" className="text-[13px] text-accent">History cleared</span>}
-            <Button variant="secondary" disabled={entries.length === 0} onClick={() => setClearing(true)}>Clear history</Button>
+            <Button variant="dangerText" disabled={entries.length === 0} onClick={() => setClearing(true)}>Clear history</Button>
           </div>
         </Row>
       </Rows>

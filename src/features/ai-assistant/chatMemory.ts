@@ -17,6 +17,11 @@ const MAX_KEPT = 40
 const MAX_PAST = 30
 const TITLE_MAX = 40
 
+/** A conversation nobody has used for this many minutes is over: it moves to the history and the next message starts a new one. */
+export const CHAT_IDLE_MINUTES = 3
+/** How often the chat looks at the clock to see whether that time has passed. */
+export const CHAT_IDLE_CHECK_MS = 5_000
+
 /** Sent on the window when the chat is cleared from somewhere else (ORA settings), so an open chat empties too. */
 export const CHAT_CLEARED = 'taskflow:chat-cleared'
 /** Sent on the window whenever the conversation is written, so a page showing it (Settings, ORA, History) stays current. */

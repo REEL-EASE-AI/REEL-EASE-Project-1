@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { AuthProvider } from '../../src/app/AuthProvider'
@@ -10,7 +10,7 @@ import { peekDemoCode } from '../../src/services/demoService'
 // The bell only needs to know how to open the assistant; the assistant itself is not part of this.
 vi.mock('../../src/features/ai-assistant/AssistantProvider', () => ({ useAssistantUi: () => ({ open: vi.fn(), close: vi.fn(), isOpen: false }) }))
 
-async function signedInWith(overdue: number) {
+async function signedInWith(overdue: number, soon = 0) {
   localStorage.clear()
   await backend.auth.register('bell@example.com', 'correct-horse-1', true)
   const me = await backend.auth.confirmEmail('bell@example.com', peekDemoCode('bell@example.com')!, '')
@@ -18,6 +18,8 @@ async function signedInWith(overdue: number) {
   const list = await data.createList('Work')
   const past = new Date(Date.now() - 3 * 86_400_000).toISOString()
   for (let i = 0; i < overdue; i++) await data.createTask({ list_id: list.id, text: `Late task ${i + 1}`, due_at: past, priority: null })
+  const later = new Date(Date.now() + 3 * 3_600_000).toISOString()
+  for (let i = 0; i < soon; i++) await data.createTask({ list_id: list.id, text: `Soon task ${i + 1}`, due_at: later, priority: null })
   render(<MemoryRouter><AuthProvider><DataProvider><NotificationsBell /></DataProvider></AuthProvider></MemoryRouter>)
 }
 
@@ -46,6 +48,20 @@ describe('notifications bell', () => {
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Notifications' })).not.toBeInTheDocument())
     expect(screen.getByRole('button', { name: 'Notifications, 2 to look at' })).toHaveTextContent('2')
+  })
+
+  it('lists each thing with a plain dot (blue, red when overdue), not a round badge with a picture in it', async () => {
+    const user = userEvent.setup()
+    await signedInWith(1, 2)
+    await user.click(await screen.findByRole('button', { name: 'Notifications, 3 to look at' }, { timeout: 4000 }))
+    const rows = within(await screen.findByRole('dialog', { name: 'Notifications' })).getAllByRole('listitem')
+    expect(rows).toHaveLength(3)
+    for (const row of rows) expect(row.querySelector('svg')).toBeNull() // no picture
+    const dots = rows.map((r) => r.querySelector('[data-dot]') as HTMLElement)
+    expect(dots.map((d) => d.dataset.dot)).toEqual(['danger', 'accent', 'accent']) // overdue first, then what is due soon
+    expect(dots[1]!.className).toMatch(/\bbg-accent\b/)
+    expect(dots[1]!.className).toMatch(/\bh-2\b.*\bw-2\b|\bw-2\b.*\bh-2\b/)
+    expect(dots[0]!.className).toMatch(/\bbg-danger\b/)
   })
 
   it('caps the number at 9+', async () => {

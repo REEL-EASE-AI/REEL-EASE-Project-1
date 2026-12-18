@@ -13,7 +13,7 @@
 // so running the dev server on a network does not hand anyone else the keys.
 
 import { firstName, normaliseOra, promptNotes, trimContext } from '../supabase/functions/_shared/ora'
-import { BrainError, SYSTEM, buildSnapshot, clip, converse, isIso, pickProviders, type Json, type StepInfo, type UiAction } from '../supabase/functions/_shared/brain'
+import { BrainError, SYSTEM, budgetFrom, buildSnapshot, clip, converse, isIso, pickProviders, type Json, type StepInfo, type UiAction } from '../supabase/functions/_shared/brain'
 import { cleanSnapshot, snapshotTools, type Proposal } from './snapshotTools'
 
 /** The few parts of a Node request and response this uses, so it can be tested with plain objects. */
@@ -131,13 +131,13 @@ export function createOraHandler(opts: OraDevOptions): (req: Req, res: Res) => P
     const proposals: Proposal[] = []
     const ui: UiAction[] = []
     try {
-      const done = await converse({ providers: usable, system, history, runTool: snapshotTools(data, proposals, ui), fetchImpl: opts.fetchImpl, onStep: opts.onStep })
+      const done = await converse({ providers: usable, system, history, runTool: snapshotTools(data, proposals, ui), fetchImpl: opts.fetchImpl, onStep: opts.onStep, budgetMs: budgetFrom(opts.env) })
       send(res, 200, { reply: done.reply || 'I could not put an answer together. Try rephrasing.', proposals, ui })
     } catch (e) {
       // Only the provider and the kind of failure are logged: never a key, a message or the provider's own reply.
       console.error('[ora] model call failed:', e instanceof BrainError ? `${e.provider} ${e.kind} ${e.status || ''}`.trim() : 'unknown')
       if (proposals.length) send(res, 200, { reply: 'I made the changes below, but I could not finish my answer.', proposals, ui })
-      else send(res, 502, { error: e instanceof BrainError && e.kind === 'auth' ? 'The AI provider turned down the key on this computer. Check .env.local' : e instanceof BrainError && e.kind === 'rate' ? 'The AI provider is limiting how many requests this key can make (its quota). Wait a minute and try again' : 'The AI model could not answer right now' })
+      else send(res, 502, { error: e instanceof BrainError && e.kind === 'auth' ? 'The AI provider turned down the key on this computer. Check .env.local' : e instanceof BrainError && e.kind === 'rate' ? 'The AI provider is limiting how many requests this key can make (its quota). Wait a minute and try again' : e instanceof BrainError && e.kind === 'timeout' ? 'The AI model took too long to answer, so nothing was changed. Try again, or ask for less at once' : 'The AI model could not answer right now' })
     }
     return true
   }

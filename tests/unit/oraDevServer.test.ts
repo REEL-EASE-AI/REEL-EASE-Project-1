@@ -128,10 +128,11 @@ describe('chat', () => {
   })
 
   it('turns “add this” into a recorded change for the app to make, and changes nothing itself', async () => {
-    script = [callTool('propose_create_tasks', { tasks: [{ text: 'Call Sandra', due_at: '2026-12-19T09:00:00+01:00' }] }), say("I've proposed adding it.")]
+    script = [callTool('propose_create_tasks', { tasks: [{ text: 'Call Sandra', due_at: '2026-12-19T09:00:00+01:00' }] }), say('never asked for')]
     const r = await ask(handler(), chatBody('Remind me to call Sandra tomorrow at 9'))
     const body = r.json()
-    expect(body.reply).toBe("I've proposed adding it.")
+    expect(modelCalls).toHaveLength(1) // the model wrote no words with its call, so the reply is made from what was recorded, not by asking it again
+    expect(body.reply).toBe('Done: Add 1 task. Say "undo" within 30 seconds to take it back.')
     expect(body.proposals).toHaveLength(1)
     expect(body.proposals[0]).toMatchObject({
       kind: 'create_tasks', status: 'proposed', error: null, summary: 'Add 1 task',
@@ -309,8 +310,21 @@ describe('limits', () => {
     expect(last).toBe(429)
   })
 
+  it('says so, and changes nothing, when the model does not answer within the limit', async () => {
+    const never = (async (_u: string, init: { signal: AbortSignal }) => new Promise<Response>((_ok, no) => init.signal.addEventListener('abort', () => no(new TypeError('aborted'))))) as unknown as typeof fetch
+    const h = createOraHandler({ env: (k) => ({ GEMINI_API_KEY: KEY, ORA_BUDGET_MS: '2000' } as Record<string, string>)[k], fetchImpl: never })
+    const began = Date.now()
+    const r = await ask(h, chatBody('add call Sandra'))
+    expect(Date.now() - began).toBeLessThan(3_500) // the limit set in the server settings, not a minute
+    expect(r.out.status).toBe(502)
+    expect(r.json().error).toMatch(/took too long.*nothing was changed/)
+    expect(r.json().proposals).toBeUndefined()
+    expect(r.out.text).not.toContain(KEY)
+  })
+
   it('keeps what the model proposed, and says so, when it fails after proposing', async () => {
-    script = [callTool('propose_create_tasks', { tasks: [{ text: 'Call Sandra' }] }), 400]
+    // It read something in the same turn, so it has to be asked again: that second call fails.
+    script = [{ candidates: [{ content: { parts: [{ functionCall: { name: 'list_tasks', args: {}, id: 'r' } }, { functionCall: { name: 'propose_create_tasks', args: { tasks: [{ text: 'Call Sandra' }] }, id: 'p' } }] } }] }, 400]
     const r = await ask(handler(), chatBody('add it'))
     expect(r.out.status).toBe(200)
     expect(r.json().proposals).toHaveLength(1)

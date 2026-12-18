@@ -44,7 +44,7 @@ export function withDemoModel(basic: AssistantService, store: ProposalStore, fet
         res = await fetchImpl('/api/ora/chat', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          signal: AbortSignal.timeout(150_000),
+          signal: AbortSignal.timeout(15_000),
           body: JSON.stringify({
             messages: history.map((m) => ({ role: m.role, content: m.content })),
             now: new Date().toISOString(),

@@ -1,4 +1,5 @@
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { AuthProvider } from '../../src/app/AuthProvider'
 import { DataProvider } from '../../src/app/DataProvider'
@@ -101,6 +102,21 @@ describe('calling ORA by name, out loud', () => {
     expect(screen.getByText('what is on my list today')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Open ORA chat' })).toBeInTheDocument()
     expect(screen.getByRole('dialog', { hidden: true })).toHaveAttribute('aria-hidden', 'true')
+  })
+
+  it('answers just the same when the pointer is resting on the assistant button as the name is said, and the "Say ORA" note gives way to the call', async () => {
+    const user = userEvent.setup()
+    await signedIn()
+    const fab = screen.getByRole('button', { name: 'Open ORA chat' })
+    await user.hover(fab) // and it stays there
+    expect(await screen.findByTestId('say-ora-note')).toHaveTextContent('Say ORA')
+    act(() => last().final('hey ora what is on my list today'))
+    await waitFor(() => expect(said.length).toBeGreaterThan(0), { timeout: 4000 })
+    expect(said[0]!.text.length).toBeGreaterThan(10)
+    expect(screen.getByText('what is on my list today')).toBeInTheDocument()
+    expect(fab.querySelector('canvas.call-ring')).not.toBeNull() // the ring came out, as it does when the pointer is elsewhere
+    expect(screen.queryByTestId('say-ora-note')).not.toBeInTheDocument() // it was said already
+    expect(screen.getByRole('dialog', { hidden: true })).toHaveAttribute('aria-hidden', 'true') // and the chat did not open by itself
   })
 
   it('says "yes?" when only the name is said, then listens a few seconds for what the person wants, with no need for the name again', async () => {

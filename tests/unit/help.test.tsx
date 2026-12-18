@@ -61,7 +61,7 @@ describe('the Help & Support panel', () => {
     const user = userEvent.setup()
     await user.click(await show())
     expect(within(panel()).queryByText(/docs|documentation|discord|community|contact support|supabase|status page/i)).not.toBeInTheDocument()
-    expect(within(panel()).getByText(/no support desk yet/i)).toBeInTheDocument()
+    expect(within(panel()).queryByText(/no support desk yet|most problems clear up|reloading the page/i)).not.toBeInTheDocument() // no paragraph under "Still stuck?"
     expect(within(panel()).queryByRole('link', { name: 'Terms of Service' })).not.toBeInTheDocument() // no Terms button in the panel
     // and "Still stuck?" sits right under the topics, not pushed to the bottom of the panel with a gap above it
     expect(within(panel()).getByText('Still stuck?').parentElement!.className).not.toMatch(/mt-auto/)
@@ -76,7 +76,6 @@ describe('the Help & Support panel', () => {
     expect(mail).toHaveAttribute('title', 'Support email is not set up yet')
     expect(within(panel()).queryByRole('link', { name: /email support/i })).not.toBeInTheDocument()
     expect(panel().querySelector('a[href^="mailto:"]')).toBeNull()
-    expect(within(panel()).getByText(/no support desk yet/i)).toBeInTheDocument() // and the text says the same
   })
 
   it('offers to email the support team when an address is set', async () => {
@@ -86,8 +85,7 @@ describe('the Help & Support panel', () => {
     const mail = within(panel()).getByRole('link', { name: 'Email support' })
     expect(mail).toHaveAttribute('href', 'mailto:help@example.org?subject=Taskflo%20support') // a blank message for them to write: nothing about them is added
     expect(within(panel()).queryByRole('link', { name: 'Terms of Service' })).not.toBeInTheDocument()
-    expect(within(panel()).getByText(/email the support team at help@example\.org/)).toBeInTheDocument()
-    expect(within(panel()).queryByText(/no support desk yet/i)).not.toBeInTheDocument() // that sentence would no longer be true
+    expect(within(panel()).queryByText(/email the support team at|no support desk yet|most problems clear up/i)).not.toBeInTheDocument() // the bar is all there is under "Still stuck?"
     expect(within(panel()).queryByRole('button', { name: /reload/i })).not.toBeInTheDocument()
   })
 
@@ -97,7 +95,6 @@ describe('the Help & Support panel', () => {
     await user.click(await show())
     expect(within(panel()).queryByRole('link', { name: 'Email support' })).not.toBeInTheDocument()
     expect(within(panel()).getByRole('button', { name: 'Email support' })).toBeDisabled()
-    expect(within(panel()).getByText(/no support desk yet/i)).toBeInTheDocument()
   })
 
   it('opens a topic to its problems, one answer at a time, and goes back', async () => {

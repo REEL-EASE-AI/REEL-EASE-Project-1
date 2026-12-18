@@ -157,6 +157,10 @@ describe('the history icon on My Tasks', () => {
     await user.click(within(dialog).getByRole('button', { name: /^Deleted 0$/ }))
     expect(within(dialog).getByText('No deleted tasks.')).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: 'Clear history' })).toBeDisabled()
+    // red words with no box round them: not a bordered or filled button
+    const clear = within(dialog).getByRole('button', { name: 'Clear history' })
+    expect(clear.className).toMatch(/\btext-danger\b/)
+    expect(clear.className).not.toMatch(/\bborder\b|\bbg-/)
   })
 
   it('clears the history after a question: completed tasks and the deleted list go, unfinished tasks stay', async () => {

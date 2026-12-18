@@ -1,7 +1,7 @@
 import { forwardRef, type ButtonHTMLAttributes } from 'react'
 import { cn } from '../../lib/cn'
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
+type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'dangerText'
 type Size = 'sm' | 'md' | 'lg'
 
 interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -14,6 +14,8 @@ const variants: Record<Variant, string> = {
   secondary: 'bg-card text-ink border border-line hover:bg-raised',
   ghost: 'text-ink2 hover:bg-raised hover:text-ink',
   danger: 'bg-danger text-white hover:bg-red-700 disabled:opacity-60',
+  /** Red words with no box round them, for taking something away that has nothing else to confirm it. */
+  dangerText: 'text-danger hover:underline disabled:opacity-40 disabled:hover:no-underline',
 }
 const sizes: Record<Size, string> = {
   sm: 'h-8 px-3 text-[13px]',

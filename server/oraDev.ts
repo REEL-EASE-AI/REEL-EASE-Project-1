@@ -2,7 +2,7 @@
 
 import type { Plugin, PreviewServer, ViteDevServer } from 'vite'
 import { loadEnv } from 'vite'
-import { pickProviders } from '../supabase/functions/_shared/brain'
+import { checkKeys, pickProviders } from '../supabase/functions/_shared/brain'
 import { createOraHandler, type Req, type Res } from './oraHandler'
 
 /** The Vite plugin: adds the endpoint to `vite` (dev) and `vite preview`. It adds nothing to a production build. */
@@ -16,6 +16,8 @@ export function oraDevServer(): Plugin {
     say(usable.length
       ? `Taskflo AI (ORA): answering with ${usable.map((p) => `${p.name} (${p.model})`).join(', ')}`
       : 'Taskflo AI (ORA): no model key found, so demo mode uses the basic helper. Put OPENAI_API_KEY, GEMINI_API_KEY or ANTHROPIC_API_KEY in .env.local')
+    // Find out now, not with the first message, which keys the providers turn down: that message would otherwise wait for the refusal.
+    if (usable.length) void checkKeys(usable).then((names) => { for (const n of names) say(`Taskflo AI (ORA): ${n} turned down its key, so it is not used. Check it in .env.local`) })
     for (const t of truncated) say(`Taskflo AI (ORA): the ${t} key looks cut short (it contains "..."), so it is not used. Paste the whole key`)
     server.middlewares.use((req, res, next) => { void h(req as unknown as Req, res as unknown as Res).then((done) => { if (!done) next() }) })
   }

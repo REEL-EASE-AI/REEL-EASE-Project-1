@@ -242,6 +242,9 @@ describe('History', () => {
     expect(screen.getByText('History cleared')).toBeInTheDocument()
     expect(screen.getByText('0 conversations kept')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Clear history' })).toBeDisabled() // nothing left to clear
+    const clear = screen.getByRole('button', { name: 'Clear history' }) // red words with no box round them
+    expect(clear.className).toMatch(/\btext-danger\b/)
+    expect(clear.className).not.toMatch(/\bborder\b|\bbg-/)
   })
 
   it('does not touch tasks, the schedule or the activity log when the history is cleared', async () => {
