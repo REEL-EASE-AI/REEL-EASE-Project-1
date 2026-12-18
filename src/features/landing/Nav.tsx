@@ -4,8 +4,6 @@ import { useEffect, useRef, useState, type PointerEvent } from 'react'
 /** Where each menu goes: the sections further down this page. Every address here is the id of something on the page. */
 export const MENUS: Array<{ id: string; label: string; items: Array<[string, string]> }> = [
   { id: 'product', label: 'Product', items: [['Lists and tasks', '#tasks'], ['Schedule', '#schedule'], ['Reminders', '#reminders'], ['Productivity', '#productivity']] },
-  { id: 'assistant', label: 'Assistant', items: [['Ask ORA', '#ask-ora'], ['Say ORA', '#say-ora'], ['Undo', '#undo']] },
-  { id: 'data', label: 'Your data', items: [['Sign in', '#sign-in'], ['Your conversations', '#conversations'], ['Download your data', '#your-data']] },
 ]
 
 const LINK = 'flex h-8 items-center gap-1 rounded-md px-3 text-[14px] text-ink2 transition-colors hover:text-ink'

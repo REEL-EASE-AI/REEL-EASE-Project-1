@@ -106,7 +106,9 @@ describe('continuing an earlier conversation', () => {
   it('does not lose the conversation that was on screen: it goes to the history first', async () => {
     const now = [say('c1', 'user', 'Plan my Friday'), say('c2', 'assistant', 'Here is a plan for Friday.')]
     const user = await openChat(true, now)
-    expect(await screen.findByText('Plan my Friday')).toBeInTheDocument()
+    const log = await screen.findByRole('log', { name: 'Conversation' })
+    expect(within(log).getByText('Plan my Friday')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Plan my Friday' })).toBeInTheDocument() // the topic heads the panel
     await pick(user, /What is on my calendar tomorrow/)
     await waitFor(() => expect(screen.queryByText('Plan my Friday')).not.toBeInTheDocument())
     expect(loadHistory(user.me.id, 'tab').map((p) => p.id).sort()).toEqual(['b1', 'c1'])

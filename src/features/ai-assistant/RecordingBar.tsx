@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { X } from 'lucide-react'
+import { ArrowUp, X } from 'lucide-react'
 import { GRADIENT_PERIOD_MS, ringAt } from './ringColours'
 
 const PITCH = 5 // px between bars
@@ -8,10 +8,17 @@ const SAMPLE_MS = 45 // how often a new bar is added on the right
 
 /**
  * Shown in place of the message box while the user is dictating: a bar styled like the message box with a
- * cancel button, a live waveform of the microphone, and a stop button. The waveform is the real input level, so a flat dotted
+ * cancel button, a live waveform of the microphone, a stop button (what was said is written in the message box to be read first) and
+ * a send button (what was said is written down and sent at once). The waveform is the real input level, so a flat dotted
  * line means the microphone is hearing nothing (or could not be opened), never a fake animation.
  */
-export function RecordingBar({ onCancel, onStop }: { onCancel: () => void; onStop: () => void }) {
+export function RecordingBar({ onCancel, onStop, onSend, canSend = true }: {
+  onCancel: () => void
+  onStop: () => void
+  onSend: () => void
+  /** Off while the assistant is still answering the last message, as the message box's own Send is. */
+  canSend?: boolean
+}) {
   const canvas = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
@@ -134,12 +141,16 @@ export function RecordingBar({ onCancel, onStop }: { onCancel: () => void; onSto
     <div role="group" aria-label="Recording" className="flex h-12 animate-rise items-center gap-3 rounded-full border border-line bg-raised px-1.5 text-ink">
       <button type="button" onClick={onCancel} aria-label="Cancel recording" title="Cancel"
         className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-line bg-card text-ink2 transition-colors duration-150 ease-calm hover:text-ink">
-        <X size={17} strokeWidth={1.75} />
+        <X className="x-turn" size={17} strokeWidth={1.75} />
       </button>
       <canvas ref={canvas} aria-hidden="true" className="h-full min-w-0 flex-1" />
-      <button type="button" onClick={onStop} aria-label="Stop recording and use what you said" title="Stop"
-        className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent transition-[transform,background-color] duration-150 ease-calm hover:bg-accent-hover active:scale-95">
-        <span className="h-3 w-3 rounded-[3px] bg-white" aria-hidden="true" />
+      <button type="button" onClick={onStop} aria-label="Stop recording and review what you said" title="Stop"
+        className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-line bg-card transition-[transform,background-color] duration-150 ease-calm hover:bg-raised active:scale-95">
+        <span className="h-3 w-3 rounded-[3px] bg-ink" aria-hidden="true" />
+      </button>
+      <button type="button" onClick={onSend} disabled={!canSend} aria-label="Stop recording and send what you said" title="Send"
+        className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent text-white transition-[transform,background-color] duration-150 ease-calm hover:bg-accent-hover active:scale-95 disabled:cursor-not-allowed disabled:bg-accent/35 disabled:active:scale-100">
+        <ArrowUp size={17} strokeWidth={1.75} />
       </button>
       <span className="sr-only" role="status">Listening</span>
     </div>

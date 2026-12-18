@@ -83,7 +83,7 @@ export function ResetPasswordDialog({ initialEmail, onClose }: { initialEmail: s
         {!busy && (
           <button type="button" onClick={onClose} aria-label="Close"
             className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full text-ink3 transition-colors duration-150 ease-calm hover:bg-raised hover:text-ink">
-            <X size={18} strokeWidth={1.75} aria-hidden="true" />
+            <X className="x-turn" size={18} strokeWidth={1.75} aria-hidden="true" />
           </button>
         )}
 

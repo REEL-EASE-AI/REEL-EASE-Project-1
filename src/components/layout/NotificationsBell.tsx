@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { AlarmClock, Bell, CalendarDays, CircleAlert, Clock, type LucideIcon } from 'lucide-react'
+import { Bell } from 'lucide-react'
 import { useStore } from '../../app/DataProvider'
 import { useNow } from '../../hooks/useNow'
 import { listNameOf } from '../../lib/briefing'
@@ -12,7 +12,6 @@ const SHOWN = 6
 
 interface Item {
   key: string
-  icon: LucideIcon
   tone: 'accent' | 'danger'
   title: string
   sub: string
@@ -40,17 +39,17 @@ export function NotificationsBell() {
     const reminded = new Set(dueReminders.map((r) => r.task_id).filter(Boolean))
     for (const r of [...dueReminders].sort((x, y) => x.remind_at.localeCompare(y.remind_at))) {
       const late = new Date(r.remind_at).getTime() <= now
-      out.push({ key: `r-${r.id}`, icon: AlarmClock, tone: late ? 'danger' : 'accent', title: r.title, sub: late ? `Reminder · ${formatDue(r.remind_at)} · due now` : `Reminder · ${formatDue(r.remind_at)}`, to: '/app/schedule' })
+      out.push({ key: `r-${r.id}`, tone: late ? 'danger' : 'accent', title: r.title, sub: late ? `Reminder · ${formatDue(r.remind_at)} · due now` : `Reminder · ${formatDue(r.remind_at)}`, to: '/app/schedule' })
     }
     const open_ = tasks.filter((t) => !t.is_completed && t.due_at && !reminded.has(t.id))
     for (const t of open_.filter((x) => new Date(x.due_at!).getTime() < now).sort((x, y) => x.due_at!.localeCompare(y.due_at!))) {
-      out.push({ key: `o-${t.id}`, icon: CircleAlert, tone: 'danger', title: t.text, sub: `${listNameOf(lists, t.list_id)} · ${lateLabel(t.due_at!, now)}`, to: `/app/tasks/${t.list_id}` })
+      out.push({ key: `o-${t.id}`, tone: 'danger', title: t.text, sub: `${listNameOf(lists, t.list_id)} · ${lateLabel(t.due_at!, now)}`, to: `/app/tasks/${t.list_id}` })
     }
     for (const t of open_.filter((x) => { const d = new Date(x.due_at!).getTime(); return d >= now && d <= now + DAY }).sort((x, y) => x.due_at!.localeCompare(y.due_at!))) {
-      out.push({ key: `d-${t.id}`, icon: Clock, tone: 'accent', title: t.text, sub: `${listNameOf(lists, t.list_id)} · due ${formatDue(t.due_at!)}`, to: `/app/tasks/${t.list_id}` })
+      out.push({ key: `d-${t.id}`, tone: 'accent', title: t.text, sub: `${listNameOf(lists, t.list_id)} · due ${formatDue(t.due_at!)}`, to: `/app/tasks/${t.list_id}` })
     }
     for (const e of schedule.filter((x) => new Date(x.ends_at).getTime() >= now && new Date(x.starts_at).getTime() <= now + DAY).sort((x, y) => x.starts_at.localeCompare(y.starts_at))) {
-      out.push({ key: `e-${e.id}`, icon: CalendarDays, tone: 'accent', title: e.title, sub: `${e.kind === 'block' ? 'Time block' : 'Appointment'} · ${formatDue(e.starts_at)}`, to: '/app/schedule' })
+      out.push({ key: `e-${e.id}`, tone: 'accent', title: e.title, sub: `${e.kind === 'block' ? 'Time block' : 'Appointment'} · ${formatDue(e.starts_at)}`, to: '/app/schedule' })
     }
     return out
   }, [reminders, tasks, schedule, lists, now])
@@ -104,9 +103,8 @@ export function NotificationsBell() {
               {shown.map((n) => (
                 <li key={n.key}>
                   <button onClick={() => go(n.to)} className="flex w-full items-start gap-3 rounded-control px-3 py-2.5 text-left transition-colors duration-150 ease-calm hover:bg-raised">
-                    <span className={cn('mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full', n.tone === 'danger' ? 'bg-danger/10 text-danger' : 'bg-accent/[0.12] text-accent')}>
-                      <n.icon size={16} strokeWidth={1.5} aria-hidden="true" />
-                    </span>
+                    {/* A plain dot, blue (red for what is overdue), instead of a round badge with a picture in it. */}
+                    <span aria-hidden="true" data-dot={n.tone} className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', n.tone === 'danger' ? 'bg-danger' : 'bg-accent')} />
                     <span className="min-w-0 flex-1">
                       <span className="block break-words text-[14px] font-medium leading-5">{n.title}</span>
                       <span className={cn('mt-0.5 block text-[12px] leading-4', n.tone === 'danger' ? 'text-danger' : 'text-ink3')}>{n.sub}</span>

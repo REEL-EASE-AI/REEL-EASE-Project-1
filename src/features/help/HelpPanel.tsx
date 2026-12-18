@@ -50,7 +50,7 @@ export function HelpPanel({ onClose, opener }: { onClose: (restoreFocus: boolean
       <div className="flex items-center justify-between gap-3 px-5 py-4">
         <h2 className="text-[15px] font-medium">Help &amp; Support</h2>
         <button type="button" aria-label="Close help" onClick={() => onClose(true)} className="grid h-8 w-8 place-items-center rounded-full text-ink3 transition-colors hover:bg-raised hover:text-ink">
-          <X size={16} strokeWidth={1.5} aria-hidden="true" />
+          <X className="x-turn" size={16} strokeWidth={1.5} aria-hidden="true" />
         </button>
       </div>
 
@@ -87,12 +87,7 @@ export function HelpPanel({ onClose, opener }: { onClose: (restoreFocus: boolean
 
           <div className="border-t border-line p-5">
             <h3 className="text-[15px] font-medium">Still stuck?</h3>
-            <p className="mt-1 text-[13px] leading-5 text-ink2">
-              {support
-                ? <>Most problems clear up after reloading the page, or logging out and back in. If you are still stuck, email the support team at {support}.</>
-                : <>Most problems clear up after reloading the page, or logging out and back in. Taskflo has no support desk yet: see section 11 of the Terms of Service.</>}
-            </p>
-            <div className="mt-4 flex flex-col items-start gap-2">
+            <div className="mt-3 flex flex-col items-start gap-2">
               {/* Always there. Until a support address is set it is greyed out and says so, so it is never a button that does nothing. */}
               {support ? (
                 <a href={supportMailto(support)} className={cn(BUTTON, BAR)}><Mail size={14} strokeWidth={1.5} className="mr-1.5" aria-hidden="true" />Email support</a>

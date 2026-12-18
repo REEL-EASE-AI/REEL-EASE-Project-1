@@ -107,6 +107,14 @@
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
 
+/* The X on every close, cancel and remove button: while the pointer (or the keyboard) is on its button it takes the brand blue and
+   turns a quarter. People who asked for less motion get the colour but no turn. Give any new X icon the class "x-turn". */
+.x-turn { transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), color 150ms ease; }
+button:enabled:hover .x-turn, button:enabled:focus-visible .x-turn { color: rgb(var(--accent)); }
+@media (prefers-reduced-motion: no-preference) {
+  button:enabled:hover .x-turn, button:enabled:focus-visible .x-turn { transform: rotate(90deg); }
+}
+
 /* Gentle nuzzle for the assistant button while it is being petted. */
 @keyframes nuzzle {
   0%, 100% { transform: rotate(0deg) translateY(0); }

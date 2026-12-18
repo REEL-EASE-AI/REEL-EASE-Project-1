@@ -80,7 +80,7 @@ function Vocabulary() {
               <li key={v} className="flex items-center gap-1 rounded-full border border-line bg-raised py-1 pl-3 pr-1 text-[13px]">
                 {v}
                 <button type="button" aria-label={`Remove ${v}`} onClick={() => void save({ vocabulary: account.vocabulary.filter((x) => x !== v) })}
-                  className="grid h-6 w-6 place-items-center rounded-full text-ink3 hover:bg-ink/10 hover:text-ink"><X size={14} strokeWidth={1.5} aria-hidden="true" /></button>
+                  className="grid h-6 w-6 place-items-center rounded-full text-ink3 hover:bg-ink/10 hover:text-ink"><X className="x-turn" size={14} strokeWidth={1.5} aria-hidden="true" /></button>
               </li>
             ))}
           </ul>
@@ -118,7 +118,7 @@ function Pronunciations() {
               <li key={p.heard} className="flex items-center justify-between gap-3 py-2">
                 <span className="min-w-0 break-words"><span className="text-ink2">{p.heard}</span> <span aria-hidden="true" className="text-ink3">→</span><span className="sr-only"> changed to </span> {p.write}</span>
                 <button type="button" aria-label={`Remove the correction for ${p.heard}`} onClick={() => void save({ pronunciations: account.pronunciations.filter((x) => x !== p) })}
-                  className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink3 hover:bg-ink/10 hover:text-ink"><X size={16} strokeWidth={1.5} aria-hidden="true" /></button>
+                  className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink3 hover:bg-ink/10 hover:text-ink"><X className="x-turn" size={16} strokeWidth={1.5} aria-hidden="true" /></button>
               </li>
             ))}
           </ul>

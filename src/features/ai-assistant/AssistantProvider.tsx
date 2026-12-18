@@ -1,5 +1,5 @@
 import { Mic } from 'lucide-react'
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useAuth } from '../../app/AuthProvider'
 import { useStore } from '../../app/DataProvider'
@@ -218,6 +218,15 @@ function Bubble({ pendingPrompt, clearPrompt, voice, clearVoice }: { pendingProm
   const showRing = useLinger(called && !isOpen, 300)
   // The microphone is on whenever it is really listening for its name, and the button always says so.
   const micOn = listening && wakeStatus === 'listening'
+  // The small "Say ORA" note beside the button while the pointer (or the keyboard) is on it. It is only said while it is true: with
+  // "Respond when I say ORA" off, saying the name does nothing, so nothing is promised. Above the button, unless the button has been
+  // moved up against the top of the screen (then below it), and lined up with the button's right edge unless it is against the left one.
+  const [note, setNote] = useState({ below: false, left: false })
+  useLayoutEffect(() => {
+    if (!petted) return
+    const r = fab.current?.getBoundingClientRect()
+    if (r) setNote({ below: r.top < 56, left: r.left < 40 })
+  }, [petted, spot])
 
   // Activity older than the chosen number of days is deleted when Taskflo opens and when the choice changes: from the database
   // itself, not only the part of it this page has loaded.
@@ -258,6 +267,7 @@ function Bubble({ pendingPrompt, clearPrompt, voice, clearVoice }: { pendingProm
   const panelPos = 'sm:bottom-[140px] lg:bottom-24'
   const at = spot ? spotToPx(spot) : null
   const box = at && wide ? panelBox(at.left, at.top) : null
+  const showNote = petted && listening && !dragging && !called // once the name has been heard there is nothing left to tell them to say
 
   return (
     <div className="print:hidden">
@@ -277,7 +287,7 @@ function Bubble({ pendingPrompt, clearPrompt, voice, clearVoice }: { pendingProm
         onPointerEnter={(e) => e.pointerType === 'mouse' && setPetted(true)} onPointerLeave={() => setPetted(false)}
         onFocus={(e) => e.currentTarget.matches(':focus-visible') && setPetted(true)} onBlur={() => setPetted(false)} aria-label={isOpen ? `Close ${twin.name} chat` : `Open ${twin.name} chat`} aria-expanded={isOpen}
         aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown"
-        title={isOpen ? 'Close chat' : `Ask ${twin.name}. Drag to move it`}
+        title={showNote ? undefined : isOpen ? 'Close chat' : `Ask ${twin.name}. Drag to move it`}
         style={at ? { left: at.left, top: at.top } : undefined}
         className={cn(
           'fixed z-40 grid h-12 w-12 touch-none select-none place-items-center rounded-full bg-accent text-white shadow-glow',
@@ -287,6 +297,22 @@ function Bubble({ pendingPrompt, clearPrompt, voice, clearVoice }: { pendingProm
         {isOpen && <span aria-hidden="true" className="assistant-ring pointer-events-none absolute -inset-[7px] rounded-full" />}
         {showRing && <CallRing speaking={ring.state === 'voice'} level={ring.level} leaving={!called || isOpen} />}
         <FabFace target={fab} petted={petted || dragging} />
+        {showNote && (
+          // A speech bubble with a tail pointing at the button. It is only a picture of a hint: the microphone badge says it for a screen reader.
+          <span aria-hidden="true" data-testid="say-ora-note"
+            className={cn(
+              'pointer-events-none absolute z-10 animate-rise whitespace-nowrap rounded-[12px] border border-line bg-card px-2.5 py-1 text-[11px] font-medium leading-4 text-ink shadow-float',
+              note.below ? 'top-[calc(100%+10px)]' : 'bottom-[calc(100%+10px)]',
+              note.left ? 'left-0' : 'right-0',
+            )}>
+            Say ORA
+            <span className={cn(
+              'absolute h-2 w-2 rotate-45 bg-card',
+              note.below ? '-top-1 border-l border-t border-line' : '-bottom-1 border-b border-r border-line',
+              note.left ? 'left-4' : 'right-4',
+            )} />
+          </span>
+        )}
         {!isOpen && micOn && (
           <span role="img" aria-label={`Microphone on: listening for the name ${twin.name}`} title="Microphone on: listening for its name"
             className="absolute -bottom-0.5 -right-0.5 grid h-[18px] w-[18px] place-items-center rounded-full border-2 border-card bg-card text-accent">

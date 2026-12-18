@@ -21,7 +21,7 @@ import { recognizerCtor, type Recognizer } from '../../lib/speech'
 import { recognitionLang, spokenLang, useOraAccount, useOraDevice } from '../ora/oraSettings'
 import { processDictation } from '../ora/dictation'
 import { canSpeak, playCue, speak, stopSpeaking, useSpeaking } from '../ora/voice'
-import { CHAT_CLEARED, archiveChat, chatTitle, deleteChat, loadChat, loadHistory, saveChat, type PastChat } from './chatMemory'
+import { CHAT_CLEARED, CHAT_IDLE_CHECK_MS, CHAT_IDLE_MINUTES, archiveChat, chatTitle, deleteChat, loadChat, loadHistory, saveChat, type PastChat } from './chatMemory'
 import { deletedBetween, forgetDeleted, recordDeleted } from '../tasks/taskHistory'
 
 const SUGGESTIONS = [
@@ -44,7 +44,7 @@ const SUGGESTIONS = [
 type Kept = Undoable & { messageId: string; undone: boolean }
 
 /** How long the chat waits for an answer before saying so. Not a setting. */
-const ANSWER_WAIT_SECONDS = 60
+const ANSWER_WAIT_SECONDS = 10
 
 export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, clearVoice }: {
   open: boolean
@@ -89,13 +89,15 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
   const recognizer = useRef<Recognizer | null>(null)
   const heard = useRef('')
   const cancelled = useRef(false)
+  /** Set when dictation was ended with Send: what was said goes straight to the assistant instead of into the message box. */
+  const sendAfter = useRef(false)
   const canDictate = useMemo(() => recognizerCtor() !== null, [])
   const hasChat = messages.length > 0 || thinking
   const lang = recognitionLang(account)
 
   // The latest settings, for code that runs later (a reply that arrives after the person changed something).
-  const live = useRef({ account, device, messages })
-  live.current = { account, device, messages }
+  const live = useRef({ account, device, messages, input, thinking, listening, speaking })
+  live.current = { account, device, messages, input, thinking, listening, speaking }
   const lastActive = useRef(Date.now())
 
   const toBottom = (smooth = false) => {
@@ -107,9 +109,9 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
   // would be looked in, and a conversation kept on this device would seem to be missing). Nothing is saved before this.
   useEffect(() => {
     if (hydrated || store.loading) return
-    setMessages((cur) => (cur.length ? cur : loadChat(user!.id, account.chatKeep, account.chatEndsMin)))
+    setMessages((cur) => (cur.length ? cur : loadChat(user!.id, account.chatKeep, CHAT_IDLE_MINUTES)))
     setHydrated(true)
-  }, [hydrated, store.loading, user, account.chatKeep, account.chatEndsMin])
+  }, [hydrated, store.loading, user, account.chatKeep])
 
   // Keep it where the settings say, and nowhere else. Anything happening in the conversation counts as it being used.
   useEffect(() => {
@@ -119,19 +121,24 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
     toBottom()
   }, [messages, user, open, hydrated, account.chatKeep])
 
-  // A conversation nobody has touched for the chosen time ends and moves to the history (never while the panel is open in front of someone).
+  // Typing, talking, listening and being answered all count as using it, as well as the messages themselves.
+  useEffect(() => { lastActive.current = Date.now() }, [input, listening, thinking, speaking, showHistory])
+
+  // A conversation nobody has used for 3 minutes is over, even with the chat open: it moves to the history and the chat starts afresh.
+  // Not while it is busy (waiting for an answer, listening, or reading one aloud).
   useEffect(() => {
-    if (!account.chatEndsMin) return
     const id = window.setInterval(() => {
-      if (open || thinking) return
-      if (Date.now() - lastActive.current <= account.chatEndsMin * 60_000) return
-      const { messages: ended, account: a } = live.current
-      if (!ended.length) return
-      archiveChat(user!.id, a.chatKeep, ended) // it is over, not lost: it moves to the history
+      const now = live.current
+      if (now.thinking || now.listening || now.speaking) return
+      if (Date.now() - lastActive.current <= CHAT_IDLE_MINUTES * 60_000) return
+      if (!now.messages.length) return
+      archiveChat(user!.id, now.account.chatKeep, now.messages) // it is over, not lost: it moves to the history
+      kept.current = [] // what was changed in it can no longer be taken back from here
       setMessages([])
-    }, 15_000)
+      setError(null)
+    }, CHAT_IDLE_CHECK_MS)
     return () => window.clearInterval(id)
-  }, [account.chatEndsMin, open, thinking, user])
+  }, [user])
 
   // Cleared from Settings.
   useEffect(() => {
@@ -217,7 +224,7 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
     setThinking(true)
     const wait = ANSWER_WAIT_SECONDS
     let late = false
-    // Stop waiting after a minute. The request itself cannot be called back, so a late answer is still shown if it comes:
+    // Stop waiting after a little while (the server itself gives up on the model after 5 seconds). The request itself cannot be called back, so a late answer is still shown if it comes:
     // whatever it changed is real and would otherwise have nothing in the chat to show it.
     const timer = window.setTimeout(() => {
       late = true
@@ -267,6 +274,10 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
       if (!late) setThinking(false)
     }
   }
+
+  // The latest send, for dictation that ends later (a send made from an old render would not know the conversation as it is by then).
+  const sendNow = useRef(send)
+  sendNow.current = send
 
   // Something said aloud after calling ORA by name is answered as soon as the last answer is done and the conversation is back.
   useEffect(() => {
@@ -377,6 +388,7 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
     r.continuous = true // keep listening until the user presses stop
     heard.current = ''
     cancelled.current = false
+    sendAfter.current = false
     r.onresult = (e) => {
       for (let i = e.resultIndex; i < e.results.length; i++) {
         if (e.results[i].isFinal) heard.current += ` ${e.results[i][0]?.transcript ?? ''}`
@@ -390,8 +402,15 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
       setListening(false)
       const said = processDictation(heard.current, { ...live.current.account, lang })
       heard.current = ''
-      if (!cancelled.current && said) setInput((cur) => (cur ? `${cur} ${said}` : said))
-      if (!cancelled.current) window.setTimeout(() => field.current?.focus(), 0)
+      const sendIt = sendAfter.current
+      sendAfter.current = false
+      if (cancelled.current) return
+      // Send: what was already typed in the box and what was said go to the assistant at once. If it is still answering something else
+      // the words are not lost: they wait in the box like any other dictation.
+      const typed = live.current.input.trim()
+      if (sendIt && !live.current.thinking && (typed || said)) void sendNow.current([typed, said].filter(Boolean).join(' '))
+      else if (said) setInput((cur) => (cur ? `${cur} ${said}` : said))
+      window.setTimeout(() => field.current?.focus(), 0)
     }
     recognizer.current = r
     setError(null)
@@ -400,8 +419,9 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
     try { r.start() } catch { setListening(false) }
   }
 
-  /** Stop listening and put what was said in the message box (it is not sent). */
-  const finishDictation = () => {
+  /** Stop listening and turn what was said into text: in the message box to read first, or (with `thenSend`) sent at once. */
+  const finishDictation = (thenSend = false) => {
+    sendAfter.current = thenSend
     setListening(false)
     recognizer.current?.stop()
   }
@@ -409,6 +429,7 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
   /** Stop listening and throw away what was said. */
   const cancelDictation = () => {
     cancelled.current = true
+    sendAfter.current = false
     setListening(false)
     recognizer.current?.abort()
   }
@@ -418,16 +439,19 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
   const round = 'grid h-9 w-9 shrink-0 place-items-center rounded-full transition-colors duration-150 ease-calm'
   const iconBtn = 'grid h-9 w-9 place-items-center rounded-full text-ink2 transition-colors duration-150 ease-calm hover:bg-raised hover:text-ink'
   const lastReply = [...messages].reverse().find((m) => m.role === 'assistant')
-  // What it is doing right now, in one phrase, so it is never unclear whether it is listening, thinking or speaking.
-  const status = speaking ? 'Speaking' : listening ? 'Listening' : thinking ? 'Thinking' : 'Your personal assistant'
+  // What it is doing right now, in one word, so it is never unclear whether it is listening, thinking or speaking. Nothing is shown when it is doing none of these.
+  const status = speaking ? 'Speaking' : listening ? 'Listening' : thinking ? 'Thinking' : null
+  // The head of the panel is what the conversation is about (its first request, as in the history list). It stays the same for the
+  // whole conversation and changes only when a new one starts.
+  const topic = messages.length ? chatTitle(messages) : 'New conversation'
 
   return (
     <>
       <header className="flex h-16 shrink-0 items-center gap-3 border-b border-line px-4">
         <TwinAvatar size={36} />
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-[15px] font-semibold leading-5">{twin.full}</h2>
-          <p className="meta truncate" data-testid="chat-status">{status}</p>
+          <h2 className="truncate text-[15px] font-semibold leading-5" title={topic}>{topic}</h2>
+          {status && <p className="meta truncate" data-testid="chat-status">{status}</p>}
         </div>
         {speaking ? (
           <button onClick={stopSpeaking} aria-label="Stop speaking" title="Stop speaking (Esc)" className={iconBtn}><Square size={16} strokeWidth={1.5} /></button>
@@ -436,7 +460,7 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
         ) : null}
         <button onClick={newChat} aria-label="New chat" title="New chat" className={iconBtn}><Plus size={18} strokeWidth={1.5} /></button>
         <button onClick={() => setShowHistory(true)} aria-label="Conversation history" title="History" className={iconBtn}><History size={18} strokeWidth={1.5} /></button>
-        <button onClick={onClose} aria-label="Close chat" title="Close" className={iconBtn}><X size={18} strokeWidth={1.5} /></button>
+        <button onClick={onClose} aria-label="Close chat" title="Close" className={iconBtn}><X className="x-turn" size={18} strokeWidth={1.5} /></button>
       </header>
 
       <div ref={scroller} className="rail-scroll min-h-0 flex-1 overflow-y-auto px-4 pt-4">
@@ -453,9 +477,6 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
                 </li>
               ))}
             </ul>
-            <p className="meta mt-5 px-3 leading-5">
-              I am an assistant for your tasks, not a copy of you. I answer from your own data, and I do what you ask right away.
-            </p>
           </div>
         ) : (
           <div className="space-y-5 pb-4" role="log" aria-live="polite" aria-label="Conversation">
@@ -487,13 +508,13 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
           </button>
         )}
         {listening ? (
-          <RecordingBar onCancel={cancelDictation} onStop={finishDictation} />
+          <RecordingBar onCancel={cancelDictation} onStop={() => finishDictation()} onSend={() => finishDictation(true)} canSend={!thinking} />
         ) : (
         <form onSubmit={submit} className="flex h-12 items-center gap-1 rounded-full border border-line bg-raised pl-4 pr-1.5 transition-shadow duration-150 ease-calm focus-within:ring-2 focus-within:ring-accent/40">
           <label htmlFor="chat-input" className="sr-only">Message {twin.name}</label>
           <input ref={field} id="chat-input" value={input}
             onChange={(e) => { setInput(e.target.value); if (speaking) stopSpeaking() }}
-            placeholder={`Ask ${twin.full}`} autoComplete="off"
+            placeholder={`Ask ${twin.name}`} autoComplete="off"
             className="h-full min-w-0 flex-1 bg-transparent text-[14px] outline-none placeholder:text-ink3" />
           {canDictate && (
             <button type="button" onClick={startDictation} aria-label="Dictate" disabled={!device.micAllowed}

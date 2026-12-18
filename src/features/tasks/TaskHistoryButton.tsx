@@ -76,7 +76,7 @@ function TaskHistory({ onClose }: { onClose: () => void }) {
   return (
     <>
       <Dialog title="Task history" onClose={onClose} wide closeButton
-        footer={<Button variant="secondary" onClick={() => { act.clear(); setAsking(true) }} disabled={empty}>Clear history</Button>}>
+        footer={<Button variant="dangerText" onClick={() => { act.clear(); setAsking(true) }} disabled={empty}>Clear history</Button>}>
         <div role="group" aria-label="Show" className="flex gap-4 text-[13px]">
           {TABS.map(([id, label, n]) => (
             <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)}

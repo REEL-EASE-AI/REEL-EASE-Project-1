@@ -15,7 +15,7 @@
 //    two cannot disagree.
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4'
 import { firstName, normaliseOra, promptNotes, trimContext, type OraAccount } from '../_shared/ora.ts'
-import { SYSTEM, buildProposal, buildSnapshot, buildUi, clip, converse, isIso, isUuid, pickProviders, BrainError, type Json, type Lookup, type SnapshotInput, type UiAction } from '../_shared/brain.ts'
+import { SYSTEM, budgetFrom, buildProposal, buildSnapshot, buildUi, clip, converse, isIso, isUuid, pickProviders, BrainError, type Json, type Lookup, type SnapshotInput, type UiAction } from '../_shared/brain.ts'
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -171,13 +171,14 @@ async function chat(db: SupabaseClient, body: Json) {
     const done = await converse({
       providers: usable, system, history: messages as Array<{ role: 'user' | 'assistant'; content: string }>,
       runTool: (name, input) => runTool(db, name, input, proposals, ui),
+      budgetMs: budgetFrom((k) => Deno.env.get(k)),
     })
     reply = done.reply
   } catch (e) {
     const why = e instanceof BrainError ? e.kind : 'network'
     console.error('ai-assistant: model call failed', e instanceof BrainError ? `${e.provider} ${e.kind} ${e.status}` : 'unknown')
     if (proposals.length) return json({ reply: 'I made the changes below, but I could not finish my answer.', proposals, ui })
-    return json({ error: why === 'auth' ? 'The AI provider turned down the key on the server. Check it in the function secrets' : why === 'rate' ? 'The AI provider is limiting how many requests this key can make (its quota). Wait a minute and try again' : 'The AI model could not answer right now' }, 502)
+    return json({ error: why === 'auth' ? 'The AI provider turned down the key on the server. Check it in the function secrets' : why === 'rate' ? 'The AI provider is limiting how many requests this key can make (its quota). Wait a minute and try again' : why === 'timeout' ? 'The AI model took too long to answer, so nothing was changed. Try again, or ask for less at once' : 'The AI model could not answer right now' }, 502)
   }
 
   // Whatever the model proposed only waits. Nothing is applied until the person approves it (op 'apply'), and never by the model.
