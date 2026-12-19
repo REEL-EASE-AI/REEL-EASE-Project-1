@@ -42,16 +42,6 @@ export function checkUsername(raw: string): Checked {
   return { ok: true, value }
 }
 
-/** A phone number as the person writes it: digits, spaces and + ( ) - . only. It is kept as written and not verified. Empty means "none". */
-export function checkPhone(raw: string): Checked {
-  const value = raw.trim()
-  if (!value) return { ok: true, value }
-  if (!/^[0-9+()\-. ]+$/.test(value)) return { ok: false, value, error: 'Use only digits, spaces and + ( ) - .' }
-  const digits = value.replace(/\D/g, '').length
-  if (digits < 5 || digits > 15) return { ok: false, value, error: 'A phone number has 5 to 15 digits' }
-  return { ok: true, value }
-}
-
 export function checkPassword(raw: string, forRegistration: boolean): Checked {
   if (!raw) return { ok: false, value: raw, error: 'Enter your password' }
   if (forRegistration && raw.length < 8) return { ok: false, value: raw, error: 'Use at least 8 characters' }

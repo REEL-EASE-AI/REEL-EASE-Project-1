@@ -58,7 +58,7 @@ export interface UserSettings {
   cover_style?: string | null
   /** A unique name for the account: lowercase letters, digits and underscores. Absent or null means none. */
   username?: string | null
-  /** A phone number as the person wrote it. Not verified, and nothing is sent to it. */
+  /** A phone number with its country code ("+2348132452315"), saved once the code emailed to the account has confirmed it. One saved before that existed is as the person wrote it. Nothing is sent to it. */
   phone?: string | null
   /** Whether ORA's waiting dot is shown, whether due reminders are announced, whether they are emailed, and the time zone. Absent until one is changed: the defaults apply. */
   preferences?: Partial<Preferences>

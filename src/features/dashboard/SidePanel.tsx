@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { useStore } from '../../app/DataProvider'
@@ -12,6 +12,7 @@ import { panelTasks, tickedAt, visibleUntil } from './todayTasks'
 import { checkTaskText, TASK_TEXT_MAX } from '../../lib/validation'
 import { cn } from '../../lib/cn'
 import { TWIN } from '../ai-assistant/twin'
+import { checkReminderTime } from '../tasks/taskReminder'
 import type { Task } from '../../types'
 
 type Tab = 'today' | 'activity'
@@ -147,12 +148,14 @@ function TodayCard({ task, list, onToggle }: { task: Task; list: string; onToggl
 }
 
 function NewTaskDialog({ onClose }: { onClose: () => void }) {
-  const { lists, createTask } = useStore()
+  const { lists, createTask, createReminder } = useStore()
   const nextHour = nextFullHour()
   const [text, setText] = useState('')
   const [listId, setListId] = useState(lists[0]?.id ?? '')
   const [due, setDue] = useState(toLocalInput(nextHour.toISOString()))
+  const [remind, setRemind] = useState('')
   const [err, setErr] = useState<string | null>(null)
+  const added = useRef<string | null>(null) // the task, once it exists: a retry after the reminder failed must not add it again
   const act = useAction()
 
   const submit = async (e: FormEvent) => {
@@ -160,8 +163,14 @@ function NewTaskDialog({ onClose }: { onClose: () => void }) {
     const c = checkTaskText(text)
     if (!c.ok) return setErr(c.error ?? null)
     if (!listId) return setErr('Create a list first')
+    const r = checkReminderTime(remind)
+    if (!r.ok) return setErr(r.error)
     setErr(null)
-    const ok = await act.run(async () => { await createTask({ list_id: listId, text: c.value, due_at: fromLocalInput(due) }); return true })
+    const ok = await act.run(async () => {
+      if (!added.current) added.current = (await createTask({ list_id: listId, text: c.value, due_at: fromLocalInput(due) })).id
+      if (r.iso) await createReminder({ title: c.value, remind_at: r.iso, task_id: added.current })
+      return true
+    })
     if (ok) onClose()
   }
 
@@ -184,6 +193,10 @@ function NewTaskDialog({ onClose }: { onClose: () => void }) {
             <div>
               <label htmlFor="nt-due" className="label block">Due</label>
               <input id="nt-due" type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} className="mt-1.5 h-10 w-full rounded-control border border-line bg-card px-3 text-[14px]" />
+            </div>
+            <div className="sm:col-span-2">
+              <label htmlFor="nt-remind" className="label block">Remind me</label>
+              <input id="nt-remind" type="datetime-local" value={remind} onChange={(e) => setRemind(e.target.value)} className="mt-1.5 h-10 w-full rounded-control border border-line bg-card px-3 text-[14px]" />
             </div>
           </div>
           {(err || act.error) && <p role="alert" className="text-[13px] text-danger">{err ?? act.error}</p>}

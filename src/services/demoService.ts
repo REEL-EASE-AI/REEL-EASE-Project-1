@@ -78,6 +78,23 @@ export function peekDemoCode(email: string): string | null {
   return readPending()[pendingKey(email)]?.code ?? null
 }
 
+// A phone number waiting for the code emailed to its owner, one per account.
+const PHONE_KEY = 'taskflow.demo.phonecode'
+interface PhonePending { phone: string; code: string; expires: number; wrong: number }
+function readPhoneCodes(): Record<string, PhonePending> {
+  try {
+    return JSON.parse(localStorage.getItem(PHONE_KEY) ?? '{}')
+  } catch {
+    return {}
+  }
+}
+const writePhoneCodes = (p: Record<string, PhonePending>) => localStorage.setItem(PHONE_KEY, JSON.stringify(p))
+
+/** Demo mode has no mail server, so the page shows the code for a phone number on screen and says so, as it does at sign-up. */
+export function peekPhoneCode(userId: string): string | null {
+  return readPhoneCodes()[userId]?.code ?? null
+}
+
 const uid = () => crypto.randomUUID()
 const nowIso = () => new Date().toISOString()
 
@@ -278,6 +295,31 @@ const auth: AuthService = {
     emit(publicUser(me))
     return 'done'
   },
+  async sendPhoneCode(phone) {
+    const me = readUsers().find((x) => x.id === localStorage.getItem(SESSION_KEY))
+    if (!me) throw new ServiceError('Sign in again to confirm your phone number')
+    try {
+      writePhoneCodes({ ...readPhoneCodes(), [me.id]: { phone, code: newCode(), expires: Date.now() + CODE_LIFETIME_MS, wrong: 0 } })
+    } catch {
+      throw new ServiceError('Could not send a code: browser storage is full or blocked')
+    }
+  },
+  async confirmPhoneCode(phone, code) {
+    const me = readUsers().find((x) => x.id === localStorage.getItem(SESSION_KEY))
+    if (!me) throw new ServiceError('Sign in again to confirm your phone number')
+    const all = readPhoneCodes()
+    const p = all[me.id]
+    if (!p || p.phone !== phone) throw new ServiceError('There is no code waiting for this number. Ask for a new one', 'invalid_code')
+    if (Date.now() > p.expires) throw new ServiceError('That code has expired. Ask for a new one', 'invalid_code')
+    if (p.wrong >= MAX_WRONG_CODES) throw new ServiceError('Too many wrong codes. Ask for a new one', 'invalid_code')
+    if (code.trim() !== p.code) {
+      p.wrong += 1
+      writePhoneCodes(all)
+      throw new ServiceError(p.wrong >= MAX_WRONG_CODES ? 'Too many wrong codes. Ask for a new one' : 'That code is not right. Check it and try again', 'invalid_code')
+    }
+    delete all[me.id] // a code works once
+    writePhoneCodes(all)
+  },
   async deleteAccount(password) {
     const users = readUsers()
     const me = users.find((x) => x.id === localStorage.getItem(SESSION_KEY))
@@ -297,6 +339,7 @@ const auth: AuthService = {
       }
       mine.forEach((k) => store.removeItem(k))
     }
+    writePhoneCodes(Object.fromEntries(Object.entries(readPhoneCodes()).filter(([id]) => id !== me.id)))
     localStorage.removeItem(SESSION_KEY)
     emit(null)
   },

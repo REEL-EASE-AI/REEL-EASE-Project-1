@@ -1,0 +1,64 @@
+import { Link } from 'react-router-dom'
+import { useAuth } from '../../app/AuthProvider'
+import { AccountMenu } from '../../components/layout/AccountMenu'
+import { Logo } from '../../components/ui/Logo'
+import { ThemeToggle } from '../../components/ui/ThemeToggle'
+import { SiteNav } from './Nav'
+import { OUTLINE } from './styles'
+
+/** The bar along the top of the public pages (the home page and the blog): the logo, the menus, and Log in or the account. */
+export function SiteHeader() {
+  const { user } = useAuth()
+  return (
+    <header className="sticky top-0 z-50 border-b border-ink/[0.09] bg-page/90 backdrop-blur-md">
+      <div className="mx-auto flex h-12 max-w-[1200px] items-center justify-between px-5 sm:px-8">
+        <Link to="/" aria-label="Taskflo home"><Logo /></Link>
+        <SiteNav />
+        <nav aria-label="Account" className="ml-auto flex items-center gap-4">
+          {user ? (
+            <>
+              <Link to="/app" className={`${OUTLINE} h-8 px-3 text-[13px]`}>Dashboard</Link>
+              <AccountMenu withLinks={false} />
+            </>
+          ) : (
+            <>
+              <Link to="/login" className="text-[14px] text-ink2 hover:text-ink">Log in</Link>
+              <Link to="/register" className={`${OUTLINE} h-8 px-3 text-[13px]`}>Create account</Link>
+            </>
+          )}
+        </nav>
+      </div>
+    </header>
+  )
+}
+
+/** The foot of the public pages. Only pages that exist: a signed-out visitor who picks one of the app's pages is asked to log in, and then taken to it. */
+export function SiteFooter() {
+  const { user } = useAuth()
+  const columns: Array<{ title: string; links: Array<[string, string]> }> = [
+    { title: 'Product', links: [['Dashboard', '/app'], ['My Tasks', '/app/tasks'], ['My Schedule', '/app/schedule'], ['Productivity', '/app/productivity']] },
+    { title: 'Account', links: user ? [['Profile and settings', '/app/settings']] : [['Create account', '/register'], ['Log in', '/login']] },
+    { title: 'Company', links: [['About us', '/about'], ['Blog', '/blog'], ['Terms of Service', '/terms']] },
+  ]
+  return (
+    <footer className="border-t border-ink/[0.09]">
+      <div className="mx-auto grid max-w-[1200px] gap-10 px-5 py-12 sm:px-8 lg:grid-cols-[2fr_1fr_1fr_1fr]">
+        <div>
+          <Logo size={22} />
+          <p className="mt-5 max-w-[17rem] text-[14px] leading-[22px] text-ink2">A notebook for your lists, tasks and schedule.</p>
+          <div className="mt-6 w-[180px]"><ThemeToggle /></div>
+        </div>
+        {columns.map((col) => (
+          <nav key={col.title} aria-label={col.title}>
+            <h2 className="text-[14px] font-medium">{col.title}</h2>
+            <ul className="mt-4 grid gap-2.5 text-[14px]">
+              {col.links.map(([label, to]) => (
+                <li key={label}><Link to={to} className="text-ink2 transition-colors hover:text-ink">{label}</Link></li>
+              ))}
+            </ul>
+          </nav>
+        ))}
+      </div>
+    </footer>
+  )
+}

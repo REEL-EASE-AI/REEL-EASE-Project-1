@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { AuthProvider } from '../../src/app/AuthProvider'
 import { DataProvider } from '../../src/app/DataProvider'
 import { AssistantProvider } from '../../src/features/ai-assistant/AssistantProvider'
+import { writeOraDevice, type OraDevice } from '../../src/features/ora/oraSettings'
 import { stopSpeaking } from '../../src/features/ora/voice'
 import { backend } from '../../src/services'
 import { peekDemoCode } from '../../src/services/demoService'
@@ -34,7 +35,28 @@ class FakeRecognizer {
   abort() { window.setTimeout(() => this.onend?.(), 0) }
 }
 
-async function openChat() {
+/** The browser's speech synthesis, stood in for: it only records what it was asked to say. */
+class FakeUtterance {
+  voice: unknown = null
+  lang = ''
+  rate = 1
+  pitch = 1
+  volume = 1
+  onend: (() => void) | null = null
+  onerror: (() => void) | null = null
+  constructor(public text: string) {}
+}
+let said: string[] = []
+const synth = {
+  speaking: false,
+  getVoices: () => [],
+  cancel() { synth.speaking = false },
+  speak(u: FakeUtterance) { synth.speaking = true; said.push(u.text) },
+  addEventListener() {},
+  removeEventListener() {},
+}
+
+async function openChat(device: Partial<OraDevice> = {}) {
   localStorage.clear()
   sessionStorage.clear()
   await backend.auth.register('chat-voice@example.com', 'correct-horse-1', true)
@@ -42,6 +64,7 @@ async function openChat() {
   const data = backend.data(me.id)
   await data.createList('Inbox')
   await data.saveSettings({ display_name: 'Ada Lovelace' })
+  writeOraDevice(me.id, device)
   render(<MemoryRouter initialEntries={['/app']}><AuthProvider><DataProvider><AssistantProvider><p>the page</p></AssistantProvider></DataProvider></AuthProvider></MemoryRouter>)
   const user = userEvent.setup()
   await user.click(await screen.findByRole('button', { name: 'Open ORA chat' }, { timeout: 4000 }))
@@ -56,6 +79,9 @@ async function openChat() {
 }
 
 beforeEach(() => {
+  said = []
+  Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true })
+  ;(globalThis as unknown as { SpeechSynthesisUtterance: unknown }).SpeechSynthesisUtterance = FakeUtterance
   FakeRecognizer.heard = ''
   ;(window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition = FakeRecognizer
   window.matchMedia = ((q: string) => ({ media: q, matches: q.includes('min-width'), addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia
@@ -74,6 +100,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
   delete (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition
   delete (window as unknown as { matchMedia?: unknown }).matchMedia
+  delete (window as unknown as { speechSynthesis?: unknown }).speechSynthesis
+  delete (globalThis as unknown as { SpeechSynthesisUtterance?: unknown }).SpeechSynthesisUtterance
 })
 
 describe('recording a message by voice', () => {
@@ -158,5 +186,44 @@ describe('recording a message by voice', () => {
     expect(within(bar).getByRole('button', { name: 'Stop recording and send what you said' })).toBeDisabled()
     await user.click(within(bar).getByRole('button', { name: 'Stop recording and review what you said' }))
     await waitFor(() => expect(box().value).toMatch(/remind me to buy milk/i))
+  })
+
+  it('answers something typed in text only, even with every voice switch on', async () => {
+    const { user, dialog, box } = await openChat({ readAloud: true, spokenConfirmations: true, spokenUpdates: true })
+    await user.type(box(), 'Remind me to buy milk{enter}')
+    expect(await within(dialog).findByText(/Ok Ada, I.ve added that/)).toBeInTheDocument()
+    await user.type(box(), 'undo{enter}') // taking a change back by typing is answered in text as well
+    expect(await within(dialog).findByText(/I.ve undone that/)).toBeInTheDocument()
+    await new Promise((r) => setTimeout(r, 100))
+    expect(said).toEqual([])
+    expect(within(dialog).queryByTestId('chat-status')).toBeNull() // nothing is speaking, and nothing else is going on
+  })
+
+  it('answers a suggestion that was clicked in text only', async () => {
+    const { user, dialog } = await openChat({ readAloud: true })
+    const first = within(dialog).getByRole('list', { name: 'Suggestions' }).querySelector('button')!
+    await user.click(first)
+    await within(dialog).findByRole('log', { name: 'Conversation' })
+    await waitFor(() => expect(within(dialog).queryByTestId('chat-status')).toBeNull()) // it has answered
+    await new Promise((r) => setTimeout(r, 100))
+    expect(said).toEqual([])
+  })
+
+  it('still reads out the answer to something dictated and sent, when the person has asked for replies to be read aloud', async () => {
+    const { user, dialog, record } = await openChat({ readAloud: true })
+    const bar = await record('remind me to buy milk')
+    await user.click(within(bar).getByRole('button', { name: 'Stop recording and send what you said' }))
+    expect(await within(dialog).findByText(/Ok Ada, I.ve added that/)).toBeInTheDocument()
+    await waitFor(() => expect(said.join(' ')).toMatch(/Ok Ada, I.ve added that/))
+  })
+
+  it('shows three tiny circles in the conversation, and not the word Thinking, while it works on an answer', async () => {
+    const { user, dialog, box } = await openChat()
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {}))) // no answer yet
+    await user.type(box(), 'hello{enter}')
+    const wait = await within(await within(dialog).findByRole('log')).findByRole('status')
+    expect(wait.querySelectorAll('.typing-dot[aria-hidden="true"]')).toHaveLength(3)
+    expect(wait.querySelector('.sr-only')).toHaveTextContent('Thinking') // the word is left for a screen reader
+    expect(within(wait).queryByText('Thinking', { ignore: '.sr-only' })).not.toBeInTheDocument()
   })
 })

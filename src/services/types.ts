@@ -60,6 +60,13 @@ export interface AuthService {
    * has none, so pass an empty one). Resolves only once the account is gone, and signs this browser out.
    */
   deleteAccount(password: string): Promise<void>
+  /**
+   * Emails a 6-digit code to the signed-in person's own address, to confirm a phone number they are adding. Demo mode has no mail, so
+   * the page shows the code on screen instead (peekPhoneCode). Rejects, and sends nothing, if mail cannot be sent.
+   */
+  sendPhoneCode(phone: string): Promise<void>
+  /** Checks the code emailed for that number. Resolves only if it is right; a wrong, expired or missing code rejects with the code 'invalid_code'. */
+  confirmPhoneCode(phone: string, code: string): Promise<void>
 }
 
 /** Every write resolves only after storage confirms it, and rejects with ServiceError otherwise. */

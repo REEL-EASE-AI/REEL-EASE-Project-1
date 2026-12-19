@@ -9,7 +9,7 @@ import { checkPassword } from '../../lib/validation'
 import { Line, Lines, SettingsCard } from './ui'
 
 const PROVIDER_NAMES: Record<string, string> = { google: 'Google', github: 'GitHub', discord: 'Discord' }
-/** Password and logging out. */
+/** Password, logging out, and deleting the account. */
 export function AccountCard() {
   const { user, logout } = useAuth()
   const nav = useNavigate()
@@ -24,6 +24,8 @@ export function AccountCard() {
         <Line label="Log out" note={out.error ?? undefined}>
           <Button variant="secondary" size="sm" disabled={out.busy} onClick={() => void out.run(async () => { await logout(); nav('/', { replace: true }) })}>Log out</Button>
         </Line>
+
+        <DeleteAccount />
       </Lines>
     </SettingsCard>
   )
@@ -70,6 +72,51 @@ function ChangePassword() {
             {password.error && <Notice tone="error">{password.error}</Notice>}
             <div className="flex gap-2">
               <Button type="submit" size="sm" disabled={password.busy}>Update password</Button>
+              <Button variant="ghost" size="sm" onClick={close}>Cancel</Button>
+            </div>
+          </form>
+        </li>
+      )}
+    </>
+  )
+}
+
+/**
+ * Deleting the account: a button, then a short warning and the password (someone who signs in with Google, GitHub or Discord has none, so
+ * for them the confirmation is the button). Nothing is deleted until that, and if it cannot be done the reason is shown and the account stays.
+ */
+function DeleteAccount() {
+  const { user, deleteAccount } = useAuth()
+  const nav = useNavigate()
+  const [open, setOpen] = useState(false)
+  const [password, setPassword] = useState('')
+  const [missing, setMissing] = useState<string | undefined>()
+  const removal = useAction()
+  const needsPassword = !user?.provider || user.provider === 'email'
+
+  const close = () => { setOpen(false); setPassword(''); setMissing(undefined); removal.clear() }
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (needsPassword && !password) { setMissing('Enter your password'); return }
+    setMissing(undefined)
+    const ok = await removal.run(async () => { await deleteAccount(password); return true })
+    if (ok) nav('/', { replace: true })
+  }
+
+  return (
+    <>
+      <Line label="Delete account">
+        {!open && <Button variant="danger" size="sm" onClick={() => setOpen(true)}>Delete</Button>}
+      </Line>
+      {open && (
+        <li className="pb-4">
+          <form onSubmit={(e) => void submit(e)} noValidate className="space-y-3">
+            <p className="text-[13px] leading-5 text-ink2">This permanently deletes your account and everything in it: your lists, tasks, schedule, reminders and Taskflo AI (ORA) history. It cannot be undone.</p>
+            {needsPassword && <Field label="Password" type="password" autoComplete="current-password" data-autofocus value={password} error={missing} onChange={(e) => setPassword(e.target.value)} />}
+            {removal.error && <Notice tone="error">{removal.error}</Notice>}
+            <div className="flex gap-2">
+              <Button type="submit" variant="danger" size="sm" disabled={removal.busy}>Delete account</Button>
               <Button variant="ghost" size="sm" onClick={close}>Cancel</Button>
             </div>
           </form>

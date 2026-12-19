@@ -58,3 +58,31 @@ describe('announcing a reminder that falls due', () => {
     expect(await status(me.id, r.id)).toBe('pending')
   })
 })
+
+describe('a reminder that belongs to a task', () => {
+  async function taskReminder(done: boolean) {
+    localStorage.clear()
+    vi.stubGlobal('Notification', Object.assign(function Notification(title: string, o: { body: string }) { shown(title, o.body) }, { permission: 'granted' as NotificationPermission }))
+    await backend.auth.register('rem2@example.com', 'correct-horse-1', true)
+    const me = await backend.auth.confirmEmail('rem2@example.com', peekDemoCode('rem2@example.com')!, '')
+    const data = backend.data(me.id)
+    await data.saveSettings({ browser_notifications: true })
+    const task = await data.createTask({ list_id: (await data.createList('Inbox')).id, text: 'Pay rent' })
+    if (done) await data.updateTask(task.id, { is_completed: true })
+    const r = await data.createReminder({ title: 'Pay rent', remind_at: new Date(Date.now() - 60_000).toISOString(), task_id: task.id })
+    render(<MemoryRouter><AuthProvider><DataProvider><Notifier /></DataProvider></AuthProvider></MemoryRouter>)
+    return { me, r }
+  }
+
+  it('is announced when the task is still open', async () => {
+    const { me, r } = await taskReminder(false)
+    await waitFor(() => expect(shown).toHaveBeenCalledWith('Taskflo', 'Pay rent'))
+    await waitFor(async () => expect(await status(me.id, r.id)).toBe('sent'))
+  })
+
+  it('is dropped, not announced, when the task was finished before it fell due', async () => {
+    const { me, r } = await taskReminder(true)
+    await waitFor(async () => expect(await status(me.id, r.id)).toBe('cancelled'))
+    expect(shown).not.toHaveBeenCalled()
+  })
+})

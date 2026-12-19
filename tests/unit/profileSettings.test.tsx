@@ -5,7 +5,7 @@ import { AuthProvider } from '../../src/app/AuthProvider'
 import { DataProvider, useStore } from '../../src/app/DataProvider'
 import { SettingsPage } from '../../src/features/settings/SettingsPage'
 import { backend } from '../../src/services'
-import { DEMO_EMAIL, DEMO_PASSWORD, peekDemoCode } from '../../src/services/demoService'
+import { DEMO_EMAIL, DEMO_PASSWORD, peekDemoCode, peekPhoneCode } from '../../src/services/demoService'
 
 // jsdom cannot decode pictures, so the browser-only resize step is replaced by a fixed result here.
 const PICTURE = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBD'
@@ -93,12 +93,12 @@ describe('Personal information', () => {
     await waitFor(() => expect(within(info).getByText('sandra')).toBeInTheDocument())
     expect(within(info).getByRole('heading', { name: 'Demo user' })).toBeInTheDocument()
     expect(within(info).getByText(DEMO_EMAIL)).toBeInTheDocument()
-    expect(within(info).getByText('+234 803 555 0123')).toBeInTheDocument()
+    expect(within(info).getByText('+234 8035550123')).toBeInTheDocument() // with its country code
     expect(within(info).getByText(/Member since/)).toBeInTheDocument()
     expect(within(info).getByRole('button', { name: 'Add profile picture' })).toBeInTheDocument()
   })
 
-  it('saves the full name, username and phone number together, only after storage confirms', async () => {
+  it('saves the full name and username at once, and the phone number once the code emailed to the account has confirmed it', async () => {
     const user = userEvent.setup()
     const me = await open()
     await user.click(screen.getByRole('button', { name: 'Edit profile' }))
@@ -107,13 +107,92 @@ describe('Personal information', () => {
     await user.clear(name)
     await user.type(name, 'Sandra Moyo')
     await user.type(within(dialog).getByLabelText('Username'), 'Sandra_M')
-    await user.type(within(dialog).getByLabelText('Phone number'), '+234 803 555 0123')
+    await user.selectOptions(within(dialog).getByLabelText('Country code'), 'NG')
+    await user.type(within(dialog).getByLabelText('Phone number'), '0813 245 2315')
     await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
     expect(await screen.findByRole('heading', { name: 'Sandra Moyo' })).toBeInTheDocument()
-    const saved = await stored(me.id)
-    expect(saved).toMatchObject({ display_name: 'Sandra Moyo', username: 'sandra_m', phone: '+234 803 555 0123' }) // capitals lowered, number as written
+    const first = await stored(me.id)
+    expect(first).toMatchObject({ display_name: 'Sandra Moyo', username: 'sandra_m' }) // capitals lowered
+    expect(first.phone).toBeUndefined() // not saved yet: it waits for its code
     expect(screen.queryByRole('dialog', { name: 'Edit profile' })).not.toBeInTheDocument()
+
+    const confirm = await screen.findByRole('dialog', { name: 'Confirm your phone number' })
+    expect(confirm).toHaveTextContent(DEMO_EMAIL) // the code goes to the account's own address
+    expect(confirm).toHaveTextContent('+234 8132452315') // the 0 that starts a number dialled at home is not part of it abroad
+    const code = (await within(confirm).findByText(/Your code is/)).textContent!.match(/\d{6}/)![0] // demo mode shows it, as at sign-up
+    expect(code).toBe(peekPhoneCode(me.id))
+    await user.type(within(confirm).getByLabelText('6-digit code'), code)
+    expect(await screen.findByText('Phone number confirmed and saved')).toBeInTheDocument()
+    expect((await stored(me.id)).phone).toBe('+2348132452315')
+    expect(screen.queryByRole('dialog', { name: 'Confirm your phone number' })).not.toBeInTheDocument()
+    expect(screen.getByText('+234 8132452315')).toBeInTheDocument()
     expect(screen.getByText('sandra_m')).toBeInTheDocument()
+  })
+
+  it('saves no number on a wrong code, says so, and lets the right one through; Cancel saves nothing', async () => {
+    const user = userEvent.setup()
+    const me = await open()
+    const addNumber = async () => {
+      await user.click(screen.getByRole('button', { name: 'Edit profile' }))
+      const dialog = screen.getByRole('dialog', { name: 'Edit profile' })
+      await user.selectOptions(within(dialog).getByLabelText('Country code'), 'GB')
+      await user.type(within(dialog).getByLabelText('Phone number'), '07700 900123')
+      await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
+      return screen.findByRole('dialog', { name: 'Confirm your phone number' })
+    }
+    let confirm = await addNumber()
+    const code = (await within(confirm).findByText(/Your code is/)).textContent!.match(/\d{6}/)![0]
+    const wrong = code === '000000' ? '111111' : '000000'
+    await user.type(within(confirm).getByLabelText('6-digit code'), wrong)
+    expect(await within(confirm).findByText('That code is not right. Check it and try again')).toBeInTheDocument()
+    expect((await stored(me.id)).phone).toBeUndefined()
+    await waitFor(() => expect(within(confirm).getByLabelText('6-digit code')).toHaveValue('')) // the digits clear for another go
+    await user.click(within(confirm).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog', { name: 'Confirm your phone number' })).not.toBeInTheDocument()
+    expect((await stored(me.id)).phone).toBeUndefined() // closed without the code: nothing saved
+    expect(screen.queryByText('+44 7700900123')).not.toBeInTheDocument()
+
+    confirm = await addNumber() // asks again, with a new code
+    const again = (await within(confirm).findByText(/Your code is/)).textContent!.match(/\d{6}/)![0]
+    await user.type(within(confirm).getByLabelText('6-digit code'), again)
+    expect(await screen.findByText('Phone number confirmed and saved')).toBeInTheDocument()
+    expect((await stored(me.id)).phone).toBe('+447700900123')
+  })
+
+  it('picks the country by itself from a number typed or pasted with its code, and shows a saved number as its country and the rest', async () => {
+    const user = userEvent.setup()
+    const me = await open()
+    await backend.data(me.id).saveSettings({ phone: '+2348035550123' })
+    cleanup()
+    render(<MemoryRouter><AuthProvider><DataProvider><Ready /><SettingsPage /></DataProvider></AuthProvider></MemoryRouter>)
+    await screen.findByText('+234 8035550123')
+    await user.click(screen.getByRole('button', { name: 'Edit profile' }))
+    const dialog = screen.getByRole('dialog', { name: 'Edit profile' })
+    expect(within(dialog).getByLabelText('Country code')).toHaveValue('NG')
+    expect(within(dialog).getByLabelText('Phone number')).toHaveValue('8035550123')
+    const box = within(dialog).getByLabelText('Phone number')
+    await user.clear(box)
+    await user.type(box, '+44 7700 900123')
+    expect(within(dialog).getByLabelText('Country code')).toHaveValue('GB')
+    expect(box).toHaveValue('7700 900123') // the code has gone into the list, the rest stays as typed
+  })
+
+  it('does not ask for a code when the number is not changed, including an old one saved with no country code', async () => {
+    const user = userEvent.setup()
+    const me = await open()
+    await backend.data(me.id).saveSettings({ phone: '08132452315' }) // as people could write it before country codes
+    cleanup()
+    render(<MemoryRouter><AuthProvider><DataProvider><Ready /><SettingsPage /></DataProvider></AuthProvider></MemoryRouter>)
+    await screen.findByText('08132452315')
+    await user.click(screen.getByRole('button', { name: 'Edit profile' }))
+    const dialog = screen.getByRole('dialog', { name: 'Edit profile' })
+    const name = within(dialog).getByLabelText('Full name')
+    await user.clear(name)
+    await user.type(name, 'Sandra Moyo')
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
+    expect(await screen.findByRole('heading', { name: 'Sandra Moyo' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Confirm your phone number' })).not.toBeInTheDocument()
+    expect((await stored(me.id)).phone).toBe('08132452315') // untouched
   })
 
   it('refuses a bad username or phone number with the reason, and saves nothing', async () => {
@@ -125,7 +204,8 @@ describe('Personal information', () => {
     await user.type(within(dialog).getByLabelText('Phone number'), 'call me')
     await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
     expect(await within(dialog).findByText('Use only letters, numbers and underscores')).toBeInTheDocument()
-    expect(within(dialog).getByText('Use only digits, spaces and + ( ) - .')).toBeInTheDocument()
+    expect(within(dialog).getByText('Use only digits, spaces and - ( ) .')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Confirm your phone number' })).not.toBeInTheDocument()
     expect((await stored(me.id)).username).toBeUndefined()
     expect((await stored(me.id)).phone).toBeUndefined()
     expect(screen.getByRole('dialog', { name: 'Edit profile' })).toBeInTheDocument() // still open, to be fixed
@@ -151,7 +231,7 @@ describe('Personal information', () => {
   it('removes the username and the phone number when their fields are emptied', async () => {
     const user = userEvent.setup()
     const me = await open({ setup: async () => undefined })
-    await backend.data(me.id).saveSettings({ username: 'sandra', phone: '+234 803 555 0123' })
+    await backend.data(me.id).saveSettings({ username: 'sandra', phone: '+2348035550123' })
     cleanup()
     render(<MemoryRouter><AuthProvider><DataProvider><Ready /><SettingsPage /></DataProvider></AuthProvider></MemoryRouter>)
     await screen.findByText('sandra')
@@ -160,8 +240,9 @@ describe('Personal information', () => {
     await user.clear(within(dialog).getByLabelText('Username'))
     await user.clear(within(dialog).getByLabelText('Phone number'))
     await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
-    await waitFor(async () => expect(await stored(me.id)).toMatchObject({ username: null, phone: null }))
+    await waitFor(async () => expect(await stored(me.id)).toMatchObject({ username: null, phone: null })) // taking a number away needs no code
     expect(screen.queryByText('sandra')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Confirm your phone number' })).not.toBeInTheDocument()
   })
 
   it('keeps a profile picture until another is picked, and says why a picture was refused', async () => {
@@ -248,17 +329,50 @@ describe('Account settings', () => {
     await expect(backend.auth.login(DEMO_EMAIL, 'Another-pass-2')).resolves.toBeTruthy()
   })
 
-  it('has password and log out, and no account type and no way to delete the account; and logs out to the home page', async () => {
+  it('has password, log out and delete account, and no account type; and logs out to the home page', async () => {
     const user = userEvent.setup()
     await open()
     const account = card('Account settings')
-    expect(account.getAllByRole('listitem').map((li) => li.querySelector('p')?.textContent)).toEqual(['Password', 'Log out'])
-    expect(screen.queryByRole('button', { name: /delete (my )?account/i })).not.toBeInTheDocument()
-    expect(screen.queryByText(/delete account/i)).not.toBeInTheDocument()
+    expect(account.getAllByRole('listitem').map((li) => li.querySelector('p')?.textContent)).toEqual(['Password', 'Log out', 'Delete account'])
+    expect(account.getByRole('button', { name: 'Delete' })).toBeInTheDocument()
     expect(account.queryByText('Account type')).not.toBeInTheDocument()
     await user.click(account.getByRole('button', { name: 'Log out' }))
     expect(await screen.findByText('The home page')).toBeInTheDocument()
     expect(await backend.auth.getUser()).toBeNull()
+  })
+
+  it('deletes the account only with the right password, then goes to the home page; a missing or wrong password deletes nothing and says so', async () => {
+    const user = userEvent.setup()
+    await open({ as: 'sam' })
+    const account = card('Account settings')
+    await user.click(account.getByRole('button', { name: 'Delete' }))
+    expect(account.getByText(/permanently deletes your account and everything in it/)).toBeInTheDocument()
+    await user.click(account.getByRole('button', { name: 'Delete account' }))
+    expect(await account.findByText('Enter your password')).toBeInTheDocument()
+    await user.type(account.getByLabelText('Password'), 'wrong-password-1')
+    await user.click(account.getByRole('button', { name: 'Delete account' }))
+    expect(await account.findByText('Your password is incorrect')).toBeInTheDocument()
+    expect(await backend.auth.getUser()).not.toBeNull() // still there
+    await user.clear(account.getByLabelText('Password'))
+    await user.type(account.getByLabelText('Password'), PASSWORD)
+    await user.click(account.getByRole('button', { name: 'Delete account' }))
+    expect(await screen.findByText('The home page')).toBeInTheDocument()
+    expect(await backend.auth.getUser()).toBeNull()
+    await expect(backend.auth.login(SAM, PASSWORD)).rejects.toThrow('Email or password is incorrect') // the account is gone
+  })
+
+  it('closes the delete form on Cancel, with nothing deleted and the password forgotten', async () => {
+    const user = userEvent.setup()
+    await open({ as: 'sam' })
+    const account = card('Account settings')
+    await user.click(account.getByRole('button', { name: 'Delete' }))
+    await user.type(account.getByLabelText('Password'), PASSWORD)
+    await user.click(account.getByRole('button', { name: 'Cancel' }))
+    expect(account.queryByLabelText('Password')).not.toBeInTheDocument()
+    expect(account.getByRole('button', { name: 'Delete' })).toBeInTheDocument()
+    await user.click(account.getByRole('button', { name: 'Delete' }))
+    expect(account.getByLabelText('Password')).toHaveValue('')
+    expect(await backend.auth.getUser()).not.toBeNull()
   })
 })
 

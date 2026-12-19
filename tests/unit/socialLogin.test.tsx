@@ -54,6 +54,22 @@ describe('account page for someone who signs in through a provider', () => {
     vi.doUnmock('../../src/app/AuthProvider')
   })
 
+  it('deletes the account with no password asked for, since there is none to give', async () => {
+    vi.resetModules()
+    const deleteAccount = vi.fn(async () => {})
+    vi.doMock('../../src/app/AuthProvider', () => ({
+      useAuth: () => ({ user: { id: 'u1', email: 'sam@example.com', provider: 'github' }, mode: 'supabase', logout: async () => {}, deleteAccount, changePassword: async () => {} }),
+    }))
+    const { AccountCard } = await import('../../src/features/settings/AccountCard')
+    const user = userEvent.setup()
+    render(<MemoryRouter><AccountCard /></MemoryRouter>)
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(screen.queryByLabelText('Password')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Delete account' }))
+    expect(deleteAccount).toHaveBeenCalledTimes(1)
+    vi.doUnmock('../../src/app/AuthProvider')
+  })
+
   it('still offers the password change to email accounts', async () => {
     vi.resetModules()
     vi.doMock('../../src/app/AuthProvider', () => ({

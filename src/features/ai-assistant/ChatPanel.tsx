@@ -183,12 +183,13 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
     }
   }
 
-  /** What is said aloud and played when a reply arrives, as this person's settings say. */
-  const announce = (res: { reply: string; proposals: AiAction[] }) => {
+  /** What is played, and (for what was said by voice) said aloud, when a reply arrives, as this person's settings say. */
+  const announce = (res: { reply: string; proposals: AiAction[] }, voiceToo: boolean) => {
     const { device: d, account: a } = live.current
     const done = res.proposals.filter((p) => p.status === 'applied')
     const failed = res.proposals.some((p) => p.status === 'failed')
     if (d.soundEffects) playCue(failed ? 'problem' : 'done', d.volume)
+    if (!voiceToo) return // something typed is answered in text only, whatever the voice switches say
     const said: string[] = []
     if (d.readAloud) said.push(res.reply)
     // The reply already says what was done when it is read out; the short confirmation is for when it is not.
@@ -212,11 +213,15 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
   const failureNotes = (proposals: AiAction[]) =>
     proposals.filter((p) => p.status === 'failed').map((p) => `Sorry, I couldn’t do “${p.summary}”${p.error ? `: ${p.error}` : '.'}`)
 
-  const send = async (text: string, aloud = false) => {
+  /**
+   * How a message reached ORA decides how it answers: something typed (or picked from the suggestions) gets its answer in text only;
+   * something dictated with the microphone button is answered as the voice settings say; the name called out loud is answered aloud.
+   */
+  const send = async (text: string, via: 'typed' | 'dictated' | 'called' = 'typed') => {
     const t = text.trim()
     if (!t || thinking) return
     stopSpeaking()
-    if (kept.current.length && asksToUndo(t)) return takeBack(t, aloud)
+    if (kept.current.length && asksToUndo(t)) return takeBack(t, via)
     const next: ChatMessage[] = [...messages, { id: crypto.randomUUID(), role: 'user', content: t }]
     setMessages(next)
     setInput('')
@@ -262,14 +267,14 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
       }
       if (late) setError(null)
       if (res.proposals.length) void store.refresh()
-      if (aloud) speakReply({ reply, proposals: made.proposals })
-      else announce({ reply, proposals: made.proposals })
+      if (via === 'called') speakReply({ reply, proposals: made.proposals })
+      else announce({ reply, proposals: made.proposals }, via === 'dictated')
     } catch (e) {
       window.clearTimeout(timer)
       if (late) return // already told them
       setError(e instanceof Error ? e.message : 'The assistant could not answer')
       if (live.current.device.soundEffects) playCue('problem', live.current.device.volume)
-      if (aloud || live.current.device.spokenUpdates) speak('Something went wrong. Please try again.', live.current.device, spokenLang(live.current.account))
+      if (via === 'called' || (via === 'dictated' && live.current.device.spokenUpdates)) speak('Something went wrong. Please try again.', live.current.device, spokenLang(live.current.account))
     } finally {
       if (!late) setThinking(false)
     }
@@ -283,7 +288,7 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
   useEffect(() => {
     if (!voice || thinking || !hydrated) return
     clearVoice?.()
-    void send(voice.text, true)
+    void send(voice.text, 'called')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [voice, thinking, hydrated])
 
@@ -301,7 +306,7 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
    * happened in its own words. Past the 30 seconds it cannot be undone from here, and it says that too. This is not sent to the model:
    * it is the person's decision, it is instant, and the answer is always true to what was really done.
    */
-  const takeBack = async (text: string, aloud: boolean) => {
+  const takeBack = async (text: string, via: 'typed' | 'dictated' | 'called') => {
     const asked: ChatMessage = { id: crypto.randomUUID(), role: 'user', content: text }
     setMessages((m) => [...m, asked])
     setInput('')
@@ -343,7 +348,7 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
     setThinking(false)
     const { device: d, account: acc } = live.current
     if (d.soundEffects) playCue(good ? 'done' : 'problem', d.volume)
-    if (aloud || d.readAloud || (good && d.spokenConfirmations)) speak(line, d, spokenLang(acc))
+    if (via === 'called' || (via === 'dictated' && (d.readAloud || (good && d.spokenConfirmations)))) speak(line, d, spokenLang(acc))
   }
 
   const submit = (e: FormEvent) => {
@@ -408,7 +413,7 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
       // Send: what was already typed in the box and what was said go to the assistant at once. If it is still answering something else
       // the words are not lost: they wait in the box like any other dictation.
       const typed = live.current.input.trim()
-      if (sendIt && !live.current.thinking && (typed || said)) void sendNow.current([typed, said].filter(Boolean).join(' '))
+      if (sendIt && !live.current.thinking && (typed || said)) void sendNow.current([typed, said].filter(Boolean).join(' '), 'dictated')
       else if (said) setInput((cur) => (cur ? `${cur} ${said}` : said))
       window.setTimeout(() => field.current?.focus(), 0)
     }
@@ -492,7 +497,12 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
                 )}
               </div>
             ))}
-            {thinking && <p className="meta" role="status">Thinking</p>}
+            {thinking && (
+              <div role="status" className="flex h-5 items-center gap-1.5 px-1">
+                <span className="sr-only">Thinking</span>
+                {[0, 1, 2].map((i) => <span key={i} aria-hidden="true" className="typing-dot h-1.5 w-1.5 rounded-full bg-ink3" style={{ animationDelay: `${i * 160}ms` }} />)}
+              </div>
+            )}
             {error && <Notice tone="error">{error}</Notice>}
             <div ref={end} className="h-px" />
           </div>

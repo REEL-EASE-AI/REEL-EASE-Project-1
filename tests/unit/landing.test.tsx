@@ -70,7 +70,7 @@ describe('landing page, signed in', () => {
     expect(header.getByRole('link', { name: 'Create account' })).toBeInTheDocument()
     expect(header.queryByRole('button', { name: 'Your account' })).not.toBeInTheDocument()
     expect(screen.queryByText('The log-in page')).not.toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Write it down.')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Write/Say it.')
     expect(await backend.auth.getUser()).toBeNull()
   })
 
@@ -138,9 +138,20 @@ describe('where signing in leads', () => {
 describe('landing page', () => {
   it('says what it is, and offers the two ways in', async () => {
     await show()
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Write it down. Let the assistant sort the day.')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Write/Say it. Let ORA sort the day.')
     expect(screen.getAllByRole('link', { name: 'Create your account' })[0]).toHaveAttribute('href', '/register')
     expect(screen.getAllByRole('link', { name: 'Log in' }).every((a) => a.getAttribute('href') === '/login')).toBe(true)
+  })
+
+  it('puts the headline in heavy quote marks that screen readers skip', async () => {
+    await show()
+    const h1 = screen.getByRole('heading', { level: 1 })
+    const marks = Array.from(h1.querySelectorAll('[aria-hidden="true"]'))
+    expect(marks.map((m) => m.textContent)).toEqual(['“', '”'])
+    expect(h1.textContent?.startsWith('“')).toBe(true)
+    expect(h1.textContent?.endsWith('”')).toBe(true)
+    expect(marks.every((m) => m.className.includes('font-extrabold') && m.className.includes('text-[1.4em]'))).toBe(true)
+    expect(screen.getByRole('heading', { level: 1, name: 'Write/Say it. Let ORA sort the day.' })).toBeInTheDocument()
   })
 
   it('has all its sections: what is in it, the Ask ORA tabs, and the cards about staying in control', async () => {
@@ -156,6 +167,94 @@ describe('landing page', () => {
     expect(control.getByText(/Say “undo” within 30 seconds/)).toBeInTheDocument()
     expect(control.queryByText(/approve/i)).not.toBeInTheDocument()
     expect(control.queryByText(/Level \d/)).not.toBeInTheDocument()
+  })
+
+  it('puts How it works after the Ask ORA tabs and before the cards about staying in control', async () => {
+    await show()
+    const names = screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))
+    expect(names.indexOf('Ask Taskflo AI (ORA)')).toBeLessThan(names.indexOf('How it works'))
+    expect(names.indexOf('How it works')).toBeLessThan(names.indexOf('You stay in control'))
+  })
+
+  it('keeps the bar along the top where it is while the page scrolls', async () => {
+    await show()
+    expect(screen.getByRole('banner')).toHaveClass('sticky', 'top-0')
+  })
+
+  it('has a picture at the foot of the two cards about signing in and undoing, skipped by screen readers', async () => {
+    await show()
+    const control = within(screen.getByRole('region', { name: 'You stay in control' }))
+    for (const title of ['Sign in your way', 'You can take it back']) {
+      const card = control.getByRole('heading', { name: title }).closest('article')!
+      expect(card.querySelector('div[aria-hidden="true"]'), title).not.toBeNull()
+      expect(within(card).queryByRole('textbox')).not.toBeInTheDocument() // a drawing of the form, not a form
+      expect(within(card).queryByRole('button')).not.toBeInTheDocument()
+    }
+  })
+
+  describe('the four cards in What is in it, which can be played with', () => {
+    const row = () => within(screen.getByRole('region', { name: 'What is in it' }))
+
+    it('My Tasks: a click ticks a task off, and another puts it back', async () => {
+      const user = userEvent.setup()
+      await show()
+      expect(row().getByRole('checkbox', { name: 'Buy a birthday card' })).toBeChecked()
+      const call = row().getByRole('checkbox', { name: 'Call Sandra' })
+      expect(call).not.toBeChecked()
+      await user.click(call)
+      expect(call).toBeChecked()
+      await user.keyboard(' ') // the keyboard does the same
+      expect(call).not.toBeChecked()
+    })
+
+    it('My Schedule: the block that is picked is the one pressed, and its day is the one lit', async () => {
+      const user = userEvent.setup()
+      await show()
+      const dentist = row().getByRole('button', { name: 'Dentist, 13:00' })
+      const bank = row().getByRole('button', { name: 'Bank, 15:00' })
+      expect(dentist).toHaveAttribute('aria-pressed', 'true')
+      expect(bank).toHaveAttribute('aria-pressed', 'false')
+      const lit = () => [...row().getByRole('group', { name: 'Sample week' }).querySelectorAll('.grid-cols-4 > div')].map((d) => d.className.includes('bg-accent-soft'))
+      expect(lit()).toEqual([false, true, false, false])
+      await user.click(bank)
+      expect(bank).toHaveAttribute('aria-pressed', 'true')
+      expect(dentist).toHaveAttribute('aria-pressed', 'false')
+      expect(lit()).toEqual([false, false, true, false])
+    })
+
+    it('Reminders: a click reads one, and another makes it unread again, without touching the other', async () => {
+      const user = userEvent.setup()
+      await show()
+      await user.click(row().getByRole('button', { name: 'Call Sandra, reminder at 15:30, unread' }))
+      expect(row().getByRole('button', { name: 'Call Sandra, reminder at 15:30, read' })).toBeInTheDocument()
+      expect(row().getByRole('button', { name: 'Dentist, reminder at 13:00, unread' })).toBeInTheDocument()
+      await user.click(row().getByRole('button', { name: 'Call Sandra, reminder at 15:30, read' }))
+      expect(row().getByRole('button', { name: 'Call Sandra, reminder at 15:30, unread' })).toBeInTheDocument()
+    })
+
+    it('Productivity: the day the pointer is on, or that was picked, shows its count, and only one day at a time', async () => {
+      const user = userEvent.setup()
+      await show()
+      expect(row().getByRole('button', { name: 'Thu: 8 tasks completed' })).toHaveAttribute('aria-pressed', 'true')
+      expect(row().getByText('8 tasks')).toBeInTheDocument()
+      await user.hover(row().getByRole('button', { name: 'Mon: 3 tasks completed' }))
+      expect(row().getByText('3 tasks')).toBeInTheDocument()
+      expect(row().queryByText('8 tasks')).not.toBeInTheDocument()
+      await user.click(row().getByRole('button', { name: 'Sat: 2 tasks completed' }))
+      expect(row().getByText('2 tasks')).toBeInTheDocument()
+      expect(row().getAllByRole('button').filter((b) => b.getAttribute('aria-pressed') === 'true' && /completed$/.test(b.getAttribute('aria-label')!))).toHaveLength(1)
+    })
+  })
+
+  it('has a picture under each of the three cards below the headline, skipped by screen readers', async () => {
+    await show()
+    for (const [title, shown] of [['Lists that stay put', 'Daily briefing'], ['An assistant that just does it', 'Add two tasks to Home and errands.'], ['Only yours', null]] as const) {
+      const card = screen.getByRole('heading', { name: title }).closest('article')!
+      const picture = card.querySelector('div[aria-hidden="true"]')
+      expect(picture, title).not.toBeNull()
+      expect(within(card).queryByRole('list')).not.toBeInTheDocument() // nothing in the picture is read out
+      if (shown) expect(screen.getByText(shown).closest('[aria-hidden="true"]'), title).toBe(picture)
+    }
   })
 
   it('shows what ORA would do for the tab that is picked, by mouse and by arrow keys', async () => {
@@ -185,7 +284,7 @@ describe('landing page', () => {
     await show()
     const foot = within(screen.getByRole('contentinfo'))
     const hrefs = foot.getAllByRole('link').map((a) => a.getAttribute('href'))
-    expect(hrefs).toEqual(['/app', '/app/tasks', '/app/schedule', '/app/productivity', '/register', '/login', '/terms'])
+    expect(hrefs).toEqual(['/app', '/app/tasks', '/app/schedule', '/app/productivity', '/register', '/login', '/about', '/blog', '/terms'])
     expect(document.documentElement).not.toHaveClass('dark') // nothing is forced dark
     await user.click(foot.getByRole('button', { name: 'Dark' }))
     expect(document.documentElement).toHaveClass('dark')
@@ -195,14 +294,17 @@ describe('landing page', () => {
   })
 
   describe('the menus along the top', () => {
-    it('is Product and nothing else along the top (no Assistant or Your data menus): no Terms link, and nothing that does not exist, such as pricing, docs or a blog', async () => {
+    it('is the Product menu, a Blog link and an About us link, and nothing else along the top (no Assistant or Your data menus): no Terms link, and nothing that does not exist, such as pricing or docs', async () => {
       await show()
       const nav = within(screen.getByRole('navigation', { name: 'Main' }))
       expect(nav.getAllByRole('button').map((b) => b.textContent)).toEqual(['Product'])
       expect(nav.queryByRole('button', { name: 'Assistant' })).not.toBeInTheDocument()
       expect(nav.queryByRole('button', { name: 'Your data' })).not.toBeInTheDocument()
       expect(nav.queryByRole('link', { name: 'Terms' })).not.toBeInTheDocument() // the Terms are in the footer
-      expect(nav.queryByText(/pricing|docs|blog|developers|solutions/i)).not.toBeInTheDocument()
+      expect(nav.getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([['Blog', '/blog'], ['About us', '/about']]) // pages of their own, not menus
+      expect(nav.getByRole('link', { name: 'Blog' })).not.toHaveAttribute('aria-current') // this is the home page
+      expect(nav.getByRole('link', { name: 'About us' })).not.toHaveAttribute('aria-current')
+      expect(nav.queryByText(/pricing|docs|developers|solutions/i)).not.toBeInTheDocument()
     })
 
     it('opens by itself when the pointer is over its name, stays while the pointer is in the list, and closes when the pointer leaves', async () => {
@@ -243,7 +345,7 @@ describe('landing page', () => {
       expect(product).toHaveAttribute('aria-expanded', 'false')
       await user.click(product)
       expect(product).toHaveAttribute('aria-expanded', 'true')
-      expect(nav.getAllByRole('link').map((a) => a.textContent)).toEqual(['Lists and tasks', 'Schedule', 'Reminders', 'Productivity'])
+      expect(nav.getAllByRole('link').map((a) => a.textContent)).toEqual(['Lists and tasks', 'Schedule', 'Reminders', 'Productivity', 'Blog', 'About us'])
       await user.keyboard('{Escape}')
       expect(product).toHaveAttribute('aria-expanded', 'false')
       expect(nav.queryByRole('link', { name: 'Schedule' })).not.toBeInTheDocument()
@@ -283,10 +385,10 @@ describe('landing page', () => {
 
   it('draws the three dots of every picture window red, yellow and green, not grey', async () => {
     await show()
-    const windows = [...document.querySelectorAll('div[aria-hidden="true"]')].filter((w) => w.querySelectorAll(':scope > div:first-child > span.rounded-full').length === 3)
+    const windows = [...document.querySelectorAll('div[aria-hidden="true"]')].filter((w) => w.querySelectorAll(':scope > span.rounded-full').length === 3)
     expect(windows.length).toBeGreaterThanOrEqual(1)
     for (const w of windows) {
-      const dots = [...w.querySelectorAll(':scope > div:first-child > span.rounded-full')]
+      const dots = [...w.querySelectorAll(':scope > span.rounded-full')]
       expect(dots.map((d) => d.className.match(/bg-\[#[0-9a-f]{6}\]/i)?.[0])).toEqual(['bg-[#ff5f57]', 'bg-[#febc2e]', 'bg-[#28c840]'])
       expect(dots.every((d) => !/bg-ink/.test(d.className))).toBe(true)
     }

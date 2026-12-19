@@ -134,7 +134,7 @@ export const TOPICS: Topic[] = [
       },
       {
         id: 'silent', question: 'I cannot hear the replies from Taskflo AI (ORA)',
-        answer: ['Read replies aloud is off until you turn it on. Then check Voice volume, and that your browser lists a voice to speak with. Both are in Voice & responses.'],
+        answer: ['A message you type is always answered in text only. For what you dictate or say, Read replies aloud is off until you turn it on. Then check Voice volume, and that your browser lists a voice to speak with. Both are in Voice & responses.'],
         link: { label: 'Open Voice & responses', to: `${SETTINGS}/responses` },
       },
     ],
