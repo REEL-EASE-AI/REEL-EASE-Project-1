@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_PREFERENCES, normalisePreferences } from '../../src/lib/preferences'
-import { checkPhone, checkUsername } from '../../src/lib/validation'
+import { checkUsername } from '../../src/lib/validation'
 import { backend } from '../../src/services'
-import { DEMO_EMAIL, DEMO_PASSWORD, peekDemoCode } from '../../src/services/demoService'
+import { DEMO_EMAIL, DEMO_PASSWORD, peekDemoCode, peekPhoneCode } from '../../src/services/demoService'
 import { saveChat } from '../../src/features/ai-assistant/chatMemory'
 
 const PASSWORD = 'correct-horse-1'
@@ -31,17 +31,6 @@ describe('checkUsername', () => {
   it('lets it be emptied, which removes it', () => expect(checkUsername('   ')).toEqual({ ok: true, value: '' }))
 })
 
-describe('checkPhone', () => {
-  it('keeps what was typed, and allows the usual punctuation', () => {
-    expect(checkPhone(' +234 (803) 555-0123 ')).toEqual({ ok: true, value: '+234 (803) 555-0123' })
-  })
-  it('refuses letters and a number with too few or too many digits', () => {
-    expect(checkPhone('call me').error).toMatch(/digits/)
-    expect(checkPhone('1234').error).toMatch(/5 to 15 digits/)
-    expect(checkPhone('1'.repeat(16)).error).toMatch(/5 to 15 digits/)
-  })
-  it('lets it be emptied', () => expect(checkPhone('')).toEqual({ ok: true, value: '' }))
-})
 
 describe('normalisePreferences', () => {
   it('turns nothing, junk and wrong values into the defaults', () => {
@@ -114,6 +103,84 @@ describe('changing the email (demo backend)', () => {
     await backend.auth.changeEmail(PASSWORD, 'new@example.com')
     off()
     expect(seen).toHaveBeenCalledWith(expect.objectContaining({ email: 'new@example.com' }))
+  })
+})
+
+describe('confirming a phone number with a code (demo backend)', () => {
+  const PHONE = '+2348132452315'
+
+  it('sends a 6-digit code, which confirms the number it was sent for', async () => {
+    const me = await signedIn()
+    expect(peekPhoneCode(me.id)).toBeNull()
+    await backend.auth.sendPhoneCode(PHONE)
+    const code = peekPhoneCode(me.id)!
+    expect(code).toMatch(/^\d{6}$/)
+    await expect(backend.auth.confirmPhoneCode(PHONE, code)).resolves.toBeUndefined()
+  })
+
+  it('refuses a wrong code with the reason, and the right one still works after it', async () => {
+    const me = await signedIn()
+    await backend.auth.sendPhoneCode(PHONE)
+    const code = peekPhoneCode(me.id)!
+    const wrong = code === '000000' ? '111111' : '000000'
+    await expect(backend.auth.confirmPhoneCode(PHONE, wrong)).rejects.toMatchObject({ message: 'That code is not right. Check it and try again', code: 'invalid_code' })
+    await expect(backend.auth.confirmPhoneCode(PHONE, ` ${code} `)).resolves.toBeUndefined() // spaces around it do not matter
+  })
+
+  it('locks the code after five wrong ones, even for the right one, until a new code is sent', async () => {
+    const me = await signedIn()
+    await backend.auth.sendPhoneCode(PHONE)
+    const code = peekPhoneCode(me.id)!
+    const wrong = code === '000000' ? '111111' : '000000'
+    for (let i = 0; i < 4; i++) await expect(backend.auth.confirmPhoneCode(PHONE, wrong)).rejects.toMatchObject({ code: 'invalid_code' })
+    await expect(backend.auth.confirmPhoneCode(PHONE, wrong)).rejects.toThrow('Too many wrong codes')
+    await expect(backend.auth.confirmPhoneCode(PHONE, code)).rejects.toThrow('Too many wrong codes') // the right one is no use now
+    await backend.auth.sendPhoneCode(PHONE) // a new code starts again
+    await expect(backend.auth.confirmPhoneCode(PHONE, peekPhoneCode(me.id)!)).resolves.toBeUndefined()
+  })
+
+  it('does not confirm another number than the one the code was sent for, and works once only', async () => {
+    const me = await signedIn()
+    await expect(backend.auth.confirmPhoneCode(PHONE, '123456')).rejects.toThrow('There is no code waiting') // none sent yet
+    await backend.auth.sendPhoneCode(PHONE)
+    const code = peekPhoneCode(me.id)!
+    await expect(backend.auth.confirmPhoneCode('+2348000000000', code)).rejects.toThrow('There is no code waiting for this number')
+    await backend.auth.confirmPhoneCode(PHONE, code)
+    await expect(backend.auth.confirmPhoneCode(PHONE, code)).rejects.toMatchObject({ code: 'invalid_code' }) // used
+    expect(peekPhoneCode(me.id)).toBeNull()
+  })
+
+  it('expires after ten minutes, and a new code replaces the old one', async () => {
+    const me = await signedIn()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      await backend.auth.sendPhoneCode(PHONE)
+      const first = peekPhoneCode(me.id)!
+      vi.setSystemTime(Date.now() + 9 * 60 * 1000)
+      await expect(backend.auth.confirmPhoneCode(PHONE, first)).resolves.toBeUndefined() // still good at nine minutes
+      await backend.auth.sendPhoneCode(PHONE)
+      const second = peekPhoneCode(me.id)!
+      vi.setSystemTime(Date.now() + 10 * 60 * 1000 + 1000)
+      await expect(backend.auth.confirmPhoneCode(PHONE, second)).rejects.toThrow('That code has expired')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('needs someone signed in, keeps each account\'s code apart, and is removed with the account', async () => {
+    const sam = await signedIn()
+    await backend.auth.sendPhoneCode(PHONE)
+    const samsCode = peekPhoneCode(sam.id)!
+    await backend.auth.logout()
+    await expect(backend.auth.sendPhoneCode(PHONE)).rejects.toThrow('Sign in again')
+    await expect(backend.auth.confirmPhoneCode(PHONE, samsCode)).rejects.toThrow('Sign in again')
+    const demo = await backend.auth.login(DEMO_EMAIL, DEMO_PASSWORD)
+    await expect(backend.auth.confirmPhoneCode(PHONE, samsCode)).rejects.toThrow('There is no code waiting') // not Sam's code
+    expect(peekPhoneCode(demo.id)).toBeNull()
+    await backend.auth.logout()
+    await backend.auth.login('sam@example.com', PASSWORD)
+    await backend.auth.deleteAccount(PASSWORD)
+    expect(peekPhoneCode(sam.id)).toBeNull() // nothing of Sam's is left
   })
 })
 

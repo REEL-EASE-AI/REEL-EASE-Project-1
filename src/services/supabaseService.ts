@@ -159,6 +159,27 @@ const auth: AuthService = {
     if (error) throw new ServiceError('Your account could not be deleted right now, and nothing was deleted. Try again in a moment')
     await client().auth.signOut({ scope: 'local' }).catch(() => undefined) // the account is gone, so there is little left to sign out of
   },
+  async sendPhoneCode() {
+    // The code goes to the person's own address through the project's email sign-in code, for an account that already exists.
+    const { data } = await client().auth.getUser()
+    const email = data.user?.email
+    if (!email) throw new ServiceError('Sign in again to confirm your phone number')
+    const { error } = await client().auth.signInWithOtp({ email, options: { shouldCreateUser: false } })
+    if (error) {
+      if (/rate|seconds|too many/i.test(error.message)) throw new ServiceError('Wait a minute before asking for another code')
+      throw new ServiceError('Could not email a code right now, so the number was not saved. Try again in a moment')
+    }
+  },
+  async confirmPhoneCode(_phone, code) {
+    const { data } = await client().auth.getUser()
+    const email = data.user?.email
+    if (!email) throw new ServiceError('Sign in again to confirm your phone number')
+    const { error } = await client().auth.verifyOtp({ email, token: code.trim(), type: 'email' })
+    if (error) {
+      if (/expired|invalid/i.test(error.message)) throw new ServiceError('That code is not right or has expired. Check it, or ask for a new one', 'invalid_code')
+      throw new ServiceError('Could not check the code. Try again')
+    }
+  },
   async changePassword(current, next) {
     const { data } = await client().auth.getUser()
     const email = data.user?.email

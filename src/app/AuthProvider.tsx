@@ -24,6 +24,9 @@ interface AuthState {
   changeEmail(password: string, newEmail: string): Promise<'pending' | 'done'>
   /** Deletes the account for good and signs out. */
   deleteAccount(password: string): Promise<void>
+  /** Emails a code to the person's own address, to confirm the phone number they are adding. */
+  sendPhoneCode(phone: string): Promise<void>
+  confirmPhoneCode(phone: string, code: string): Promise<void>
 }
 
 const Ctx = createContext<AuthState | null>(null)
@@ -66,6 +69,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     changePassword: (current, next) => backend.auth.changePassword(current, next),
     changeEmail: (password, newEmail) => backend.auth.changeEmail(password, newEmail),
     async deleteAccount(password) { await backend.auth.deleteAccount(password); setUser(null) },
+    sendPhoneCode: (phone) => backend.auth.sendPhoneCode(phone),
+    confirmPhoneCode: (phone, code) => backend.auth.confirmPhoneCode(phone, code),
   }), [user, loading, holding])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

@@ -9,15 +9,27 @@ import { Field } from '../../components/ui/Field'
 import { Notice } from '../../components/ui/Notice'
 import { useAction } from '../../hooks/useAction'
 import { AVATAR_ACCEPT, fileToAvatar } from '../../lib/avatarImage'
-import { checkPhone, checkUsername } from '../../lib/validation'
+import { composePhone, defaultCountry, formatPhone, samePhone, splitPhone, type Country } from '../../lib/phone'
+import { checkUsername } from '../../lib/validation'
 import { ChangeEmail } from './ChangeEmail'
 import { CoverPicker } from './CoverPicker'
+import { ConfirmPhoneDialog } from './ConfirmPhoneDialog'
 import { coverById } from './covers'
+import { PhoneField } from './PhoneField'
 
 const NAME_MAX = 80
 const PROVIDER_NAMES: Record<string, string> = { google: 'Google', github: 'GitHub', discord: 'Discord' }
 
-/** Personal information: the cover, the picture, the name, username, email address and phone number, and a way to change them. */
+/** The two parts of a saved phone number as the edit form shows them: the country, and the rest. A number saved before country codes is shown whole. */
+function phoneParts(saved: string | null | undefined): { country: Country; number: string } {
+  const { country, national } = splitPhone(saved ?? '')
+  return { country: country ?? defaultCountry(), number: national }
+}
+
+/**
+ * Personal information: the cover, the picture, the name, username, email address and phone number, and a way to change them.
+ * A new or changed phone number is saved only after the 6-digit code emailed to the account has confirmed it.
+ */
 export function ProfileHeader() {
   const { user, changeEmail } = useAuth()
   const { settings, saveSettings } = useStore()
@@ -30,7 +42,11 @@ export function ProfileHeader() {
   const shownName = savedName || user?.email.split('@')[0] || 'You'
   const [name, setName] = useState(savedName)
   const [username, setUsername] = useState(settings.username ?? '')
-  const [phone, setPhone] = useState(settings.phone ?? '')
+  const [country, setCountry] = useState(() => phoneParts(settings.phone).country)
+  const [number, setNumber] = useState(() => phoneParts(settings.phone).number)
+  const [phoneEdited, setPhoneEdited] = useState(false)
+  const [confirming, setConfirming] = useState<string | null>(null) // the number waiting for its code
+  const [phoneNote, setPhoneNote] = useState<string | null>(null)
   const [errors, setErrors] = useState<{ username?: string; phone?: string }>({})
   const [changingEmail, setChangingEmail] = useState(false)
   const [emailNote, setEmailNote] = useState<string | null>(null)
@@ -63,11 +79,19 @@ export function ProfileHeader() {
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     const u = checkUsername(username)
-    const p = checkPhone(phone)
-    setErrors({ username: u.error, phone: p.error })
-    if (!u.ok || !p.ok) return
-    const ok = await save.run(async () => { await saveSettings({ display_name: name.trim() || null, username: u.value || null, phone: p.value || null }); return true })
-    if (ok) setEditing(false)
+    const p = phoneEdited ? composePhone(country, number) : null
+    setErrors({ username: u.error, phone: p && !p.ok ? p.error : undefined })
+    if (!u.ok || (p && !p.ok)) return
+    // The name and username are saved now. A number that was emptied goes now too; one that was added or changed waits for its code.
+    const phone = p?.ok ? p.value : null
+    const needsCode = !!phone && !samePhone(phone, settings.phone)
+    const ok = await save.run(async () => {
+      await saveSettings({ display_name: name.trim() || null, username: u.value || null, ...(p?.ok && !needsCode && !phone ? { phone: null } : {}) })
+      return true
+    })
+    if (!ok) return
+    setEditing(false)
+    if (needsCode) setConfirming(phone)
   }
 
   return (
@@ -108,12 +132,12 @@ export function ProfileHeader() {
               {settings.username && <p className="inline-flex items-center gap-1 text-[13px] text-ink2"><AtSign size={13} strokeWidth={1.5} aria-hidden="true" />{settings.username}</p>}
               <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-ink2">
                 <span className="inline-flex min-w-0 items-center gap-1.5"><Mail size={14} strokeWidth={1.5} aria-hidden="true" className="shrink-0" /><span className="truncate">{user?.email}</span></span>
-                {settings.phone && <span className="inline-flex items-center gap-1.5"><Phone size={14} strokeWidth={1.5} aria-hidden="true" />{settings.phone}</span>}
+                {settings.phone && <span className="inline-flex items-center gap-1.5"><Phone size={14} strokeWidth={1.5} aria-hidden="true" />{formatPhone(settings.phone)}</span>}
                 {since && <span className="inline-flex items-center gap-1.5"><CalendarDays size={14} strokeWidth={1.5} aria-hidden="true" />Member since {since}</span>}
               </p>
             </div>
           </div>
-          <Button variant="secondary" size="sm" onClick={() => { setName(savedName); setUsername(settings.username ?? ''); setPhone(settings.phone ?? ''); setErrors({}); save.clear(); photo.clear(); setEmailNote(null); setEditing(true) }} className="mt-3">
+          <Button variant="secondary" size="sm" onClick={() => { setName(savedName); setUsername(settings.username ?? ''); const parts = phoneParts(settings.phone); setCountry(parts.country); setNumber(parts.number); setPhoneEdited(false); setErrors({}); save.clear(); photo.clear(); setEmailNote(null); setPhoneNote(null); setEditing(true) }} className="mt-3">
             <Pencil size={14} strokeWidth={1.5} aria-hidden="true" />Edit profile
           </Button>
         </div>
@@ -121,9 +145,15 @@ export function ProfileHeader() {
         {photo.error && <div className="mt-3"><Notice tone="error">{photo.error}</Notice></div>}
         {photoNote && <p role="status" className="mt-3 text-[13px] text-accent">{photoNote}</p>}
         {emailNote && <p role="status" className="mt-3 text-[13px] text-accent">{emailNote}</p>}
+        {phoneNote && <p role="status" className="mt-3 text-[13px] text-accent">{phoneNote}</p>}
       </div>
 
       {choosingCover && <CoverPicker onClose={closeCover} />}
+
+      {confirming && (
+        <ConfirmPhoneDialog phone={confirming} onClose={() => setConfirming(null)}
+          onDone={() => { setConfirming(null); setPhoneNote('Phone number confirmed and saved') }} />
+      )}
 
       {changingEmail && (
         <ChangeEmail current={user?.email ?? ''} change={changeEmail} onClose={() => setChangingEmail(false)}
@@ -147,8 +177,8 @@ export function ProfileHeader() {
                   hint={outside ? `You sign in with ${outside}, so ${outside} holds your email address.` : undefined} />
                 {!outside && <Button variant="secondary" size="sm" className="mt-2" onClick={() => { setEditing(false); setChangingEmail(true) }}>Change email</Button>}
               </div>
-              <Field label="Phone number" value={phone} maxLength={30} inputMode="tel" error={errors.phone} placeholder="Add a number"
-                onChange={(e) => setPhone(e.target.value)} />
+              <PhoneField country={country} number={number} error={errors.phone}
+                onChange={(c, n) => { setCountry(c); setNumber(n); setPhoneEdited(true) }} />
               {save.error && <Notice tone="error">{save.error}</Notice>}
             </div>
           </Dialog>
