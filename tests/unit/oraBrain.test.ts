@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { BrainError, BUDGET_MS, HEDGE_MS, SYSTEM, budgetFrom, buildProposal, checkKeys, buildSnapshot, buildUi, claimsDone, converse, forgetRefusals, localTime, pickProviders, recordedReply, type Lookup, type Provider } from '../../supabase/functions/_shared/brain'
+import { BrainError, BUDGET_MS, HEDGE_MS, SYSTEM, TOOLS, budgetFrom, buildProposal, checkKeys, buildSnapshot, buildUi, claimsDone, converse, forgetRefusals, isRecorded, localTime, pickProviders, recordedReply, type Lookup, type Provider } from '../../supabase/functions/_shared/brain'
+import { MEMORY_TOOLS } from '../../supabase/functions/_shared/ora'
 
 /**
  * The model side of Taskflo AI (ORA), run against stand-ins for the three providers' servers. Each stand-in answers in that
@@ -197,7 +198,7 @@ describe('answering in fewer calls', () => {
     script = [proposeCall(null), reply({ choices: [{ message: { content: 'never asked for' } }] })]
     const named = async () => 'Change recorded: Add 1 task. The app makes it right after your reply, and the user can undo it for 30 seconds.'
     const out = await converse({ providers: [provider('openai')], system: 's', history, runTool: named, fetchImpl: stand })
-    expect(out.reply).toBe('Done: Add 1 task. Say "undo" within 30 seconds to take it back.')
+    expect(out.reply).toBe('Done: Add 1 task.')
     expect(sent).toHaveLength(1)
   })
 
@@ -315,10 +316,10 @@ describe('a reply that says something was done when nothing was', () => {
 describe('what is told when the model wrote no words with its changes', () => {
   const recordedAs = (what: string) => `Change recorded: ${what}. The app makes it right after your reply, and the user can undo it for 30 seconds.`
 
-  it('lists what was recorded and says how to take it back', () => {
-    expect(recordedReply([recordedAs('Add 3 tasks')])).toBe('Done: Add 3 tasks. Say "undo" within 30 seconds to take it back.')
-    expect(recordedReply([recordedAs('Create the list “Errands”'), recordedAs('Add 2 tasks')])).toBe('Done: Create the list “Errands”; Add 2 tasks. Say "undo" within 30 seconds to take it back.')
-    expect(recordedReply([recordedAs('Call Dr. Smith.')])).toBe('Done: Call Dr. Smith. Say "undo" within 30 seconds to take it back.')
+  it('lists what was recorded, and says nothing about how long it can be taken back', () => {
+    expect(recordedReply([recordedAs('Add 3 tasks')])).toBe('Done: Add 3 tasks.')
+    expect(recordedReply([recordedAs('Create the list “Errands”'), recordedAs('Add 2 tasks')])).toBe('Done: Create the list “Errands”; Add 2 tasks.')
+    expect(recordedReply([recordedAs('Call Dr. Smith.')])).toBe('Done: Call Dr. Smith.')
   })
 
   it('says only what happened for a page or a light and dark switch, with nothing to undo', () => {
@@ -327,15 +328,15 @@ describe('what is told when the model wrote no words with its changes', () => {
   })
 
   it('combines the two, and still says Done when a change carries no description', () => {
-    expect(recordedReply([recordedAs('Add 1 task'), 'Opening Settings for the user.'])).toBe('Done: Add 1 task. Opening Settings. Say "undo" within 30 seconds to take it back.')
-    expect(recordedReply(['Change recorded. The app makes it right after your reply, and the user can undo it for 30 seconds.'])).toBe('Done. Say "undo" within 30 seconds to take it back.')
+    expect(recordedReply([recordedAs('Add 1 task'), 'Opening Settings for the user.'])).toBe('Done: Add 1 task. Opening Settings.')
+    expect(recordedReply(['Change recorded. The app makes it right after your reply, and the user can undo it for 30 seconds.'])).toBe('Done.')
   })
 
   it('is what the real proposal tools tell the model, so it is the same text the person sees on the cards', async () => {
     const look: Lookup = { task: async () => null, hasList: async () => true, firstList: async () => ID(9), listName: async () => 'Home', scheduleItem: async () => null, reminder: async () => null }
     const built = await buildProposal('propose_create_tasks', { tasks: [{ text: 'Buy milk' }, { text: 'Call Sam' }] }, look)
     expect(built).toMatchObject({ ok: true, summary: 'Add 2 tasks' })
-    expect(recordedReply([(built as { reply: string }).reply])).toBe('Done: Add 2 tasks. Say "undo" within 30 seconds to take it back.')
+    expect(recordedReply([(built as { reply: string }).reply])).toBe('Done: Add 2 tasks.')
   })
 })
 
@@ -590,6 +591,91 @@ describe('checking the keys before the first message', () => {
     ])
     expect(lists.map((l) => Object.keys(l.headers).sort())).toEqual([['x-goog-api-key'], ['anthropic-version', 'x-api-key'], ['authorization']])
     expect(lists.some((l) => l.url.includes('SECRET'))).toBe(false)
+  })
+})
+
+describe('what it is told about being with the person', () => {
+  const prompt = SYSTEM('2026-12-18T12:00:00Z', 'UTC', '09:00', '17:00', [], 'SNAPSHOT', 'Ada')
+
+  it('is a close friend who runs their day: answers first, mirrors them, and does not bring up what they did not ask about', () => {
+    expect(prompt).toMatch(/close friend/)
+    expect(prompt).toMatch(/answer first/)
+    expect(prompt).toMatch(/Talk the way they talk/)
+    expect(prompt).toMatch(/Never bring up what they did not ask about/)
+    expect(prompt).toMatch(/Their tone and length preferences at the end come first/)
+  })
+
+  it('asks one short natural question back only when they are just chatting, never "Anything else?", and needs no tool to chat', () => {
+    expect(prompt).toMatch(/one short, natural question back/)
+    expect(prompt).toMatch(/never "Anything else\?"/)
+    expect(prompt).toMatch(/Chatting needs no tool/)
+  })
+
+  it('is honest about what it knows: only their words, what is listed about them, their data and this conversation, and no life of its own', () => {
+    expect(prompt).toMatch(/only their words, not their voice/)
+    expect(prompt).toMatch(/That is all you know/)
+    expect(prompt).toMatch(/claim no body, past or experiences of your own/)
+    expect(prompt).not.toMatch(/remember everything/)
+  })
+
+  it('keeps the brand form, and nothing that belongs only to a spoken answer', () => {
+    expect(prompt).toContain('Taskflo AI (ORA)')
+    expect(prompt.replaceAll('Taskflo AI (ORA)', '')).not.toMatch(/\bORA\b/)
+    expect(prompt).not.toMatch(/read out loud/)
+  })
+})
+
+describe('keeping and dropping notes about the person', () => {
+  it('counts the two tools as recorded, so a turn that only learned ends after one call, and says what was kept', async () => {
+    expect(isRecorded('Remembering for the user: "Prefers mornings".')).toBe(true)
+    expect(isRecorded('Forgetting for the user: "Prefers mornings".')).toBe(true)
+    expect(isRecorded('Error: nothing was kept. too short')).toBe(false)
+    script = [reply({ candidates: [{ content: { parts: [{ functionCall: { name: 'remember', args: { facts: ['Prefers mornings'] }, id: 'r1' } }] } }] })]
+    const out = await converse({ providers: [provider('gemini')], system: 's', history, tools: [...TOOLS, ...MEMORY_TOOLS], runTool: async () => 'Remembering for the user: "Prefers mornings".', fetchImpl: stand })
+    expect(out.reply).toBe('Noted: Prefers mornings.')
+    expect(sent).toHaveLength(1)
+  })
+
+  it('writes what was dropped in a few words when the model wrote none', () => {
+    expect(recordedReply(['Remembering for the user: "Prefers mornings"; "Runs on Tuesdays". Not kept: "x" (too short).'])).toBe('Noted: Prefers mornings; Runs on Tuesdays.')
+    expect(recordedReply(['Forgetting for the user: "Prefers mornings".'])).toBe('Forgot: Prefers mornings.')
+  })
+
+  it('does not take a refused note for a kept one', () => {
+    expect(isRecorded('Error: learning is switched off in the user\'s settings')).toBe(false)
+  })
+
+  it('offers exactly the tools it is given, and the usual ones when it is given none', async () => {
+    const asked = async (tools?: typeof TOOLS) => {
+      sent = []
+      script = [reply({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] })]
+      await converse({ providers: [provider('gemini')], system: 's', history, ...(tools ? { tools } : {}), runTool: run, fetchImpl: stand })
+      return sent[0]!.body.tools[0].functionDeclarations.map((t: any) => t.name as string)
+    }
+    expect(await asked([...TOOLS, ...MEMORY_TOOLS])).toEqual(expect.arrayContaining(['remember', 'forget', 'propose_create_tasks']))
+    const usual = await asked()
+    expect(usual).toContain('propose_create_tasks')
+    expect(usual).not.toContain('remember')
+    expect(TOOLS.map((t) => t.name)).not.toContain('remember')
+    expect(await asked([TOOLS[0]!])).toEqual([TOOLS[0]!.name])
+  })
+
+  it('does not let the model say it will remember something it never kept', async () => {
+    const say = (text: string) => reply({ choices: [{ message: { content: text } }] })
+    script = [say("I'll remember that."), say("Sure, I'll remember that.")]
+    const out = await converse({ providers: [provider('openai')], system: 's', history, runTool: async () => 'Remembering for the user: "x".', fetchImpl: stand })
+    expect(out.reply).toMatch(/nothing has been changed/)
+    expect(sent).toHaveLength(2)
+    sent = []
+    script = [reply({ choices: [{ message: { content: "Noted, I'll remember that.", tool_calls: [{ id: 'm', type: 'function', function: { name: 'remember', arguments: '{"facts":["Prefers mornings"]}' } }] } }] })]
+    const kept = await converse({ providers: [provider('openai')], system: 's', history, tools: [...TOOLS, ...MEMORY_TOOLS], runTool: async () => 'Remembering for the user: "Prefers mornings".', fetchImpl: stand })
+    expect(kept.reply).toBe("Noted, I'll remember that.")
+    expect(sent).toHaveLength(1)
+  })
+
+  it('knows the new ways of claiming it kept something, and still not a plain question or a promise to add', () => {
+    for (const said of ["I've remembered that.", "I've noted that.", "I'll remember that.", 'I will make a note of that.', 'I saved it.']) expect(claimsDone(said), said).toBe(true)
+    for (const said of ['Do you want me to remember it?', 'I will add it now.', 'You have completed three tasks.', 'It is noted in your schedule.']) expect(claimsDone(said), said).toBe(false)
   })
 })
 

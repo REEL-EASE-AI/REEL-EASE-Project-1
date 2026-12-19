@@ -5,7 +5,7 @@ import { useDemo, type Stage } from './engine'
 import { AppBar, BLUE_BUTTON, Box, Caret, DemoWindow, SideRail } from './frame'
 
 // Four scenes, one for each place in the app. What is drawn is the app's own: its labels, its demo lists and tasks, and the words
-// Taskflo AI (ORA) really uses ("Done", "Say undo within 30 seconds to take it back", "Ok, I’ve undone that."). Each scene is a
+// Taskflo AI (ORA) really uses ("Done", "Ok, I’ve undone that."). Each scene is a
 // picture that plays itself; it does nothing, and nothing in it can be clicked.
 
 export interface SceneProps {
@@ -295,7 +295,6 @@ function Chat({ s, compact }: { s: OraState; compact: boolean }) {
               </ul>
             </div>
           )}
-          {s.stage === 2 && <p className="animate-rise text-[12px] leading-5 text-ink2">Say undo within 30 seconds to take it back.</p>}
           {s.stage >= 3 && <p className="ml-auto max-w-[88%] rounded-[18px] bg-raised px-3.5 py-2 text-[13px]">undo</p>}
           {undone && <p className="animate-rise text-[13px] leading-5 text-ink2">Ok, I’ve undone that. Anything else?</p>}
           {thinking && <p className="flex gap-1 py-1" aria-hidden="true">{[0, 1, 2].map((i) => <span key={i} className="h-1.5 w-1.5 animate-pulse rounded-full bg-ink3" style={{ animationDelay: `${i * 160}ms` }} />)}</p>}

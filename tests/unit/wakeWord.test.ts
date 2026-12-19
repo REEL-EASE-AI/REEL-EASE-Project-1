@@ -1,4 +1,4 @@
-import { afterName, heardAnyName, heardName, MIN_WAKE_LENGTH, WAKE_NAMES } from '../../src/lib/wakeWord'
+import { heardAnyName, heardName, MIN_WAKE_LENGTH, requestFrom, WAKE_NAMES } from '../../src/lib/wakeWord'
 
 describe('hearing the twin say its name', () => {
   it('finds the name however the speech recogniser spaces it', () => {
@@ -71,26 +71,54 @@ describe('hearing ORA', () => {
   })
 })
 
-describe('what is said after the name', () => {
+describe('being called by name, and what was asked', () => {
+  const ask = (text: string) => requestFrom(text, WAKE_NAMES)
+
   it('gives the request that follows the name, without the name or the punctuation after it', () => {
-    expect(afterName('Ora, what is on today?', WAKE_NAMES)).toBe('what is on today?')
-    expect(afterName('hey ora remind me to call mum at five', WAKE_NAMES)).toBe('remind me to call mum at five')
-    expect(afterName('Aura: add milk to my shopping list', WAKE_NAMES)).toBe('add milk to my shopping list')
+    expect(ask('Ora, what is on today?')?.request).toBe('what is on today?')
+    expect(ask('hey ora remind me to call mum at five')?.request).toBe('remind me to call mum at five')
+    expect(ask('Aura: add milk to my shopping list')?.request).toBe('add milk to my shopping list')
   })
 
-  it('is an empty string when only the name was said, and null when the name was not said', () => {
-    expect(afterName('ora', WAKE_NAMES)).toBe('')
-    expect(afterName('hey ora!', WAKE_NAMES)).toBe('')
-    expect(afterName('what is on today', WAKE_NAMES)).toBeNull()
-    expect(afterName('', WAKE_NAMES)).toBeNull()
+  it('gives the request that comes before the name when the name ends the sentence', () => {
+    expect(ask('what is on today, Aura')?.request).toBe('what is on today')
+    expect(ask('add milk to my shopping list ora please')?.request).toBe('add milk to my shopping list')
+  })
+
+  it('is an empty request when only the name was said, with or without a greeting, and says which greeting', () => {
+    expect(ask('ora')).toEqual({ request: '', greeting: '' })
+    expect(ask('hey ora!')).toEqual({ request: '', greeting: 'hey' })
+    expect(ask('hi ora')).toEqual({ request: '', greeting: 'hi' })
+    expect(ask('Hello Aura')).toEqual({ request: '', greeting: 'hello' })
+    expect(ask('ora hello')).toEqual({ request: '', greeting: 'hello' })
+    expect(ask('ora please')).toEqual({ request: '', greeting: '' })
+    expect(ask('ora ora')).toEqual({ request: '', greeting: '' })
+    expect(ask('ok hi ora')?.request).toBe('')
+  })
+
+  it('leaves a greeting or "please" out of the request that follows', () => {
+    expect(ask('hi ora please add milk')?.request).toBe('add milk')
+    expect(ask('ora hello what is on today')).toEqual({ request: 'what is on today', greeting: 'hello' })
+  })
+
+  it('is null when the name was not said, or only said in the middle of a sentence', () => {
+    expect(ask('what is on today')).toBeNull()
+    expect(ask('')).toBeNull()
+    expect(ask('I love the aura of this place')).toBeNull()
+    expect(ask('can you tell me ora what is on today')).toBeNull()
   })
 
   it('does not take a word that only contains the name for the name', () => {
-    expect(afterName('the aurora over the hills', WAKE_NAMES)).toBeNull()
-    expect(afterName('open the oral exam notes', WAKE_NAMES)).toBeNull()
+    expect(ask('the aurora over the hills')).toBeNull()
+    expect(ask('open the oral exam notes')).toBeNull()
   })
 
-  it('uses the first time the name is said', () => {
-    expect(afterName('ora tell ora something', WAKE_NAMES)).toBe('tell ora something')
+  it('uses the first time the name is said, and keeps a later name as part of the request', () => {
+    expect(ask('ora tell ora something')?.request).toBe('tell ora something')
+  })
+
+  it('keeps thanks and goodbye as the request, for the caller to see that the person is done', () => {
+    expect(ask('thank you ora')?.request).toBe('thank you')
+    expect(ask('bye ora')?.request).toBe('bye')
   })
 })

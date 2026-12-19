@@ -36,7 +36,7 @@ export function OraSettingsPage() {
   const [saved, setSaved] = useState(false)
   const nav = useRef<HTMLElement>(null)
 
-  const save = useCallback(async (patch: Partial<OraAccount>) => {
+  const save = useCallback(async (patch: Partial<OraAccount> | ((current: OraAccount) => Partial<OraAccount>)) => {
     setPending((n) => n + 1)
     setError(null)
     try {

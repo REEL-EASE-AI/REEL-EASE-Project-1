@@ -1,9 +1,9 @@
 import type { AiAction, ChatMessage, Snapshot } from '../types'
-import type { AssistantReply, AssistantService } from './types'
+import type { AssistantReply, AssistantService, SendOptions } from './types'
 import { ServiceError } from './types'
 import { activeZone } from '../lib/dates'
 import type { UiAction } from '../../supabase/functions/_shared/brain'
-import { firstName } from '../../supabase/functions/_shared/ora'
+import { firstName, isLearned } from '../../supabase/functions/_shared/ora'
 
 interface ProposalStore { add(a: AiAction): void }
 
@@ -36,9 +36,9 @@ export function withDemoModel(basic: AssistantService, store: ProposalStore, fet
       service.describe = live ? AI_DESCRIBE : basic.describe
       return service.kind
     },
-    async send(history: ChatMessage[], snap: Snapshot): Promise<AssistantReply> {
+    async send(history: ChatMessage[], snap: Snapshot, opts?: SendOptions): Promise<AssistantReply> {
       if (!live) await service.detect!()
-      if (!live) return basic.send(history, snap)
+      if (!live) return basic.send(history, snap, opts)
       let res: Response
       try {
         res = await fetchImpl('/api/ora/chat', {
@@ -53,6 +53,7 @@ export function withDemoModel(basic: AssistantService, store: ProposalStore, fet
             day_start: snap.settings.day_start,
             day_end: snap.settings.day_end,
             name: firstName(snap.settings.display_name), // only the first word: enough to be addressed by, never the email
+            ...(opts?.spoken ? { spoken: true } : {}), // only said when true: a typed message is sent exactly as before
             snapshot: { lists: snap.lists, tasks: snap.tasks, schedule: snap.schedule, reminders: snap.reminders },
           }),
         })
@@ -65,12 +66,12 @@ export function withDemoModel(basic: AssistantService, store: ProposalStore, fet
         live = false
         service.kind = basic.kind
         service.describe = basic.describe
-        return basic.send(history, snap)
+        return basic.send(history, snap, opts)
       }
       if (!res.ok) throw new ServiceError(typeof body.error === 'string' && body.error ? body.error : 'The assistant could not be reached. Try again in a moment')
       const proposals = (Array.isArray(body.proposals) ? body.proposals : []) as AiAction[]
       for (const a of proposals) store.add(a)
-      const ui = (Array.isArray(body.ui) ? body.ui : []).filter((u): u is UiAction => Boolean(u) && typeof u === 'object' && ((u as UiAction).type === 'navigate' || (u as UiAction).type === 'theme'))
+      const ui = (Array.isArray(body.ui) ? body.ui : []).filter((u): u is UiAction => Boolean(u) && typeof u === 'object' && ((u as UiAction).type === 'navigate' || (u as UiAction).type === 'theme' || isLearned(u)))
       return { reply: typeof body.reply === 'string' ? body.reply : '', proposals, ui }
     },
     apply: (id, snap) => basic.apply(id, snap),

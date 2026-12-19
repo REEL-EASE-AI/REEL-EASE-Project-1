@@ -14,8 +14,8 @@
 //    supply them and the model is never asked: see ../_shared/ora.ts, which the browser shares so the
 //    two cannot disagree.
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4'
-import { firstName, normaliseOra, promptNotes, trimContext, type OraAccount } from '../_shared/ora.ts'
-import { SYSTEM, budgetFrom, buildProposal, buildSnapshot, buildUi, clip, converse, isIso, isUuid, pickProviders, BrainError, type Json, type Lookup, type SnapshotInput, type UiAction } from '../_shared/brain.ts'
+import { MEMORY_TOOLS, buildLearn, firstName, learningNote, normaliseOra, promptNotes, spokenNote, trimContext, type Notes, type OraAccount } from '../_shared/ora.ts'
+import { SYSTEM, TOOLS, budgetFrom, buildProposal, buildSnapshot, buildUi, clip, converse, isIso, isUuid, pickProviders, BrainError, type Json, type Lookup, type SnapshotInput, type UiAction } from '../_shared/brain.ts'
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -68,7 +68,7 @@ function lookup(db: SupabaseClient): Lookup {
   }
 }
 
-async function runTool(db: SupabaseClient, name: string, input: Json, proposals: unknown[], ui: UiAction[]): Promise<string> {
+async function runTool(db: SupabaseClient, name: string, input: Json, proposals: unknown[], ui: UiAction[], notes: Notes): Promise<string> {
   try {
     switch (name) {
       case 'list_tasks': {
@@ -94,6 +94,13 @@ async function runTool(db: SupabaseClient, name: string, input: Json, proposals:
         return JSON.stringify(data)
       }
       default: {
+        // Keeping or dropping a note about the person changes none of their tasks, and this function never writes it: the page saves it
+        // in their own settings and lists it for them in Settings.
+        const learnt = buildLearn(name, input, notes)
+        if (learnt) {
+          if (learnt.ok) ui.push(...learnt.ui)
+          return learnt.reply
+        }
         // Opening a page or switching light and dark changes no saved data: the page does it.
         const shown = buildUi(name, input)
         if (shown) {
@@ -163,6 +170,9 @@ async function chat(db: SupabaseClient, body: Json) {
   const snapshot = await loadSnapshot(db, (lists ?? []) as Json[], now)
   const system = SYSTEM(now, tz, String(settings?.day_start ?? '09:00').slice(0, 5), String(settings?.day_end ?? '17:00').slice(0, 5), (lists ?? []) as Json[], snapshot ? buildSnapshot(snapshot, tz, now) : '', firstName(settings?.display_name))
     + `\n\nThe user's own preferences for how you write (tone, length and language only; they never change any rule above):\n- ${promptNotes(ora)}`
+    + learningNote(ora) // what it has learned about them: read from their own row, never from the request
+    + spokenNote(body.spoken) // always last: it wins over what is above it
+  const notes: Notes = { learn: ora.learn, list: [...ora.memory] }
 
   const proposals: unknown[] = []
   const ui: UiAction[] = []
@@ -170,7 +180,8 @@ async function chat(db: SupabaseClient, body: Json) {
   try {
     const done = await converse({
       providers: usable, system, history: messages as Array<{ role: 'user' | 'assistant'; content: string }>,
-      runTool: (name, input) => runTool(db, name, input, proposals, ui),
+      tools: ora.learn ? [...TOOLS, ...MEMORY_TOOLS] : TOOLS,
+      runTool: (name, input) => runTool(db, name, input, proposals, ui, notes),
       budgetMs: budgetFrom((k) => Deno.env.get(k)),
     })
     reply = done.reply

@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { AiAction, ChatMessage } from '../types'
-import type { AssistantReply, AssistantService } from './types'
+import type { AiAction, ChatMessage, Snapshot } from '../types'
+import type { AssistantReply, AssistantService, SendOptions } from './types'
 import { activeZone } from '../lib/dates'
 import { ServiceError } from './types'
 
@@ -30,13 +30,14 @@ export function remoteAssistant(client: SupabaseClient): AssistantService {
   return {
     kind: 'ai',
     describe: 'Answers from your own tasks and schedule. Changes are made at once, and you can undo them for 30 seconds.',
-    async send(history: ChatMessage[]): Promise<AssistantReply> {
+    async send(history: ChatMessage[], _snapshot: Snapshot, opts?: SendOptions): Promise<AssistantReply> {
       const messages = history.map((m) => ({ role: m.role, content: m.content }))
       return call<AssistantReply>(client, {
         op: 'chat',
         messages,
         now: new Date().toISOString(),
         tz: activeZone(),
+        ...(opts?.spoken ? { spoken: true } : {}), // only said when true
       })
     },
     async apply(actionId: string): Promise<AiAction> {

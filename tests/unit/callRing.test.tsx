@@ -370,6 +370,43 @@ describe('the ring after the twin is called', () => {
 // ---------------------------------------------------------------------------------------------------------------------
 // The picture: a plain ring, and a waving one
 // ---------------------------------------------------------------------------------------------------------------------
+describe('holding the ring while it waits for a request', () => {
+  it('stays out past the usual three seconds while held, then goes a few seconds after it is let go', async () => {
+    await mount()
+    await call()
+    act(() => api.hold(true))
+    await tick(CALL_SILENCE_MS + 6000)
+    expect(state()).toBe('calm') // nobody has talked for nine seconds, and it is still out
+    act(() => api.hold(false))
+    await tick(CALL_SILENCE_MS - 500)
+    expect(state()).toBe('calm') // the usual count starts when it is let go
+    await tick(700)
+    expect(state()).toBe('off')
+  })
+
+  it('is ended at once by stop even while held, and a later call is not held on to', async () => {
+    await mount()
+    await call()
+    act(() => api.hold(true))
+    act(() => api.stop())
+    expect(state()).toBe('off')
+    await call()
+    await tick(CALL_SILENCE_MS + 500)
+    expect(state()).toBe('off')
+  })
+
+  it('still waves for a voice while held, and goes back to the plain ring when it stops', async () => {
+    await mount()
+    await call()
+    act(() => api.hold(true))
+    await tick(1000)
+    expect(state()).toBe('calm')
+    room = 'talk'
+    await tick(300)
+    expect(state()).toBe('voice')
+  })
+})
+
 describe('the outline', () => {
   const C = CALL_RING_BOX / 2
   let frameCallbacks: FrameRequestCallback[] = []

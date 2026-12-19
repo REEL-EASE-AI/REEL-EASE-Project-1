@@ -90,6 +90,24 @@ describe('sending a message', () => {
     expect(JSON.stringify(body)).not.toContain('display_name')
   })
 
+  it('says the answer will be read out loud only when it will be, and leaves the key out otherwise', async () => {
+    answers['/api/ora/status'] = () => jsonRes(200, { configured: true })
+    answers['/api/ora/chat'] = () => jsonRes(200, { reply: 'Hi.', proposals: [] })
+    const a = withDemoModel(basic(), { add: vi.fn() }, fetchImpl)
+    await a.send(history, snap, { spoken: true })
+    expect(JSON.parse(calls.filter((c) => c.url === '/api/ora/chat').at(-1)!.init!.body!).spoken).toBe(true)
+    await a.send(history, snap, { spoken: false })
+    expect(JSON.parse(calls.filter((c) => c.url === '/api/ora/chat').at(-1)!.init!.body!)).not.toHaveProperty('spoken')
+    await a.send(history, snap)
+    expect(JSON.parse(calls.filter((c) => c.url === '/api/ora/chat').at(-1)!.init!.body!)).not.toHaveProperty('spoken')
+  })
+
+  it('hands the same to the basic helper when no model answers', async () => {
+    const b = basic()
+    await withDemoModel(b, { add: vi.fn() }, fetchImpl).send(history, snap, { spoken: true }) // not configured: no answers set
+    expect(b.send).toHaveBeenCalledWith(history, snap, { spoken: true })
+  })
+
   it('records what the model asks to change in the same log as any other change, for the chat to make', async () => {
     answers['/api/ora/status'] = () => jsonRes(200, { configured: true })
     answers['/api/ora/chat'] = () => jsonRes(200, { reply: "I've proposed it.", proposals: [proposal] })
@@ -97,6 +115,24 @@ describe('sending a message', () => {
     const out = await withDemoModel(basic(), store, fetchImpl).send(history, snap)
     expect(out).toEqual({ reply: "I've proposed it.", proposals: [proposal], ui: [] })
     expect(store.add).toHaveBeenCalledWith(proposal)
+  })
+
+  it('lets a note to keep or drop through, and nothing else the page does not know', async () => {
+    answers['/api/ora/status'] = () => jsonRes(200, { configured: true })
+    const learned = [{ type: 'remember', id: 'abc123', text: 'Prefers mornings' }, { type: 'forget', id: 'def456' }]
+    answers['/api/ora/chat'] = () => jsonRes(200, { reply: 'Noted.', proposals: [], ui: [...learned, { type: 'delete_everything' }, { type: 'remember', id: 5 }, 'x', null, { type: 'theme', value: 'dark' }] })
+    const out = await withDemoModel(basic(), { add: vi.fn() }, fetchImpl).send(history, snap)
+    expect(out.ui).toEqual([...learned, { type: 'theme', value: 'dark' }])
+  })
+
+  it('sends the person\'s own notes inside their settings, and no new field', async () => {
+    answers['/api/ora/status'] = () => jsonRes(200, { configured: true })
+    answers['/api/ora/chat'] = () => jsonRes(200, { reply: 'ok', proposals: [] })
+    const withNotes = { ...snap, settings: { ...snap.settings, ora: { learn: true, memory: ['Prefers mornings'] } } } as unknown as Snapshot
+    await withDemoModel(basic(), { add: vi.fn() }, fetchImpl).send(history, withNotes)
+    const body = JSON.parse(calls.filter((c) => c.url === '/api/ora/chat').at(-1)!.init!.body!)
+    expect(body.ora).toEqual({ learn: true, memory: ['Prefers mornings'] })
+    expect(Object.keys(body).sort()).toEqual(['day_end', 'day_start', 'messages', 'name', 'now', 'ora', 'snapshot', 'tz'])
   })
 
   it('shows what went wrong rather than quietly using the basic helper, so a real failure is not hidden', async () => {

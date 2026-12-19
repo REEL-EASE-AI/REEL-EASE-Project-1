@@ -40,7 +40,7 @@ export function useWakeLive(): WakeLive {
     : heldBack === 'microphone' ? 'Not listening: the microphone is switched off for this device (Taskflo AI (ORA) settings, Voice & listening).'
       : status === 'starting' ? 'Waiting for the microphone. If your browser asks, choose Allow.'
         : status === 'listening' ? `Listening. Say ${TWIN.name}.`
-          : status === 'paused' ? 'Paused while the chat is open or this tab is in the background.'
+          : status === 'paused' ? 'Paused while the chat is open, this tab is in the background, or Taskflo AI (ORA) is speaking.'
             : null
   const note = !canListen ? 'This browser cannot listen for speech. Chrome or Edge can.'
     : status === 'blocked' && !wakeOn ? 'The microphone is blocked. Allow it for this site in your browser, then turn this on again.'

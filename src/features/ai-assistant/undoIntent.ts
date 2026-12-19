@@ -8,10 +8,12 @@
 const LEAD = '(?:(?:ok|okay|no|nope|oh|wait|hold on|hey|hmm|uh|um|actually|sorry|please|yes)\\s+)*'
 const TAIL = '(?:\\s+(?:please|thanks|thank you))?'
 const THAT = '(?:that|it|this|all that|everything|those|those changes?|the change|the last (?:change|one|thing)|what you (?:just )?did)'
+/** For the words that also mean "drop a note I told you": there "everything" and "all that" are about what it knows, not about a change. */
+const THIS_ONE = '(?:that|it|this|those|those changes?|the change|the last (?:change|one|thing)|what you (?:just )?did)'
 
 const BODIES = [
   `(?:undo|revert|reverse)(?:\\s+${THAT})?`,
-  `(?:cancel|scrap|discard|forget|ignore)\\s+${THAT}`,
+  `(?:cancel|scrap|discard|forget|ignore)\\s+${THIS_ONE}`,
   `take\\s+${THAT}\\s+back`,
   `put\\s+${THAT}\\s+back(?:\\s+(?:the way it was|as it was))?`,
   `(?:never\\s?mind|nevermind)(?:\\s+(?:that|it))?`,
@@ -25,12 +27,20 @@ const BODIES = [
 
 const ASKS = new RegExp(`^${LEAD}(?:${BODIES.join('|')})${TAIL}$`)
 
+const plain = (text: string) => text
+  .toLowerCase()
+  .replace(/[\u2018\u2019]/g, "'")
+  .replace(/[^\p{L}\p{N}\s']/gu, ' ')
+  .replace(/\s+/g, ' ')
+  .trim()
+
 export function asksToUndo(text: string): boolean {
-  const t = text
-    .toLowerCase()
-    .replace(/[\u2018\u2019]/g, "'")
-    .replace(/[^\p{L}\p{N}\s']/gu, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
+  const t = plain(text)
   return t.length > 0 && t.length <= 70 && ASKS.test(t)
+}
+
+const FORGETS = new RegExp(`^${LEAD}(?:forget|ignore)\\b`)
+/** Whether it starts with "forget" or "ignore": with notes about the person kept, that may be about them and not about a change, so it is not answered here once the 30 seconds are over. */
+export function asksToForget(text: string): boolean {
+  return FORGETS.test(plain(text))
 }

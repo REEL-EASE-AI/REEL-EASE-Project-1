@@ -99,8 +99,14 @@ export interface DataService {
 export interface AssistantReply {
   reply: string
   proposals: AiAction[]
-  /** Things for the page to do now: open a page, switch light or dark. They change no saved data, so there is nothing to undo. */
+  /** Things for the page to do now: open a page, switch light or dark (no saved data, so nothing to undo), or keep or drop a note about the person (saved by the page, undoable in the chat for 30 seconds). */
   ui?: UiAction[]
+}
+
+/** How a message reached the assistant. */
+export interface SendOptions {
+  /** The reply will be read out loud to someone who called ORA by voice, so it should be quick to say. */
+  spoken?: boolean
 }
 
 export interface AssistantService {
@@ -112,7 +118,7 @@ export interface AssistantService {
    * key for one). Resolves with the kind, and the object's own `kind` is updated to match.
    */
   detect?(): Promise<'ai' | 'basic'>
-  send(history: ChatMessage[], snapshot: Snapshot): Promise<AssistantReply>
+  send(history: ChatMessage[], snapshot: Snapshot, opts?: SendOptions): Promise<AssistantReply>
   /** Makes a change ORA recorded. Resolves only once the database confirms it. */
   apply(actionId: string, snapshot: Snapshot): Promise<AiAction>
   reject(actionId: string): Promise<AiAction>

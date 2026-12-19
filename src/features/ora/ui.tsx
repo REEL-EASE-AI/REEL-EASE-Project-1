@@ -12,7 +12,7 @@ import type { MicPermission } from './useMic'
 export interface OraCtx {
   account: OraAccount
   /** Saves a change to the account's settings. Resolves true once storage confirmed it; false (and the page shows why) if not. */
-  save(patch: Partial<OraAccount>): Promise<boolean>
+  save(patch: Partial<OraAccount> | ((current: OraAccount) => Partial<OraAccount>)): Promise<boolean>
   device: OraDevice
   setDevice(patch: Partial<OraDevice>): void
 }
@@ -95,7 +95,7 @@ export function SelectRow<T extends string | number>({ label, hint, value, optio
   label: string
   hint?: ReactNode
   value: T
-  options: ReadonlyArray<{ value: T; label: string }>
+  options: ReadonlyArray<{ value: T; label: string; disabled?: boolean }>
   onChange: (next: T) => void
   disabled?: boolean
   note?: ReactNode
@@ -106,7 +106,7 @@ export function SelectRow<T extends string | number>({ label, hint, value, optio
     <Row label={label} hint={hint} note={note}>
       <select aria-label={label} value={String(value)} disabled={disabled} className={sameSize ? SELECT_FIXED : SELECT_CLASS}
         onChange={(e) => { const o = options.find((x) => String(x.value) === e.target.value); if (o) onChange(o.value) }}>
-        {options.map((o) => <option key={String(o.value)} value={String(o.value)}>{o.label}</option>)}
+        {options.map((o) => <option key={String(o.value)} value={String(o.value)} disabled={o.disabled}>{o.label}</option>)}
       </select>
     </Row>
   )

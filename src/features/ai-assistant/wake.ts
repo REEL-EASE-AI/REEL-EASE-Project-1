@@ -1,14 +1,17 @@
-import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { recognizerCtor, type Recognizer } from '../../lib/speech'
-import { afterName, heardAnyName } from '../../lib/wakeWord'
-import { isSpeaking } from '../ora/voice'
+import { requestFrom } from '../../lib/wakeWord'
+import { isSpeaking, lastSpeechEnd, lastSpokenText, speakable } from '../ora/voice'
+import { ECHO_MS, ECHO_SHARE, QUESTION_ECHO_MS, askedQuestion, echoShare, isStopOnly, overItsVoice, plainWords, withoutEcho, worthTaking } from './conversation'
+import { asksToUndo } from './undoIntent'
 
 /**
  * Listening for the twin's name while nobody has opened it. It is OFF until the person turns it on in Settings, one device
  * at a time, because it uses the microphone (and the browser's own speech service, which may be online). Nothing that is
  * heard is kept by Taskflo, and speech is thrown away once it has been compared with the name. The one exception is a request
- * said right after the name ("Aura, what is on today") or in the few seconds after the name was answered: that sentence, as
- * text, is handed on to be answered like a typed message. Audio is never recorded or sent by Taskflo.
+ * said with the name ("Aura, what is on today"), or, while the person is in conversation with it (see conversation.ts), the
+ * sentences they say next: that sentence, as text, is handed on to be answered like a typed message. Audio is never recorded or
+ * sent by Taskflo. In a conversation it keeps listening while ORA speaks, so it can be talked over (see overItsVoice).
  */
 /**
  * `starting` is the time between asking the browser to listen and it saying the microphone is on (a permission prompt may be
@@ -58,20 +61,28 @@ export const useWakeStatus = () => useSyncExternalStore(subscribe, () => status)
 
 /** How many guesses the recogniser is asked for at each phrase. With music or noise about, the name is often the second guess. */
 const ALTERNATIVES = 3
-/** Did any one of the recogniser's guesses, taken as a whole, contain the name? Each guess is read on its own, so words from different guesses are never joined. */
-function heardInAnyGuess(e: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }>> }, names: readonly string[]): boolean {
+/** The recogniser's guesses at what it just heard, best first: each guess is every new result read at that rank, so words from different guesses are never joined. */
+function guessTexts(e: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }>> }): string[] {
   let guesses = 1
   for (let i = e.resultIndex; i < e.results.length; i++) guesses = Math.max(guesses, e.results[i]!.length)
-  for (let g = 0; g < guesses; g++) {
+  return Array.from({ length: guesses }, (_, g) => {
     let text = ''
     for (let i = e.resultIndex; i < e.results.length; i++) text += ` ${(e.results[i]![g] ?? e.results[i]![0]!).transcript}`
-    if (heardAnyName(text, names)) return true
-  }
-  return false
+    return text.trim()
+  })
 }
+
+/** Did any one of the guesses, taken as a whole, call the twin by name? */
+const heardInAnyGuess = (texts: readonly string[], names: readonly string[]) => texts.some((t) => requestFrom(t, names))
+
+/** Talking over it by sound alone (no stop word, no name) is believed only this often: more cuts than this in the window and it is taken to be its own voice. */
+const LOOP_CUTS = 3
+const LOOP_WINDOW_MS = 20_000
 
 /** After it hears the name once, it does not react again for this long (the same words arrive several times as they are recognised). */
 const COOLDOWN_MS = 4000
+/** A sentence that ends this soon after it was cut off began over its voice. */
+const CUT_ECHO_MS = 20_000
 /** Browsers end a listening session every minute or so; it is simply started again. After this many real errors in a row it gives up. */
 const MAX_TROUBLES = 5
 
@@ -79,7 +90,7 @@ const MAX_TROUBLES = 5
  * While `active`, listens through the microphone and calls `onHeard` when the name is said. Stops when not active.
  * `onBlocked` is called if the microphone is refused, so the switch can go back off instead of pretending.
  */
-export function useWakeWord({ active, names, lang, onHeard, onSpeech, onCommand, onNameOnly, onBlocked }: {
+export function useWakeWord({ active, names, lang, conversing = false, onHeard, onSpeech, onCommand, onNameOnly, onInterrupt, onBlocked }: {
   active: boolean
   /** The language to recognise, a tag such as "en-NG". Empty or absent: the browser's own. Takes effect the next time listening restarts (within about a minute). */
   lang?: string
@@ -88,19 +99,24 @@ export function useWakeWord({ active, names, lang, onHeard, onSpeech, onCommand,
   onHeard: () => void
   /** Called whenever the recogniser picks up any words at all (not what they were): a sign that someone is talking. */
   onSpeech?: () => void
-  /** A finished sentence that asks for something: said after the name ("Aura, what is on today"), or soon after `listenForCommand`. Its words, as text. */
-  onCommand?: (text: string) => void
-  /** A finished sentence that was only the name. The caller answers it, then calls `listenForCommand` for what comes next. */
-  onNameOnly?: () => void
+  /** While true, the person has called it and it is staying with them: a finished sentence that is a request is taken without the name. */
+  conversing?: boolean
+  /** A finished sentence that asks for something: said with the name ("Aura, what is on today"), or, while `conversing`, without it. Its words, as text, and whether the name was said. */
+  onCommand?: (text: string, named: boolean) => void
+  /** A finished sentence that was only the name, perhaps with a greeting ("hi" or "hello") that it should answer in kind. */
+  onNameOnly?: (greeting: string) => void
+  /** Someone is talking over it while it speaks (only in a conversation): the owner of the voice stops it, and what was said is handled as the next sentence. */
+  onInterrupt?: () => void
   onBlocked: () => void
 }) {
-  const latest = useRef({ names, lang, onHeard, onSpeech, onCommand, onNameOnly, onBlocked })
-  latest.current = { names, lang, onHeard, onSpeech, onCommand, onNameOnly, onBlocked }
-  // Until this moment, the next finished sentence is a request even without the name. It lives out here so it survives the
-  // listening being stopped and started again, which happens while ORA is speaking (it must not hear itself).
-  const asking = useRef(0)
-  const listenForCommand = useCallback((ms: number) => { asking.current = Date.now() + ms }, [])
-
+  const latest = useRef({ names, lang, conversing, onHeard, onSpeech, onCommand, onNameOnly, onInterrupt, onBlocked })
+  latest.current = { names, lang, conversing, onHeard, onSpeech, onCommand, onNameOnly, onInterrupt, onBlocked }
+  // When the person talked over it by sound alone, to tell its own voice coming back from a person.
+  const cuts = useRef<number[]>([])
+  // What it was saying when it was cut off, and when: the sentence the person says over it may run on for several seconds, and its own words are joined to the front of it.
+  const cutOff = useRef({ text: '', at: 0 })
+  // The last sentence taken without the name, so the same words heard twice are one request.
+  const taken = useRef({ text: '', at: 0 })
   useEffect(() => {
     if (!active) return
     const Ctor = recognizerCtor()
@@ -122,29 +138,66 @@ export function useWakeWord({ active, names, lang, onHeard, onSpeech, onCommand,
       rec.lang = latest.current.lang || (typeof navigator !== 'undefined' && navigator.language) || 'en-US'
       rec.onresult = (e) => {
         troubles = 0
-        if (isSpeaking()) return // never take its own voice for the person's
+        const now = Date.now()
+        const talking = isSpeaking()
+        if (talking && !latest.current.conversing) return // never take its own voice for the person's
         // The words themselves are never kept or shown anywhere: they are only checked for the name, and for whether anyone is talking.
-        let said = ''
-        for (let i = e.resultIndex; i < e.results.length; i++) said += ` ${e.results[i]![0]!.transcript}`
-        if (said.trim()) latest.current.onSpeech?.()
-        if (Date.now() - lastHeard >= COOLDOWN_MS && heardInAnyGuess(e, latest.current.names)) {
-          lastHeard = Date.now()
+        const texts = guessTexts(e)
+        // While it speaks (in a conversation), and for a moment after, what is heard may be its own voice coming back through the speakers.
+        const ended = lastSpeechEnd()
+        let spoken = ''
+        if (talking || (ended > 0 && now - ended < ECHO_MS)) {
+          spoken = speakable(lastSpokenText())
+          if (talking) {
+            const r = e.results[e.results.length - 1]!
+            const over = overItsVoice(texts, { spoken, names: latest.current.names, final: r.isFinal, confidence: r[0]?.confidence })
+            const recent = cuts.current.filter((t) => now - t < LOOP_WINDOW_MS)
+            if (over === 'echo' || (over === 'words' && recent.length >= LOOP_CUTS)) return
+            if (over === 'words') cuts.current = [...recent, now]
+            cutOff.current = { text: spoken, at: now }
+            latest.current.onInterrupt?.() // it stops speaking here, so the rest is read as the person talking
+          } else if (!askedQuestion(lastSpokenText(), now - ended)) {
+            // Just after it stopped: its own last words may still be coming back. What is left once they are taken off is what the person said.
+            const heard = texts[0] ?? ''
+            const rest = withoutEcho(heard, spoken)
+            // "undo" right after "I've undone that" is the person: the words are alike, but it is said after a pause its own voice would not have.
+            const order = (asksToUndo(heard) || isStopOnly(heard)) && now - ended >= QUESTION_ECHO_MS
+            if (!order && (!rest || echoShare(plainWords(rest), plainWords(spoken)) >= ECHO_SHARE)) return
+          }
+        }
+        if ((texts[0] ?? '').trim()) latest.current.onSpeech?.()
+        // (Talking over it is handled above and below: the ring is already out in a conversation, so there is nothing to call.)
+        if (!talking && now - lastHeard >= COOLDOWN_MS && heardInAnyGuess(texts, latest.current.names)) {
+          lastHeard = now
           latest.current.onHeard()
         }
-        // A sentence that is finished is acted on once, here: a request, or only the name.
+        // A sentence that is finished is acted on once, here: the twin called by name (a request, or only the name), or, while the person is
+        // in conversation with it, a request without the name.
         for (let i = e.resultIndex; i < e.results.length; i++) {
           const r = e.results[i]!
           if (!r.isFinal) continue
-          const guesses = Array.from({ length: r.length }, (_, g) => r[g]!.transcript)
-          const request = guesses.map((g) => afterName(g, latest.current.names)).find((x) => x !== null && x !== undefined)
-          if (request !== undefined && request !== null) {
-            asking.current = 0
-            if (request.length >= 2) latest.current.onCommand?.(request)
-            else latest.current.onNameOnly?.()
-          } else if (Date.now() < asking.current) {
-            asking.current = 0
+          // The recogniser joins its own voice, still going out of the speakers, to the sentence it heard: that is taken off the front and the back.
+          // (Said over it, the sentence may end well after the four seconds: the words it was saying when it was cut off are still taken off the front.)
+          const strip = spoken || (cutOff.current.text && now - cutOff.current.at < CUT_ECHO_MS ? cutOff.current.text : '')
+          const guesses = Array.from({ length: r.length }, (_, g) => (strip ? withoutEcho(r[g]!.transcript, strip) : r[g]!.transcript))
+          const called = guesses.map((g) => requestFrom(g, latest.current.names)).find((x) => x !== null && x !== undefined)
+          if (called) {
+            if (called.request.length >= 2 || /\d/.test(called.request)) latest.current.onCommand?.(called.request, true)
+            else latest.current.onNameOnly?.(called.greeting)
+          } else if (latest.current.conversing) {
             const text = (guesses[0] ?? '').trim()
-            if (text.length >= 2) latest.current.onCommand?.(text)
+            const ended = lastSpeechEnd()
+            const fresh = taken.current
+            const ok = worthTaking(text, {
+              confidence: r[0]?.confidence,
+              lastSpoken: lastSpokenText(),
+              sinceSpokeMs: ended ? Date.now() - ended : Infinity,
+              previous: fresh.text,
+              sincePreviousMs: Date.now() - fresh.at,
+            })
+            if (!ok) continue
+            taken.current = { text, at: Date.now() }
+            latest.current.onCommand?.(text, false)
           }
         }
       }
@@ -186,6 +239,4 @@ export function useWakeWord({ active, names, lang, onHeard, onSpeech, onCommand,
       if (status === 'listening' || status === 'starting') setStatus('paused')
     }
   }, [active])
-
-  return { listenForCommand }
 }

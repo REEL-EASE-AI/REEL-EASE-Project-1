@@ -82,7 +82,7 @@ export const TOPICS: Topic[] = [
     issues: [
       {
         id: 'no-answer', question: 'Taskflo AI (ORA) does not answer',
-        answer: ['Taskflo AI (ORA) waits up to a minute and then tells you it has not answered. If the answer arrives late it still appears in the chat. Check your connection, then ask again.'],
+        answer: ['Taskflo AI (ORA) waits about 10 seconds and then tells you it has not answered. If the answer arrives late it still appears in the chat. Check your connection, then ask again.'],
       },
       {
         id: 'not-made', question: 'It says a change did not go through',
@@ -98,6 +98,11 @@ export const TOPICS: Topic[] = [
         link: { label: 'Open History', to: `${SETTINGS}/conversation` },
       },
       {
+        id: 'learns', question: 'What does Taskflo AI (ORA) know about me?',
+        answer: ['Only short notes about things you told it about yourself. It is meant to say what it kept, and every note is listed in History, where you can delete any of them or switch learning off.'],
+        link: { label: 'Open History', to: `${SETTINGS}/conversation` },
+      },
+      {
         id: 'basic', question: 'Taskflo AI (ORA) only understands a few things', only: 'demo',
         answer: ['In demo mode Taskflo AI (ORA) is a basic helper on this device. It answers “What do I have today?”, “Which tasks are overdue?” and “What should I work on first?”, and drafts tasks from sentences like “Remind me to call Sandra on Friday”.'],
       },
@@ -110,7 +115,7 @@ export const TOPICS: Topic[] = [
     issues: [
       {
         id: 'name', question: 'Taskflo AI (ORA) does not respond when I say its name',
-        answer: ['Respond when I say ORA is off until you turn it on. It listens only while Taskflo is open in your browser, and it needs a browser with speech recognition, such as Chrome or Edge.', 'Say its name and what you want in one go, or say the name alone and wait for it to say "Yes?". It answers out loud, at the volume set under Voice settings, if your browser can speak.'],
+        answer: ['Respond when I say ORA is off until you turn it on. It listens only while Taskflo is open in your browser, and it needs a browser with speech recognition, such as Chrome or Edge.', 'Say its name and what you want in one go, or say the name alone and it greets you by your first name. Then it stays with you: keep talking, and it answers out loud, at the volume set under Voice settings, if your browser can speak. You can talk over it: say stop, or say what you want instead. Say thanks, or move the pointer onto its button, to end it; it ends by itself after 50 seconds of quiet.'],
         link: { label: 'Open Voice & listening', to: `${SETTINGS}/voice` },
       },
       {

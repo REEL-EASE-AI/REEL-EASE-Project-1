@@ -8,7 +8,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
  *   calm   the plain ring: the call was heard but nobody is talking right now.
  *
  * It starts in `voice` (the name has just been said), drops to `calm` when the talking stops, and goes `off` when no voice
- * has been heard for CALL_SILENCE_MS. Any voice, at any point, brings the wave back and starts the count again.
+ * has been heard for CALL_SILENCE_MS. Any voice, at any point, brings the wave back and starts the count again. While it is
+ * held (it has asked "yes?" and is waiting for the request) it does not go off, so it never looks as if it stopped listening.
  */
 export type RingState = 'off' | 'calm' | 'voice'
 
@@ -140,6 +141,7 @@ export function useCallRing(listening: boolean, options: RingOptions = {}) {
   const [state, setState] = useState<RingState>('off')
   const shown = useRef<RingState>('off') // the same as `state`, but readable at once, before React has rendered
   const lastVoice = useRef(0)
+  const held = useRef(false)
   const micLive = useRef(false)
   /** How loud it is right now, 0 to 1. Read by the drawing loop; it is not React state, so it can change fifty times a second. */
   const level = useRef(0)
@@ -156,7 +158,13 @@ export function useCallRing(listening: boolean, options: RingOptions = {}) {
     show('voice')
   }, [show])
 
-  const stop = useCallback(() => show('off'), [show])
+  const stop = useCallback(() => { held.current = false; show('off') }, [show])
+
+  /** Keeps the ring out while it waits for a request. Letting go starts the usual count, so it goes a few seconds later (at once if it is already past). */
+  const hold = useCallback((on: boolean) => {
+    held.current = on
+    if (!on && shown.current !== 'off') lastVoice.current = Date.now()
+  }, [])
 
   const voice = useCallback(() => {
     if (shown.current === 'off') return // nothing to keep alive: a voice alone does not bring the ring out
@@ -182,7 +190,7 @@ export function useCallRing(listening: boolean, options: RingOptions = {}) {
     if (!on) return
     const id = setInterval(() => {
       const quiet = Date.now() - lastVoice.current
-      if (quiet >= silence.current) show('off')
+      if (quiet >= silence.current && !held.current) show('off')
       else if (quiet >= VOICE_HANG_MS && shown.current === 'voice') show('calm')
     }, CHECK_MS)
     return () => clearInterval(id)
@@ -246,5 +254,5 @@ export function useCallRing(listening: boolean, options: RingOptions = {}) {
     }
   }, [listening, voice, startOver, keepOver, noiseReduction, echoCancellation])
 
-  return { state, level, call, heard, stop }
+  return { state, level, call, heard, stop, hold }
 }

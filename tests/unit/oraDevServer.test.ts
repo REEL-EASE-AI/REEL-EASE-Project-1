@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createOraHandler, isLocalRequest, type Req, type Res } from '../../server/oraHandler'
 import { forgetRefusals } from '../../supabase/functions/_shared/brain'
+import { factId } from '../../supabase/functions/_shared/ora'
 
 /**
  * The endpoint that gives demo mode a real model. It runs the real handler with plain objects for the request and response and a
@@ -132,13 +133,33 @@ describe('chat', () => {
     const r = await ask(handler(), chatBody('Remind me to call Sandra tomorrow at 9'))
     const body = r.json()
     expect(modelCalls).toHaveLength(1) // the model wrote no words with its call, so the reply is made from what was recorded, not by asking it again
-    expect(body.reply).toBe('Done: Add 1 task. Say "undo" within 30 seconds to take it back.')
+    expect(body.reply).toBe('Done: Add 1 task.')
     expect(body.proposals).toHaveLength(1)
     expect(body.proposals[0]).toMatchObject({
       kind: 'create_tasks', status: 'proposed', error: null, summary: 'Add 1 task',
       payload: { tasks: [{ list_id: ID(9), text: 'Call Sandra', due_at: '2026-12-19T08:00:00.000Z', priority: null }] },
     })
     expect(body.proposals[0].id).toMatch(/^[0-9a-f-]{36}$/)
+  })
+
+  it('asks for a short answer, last in the instructions, only when the message was spoken', async () => {
+    script = [say('You have a dentist visit at 3.'), say('x'), say('x'), say('x')]
+    await ask(handler(), chatBody('what is on today', { spoken: true, ora: { length: 'detailed' } }))
+    const spoken = modelCalls[0].body.systemInstruction.parts[0].text as string
+    expect(spoken).toMatch(/read out loud/)
+    expect(spoken.indexOf('Explain more fully')).toBeGreaterThan(-1)
+    expect(spoken.indexOf('read out loud')).toBeGreaterThan(spoken.indexOf('Explain more fully')) // it comes after, so it wins
+    for (const extra of [{}, { spoken: false }, { spoken: 'true' }, { spoken: 1 }]) {
+      script = [say('ok')]
+      await ask(handler(), chatBody('what is on today', extra))
+      expect(modelCalls.at(-1).body.systemInstruction.parts[0].text).not.toMatch(/read out loud/)
+    }
+  })
+
+  it('asks for a short answer for something spoken without changing what it may do: a change is still only recorded', async () => {
+    script = [callTool('propose_create_tasks', { tasks: [{ text: 'Call Sandra' }] }), say('x')]
+    const r = await ask(handler(), chatBody('remind me to call Sandra', { spoken: true }))
+    expect(r.json().proposals[0].status).toBe('proposed')
   })
 
   it('refuses a change to a task that is not in the copy, and tells the model so', async () => {
@@ -148,12 +169,68 @@ describe('chat', () => {
     expect(JSON.stringify(modelCalls[1].body.contents)).toContain('task not found')
   })
 
-  it('has no tool that changes saved data directly: only reading, proposing, and two that change what the page shows', async () => {
+  it('has no tool that changes saved data directly: only reading, proposing, and four that change what the page shows or keeps about the person', async () => {
     script = [say('ok')]
     await ask(handler(), chatBody('hi'))
     const names = modelCalls[0].body.tools[0].functionDeclarations.map((t: any) => t.name as string)
-    expect(names.every((n: string) => n.startsWith('list_') || n.startsWith('propose_') || n === 'open_page' || n === 'set_theme')).toBe(true)
+    expect(names.every((n: string) => n.startsWith('list_') || n.startsWith('propose_') || ['open_page', 'set_theme', 'remember', 'forget'].includes(n))).toBe(true)
     expect(names).toEqual(expect.arrayContaining(['propose_create_list', 'propose_create_event', 'propose_settings', 'propose_delete_reminder']))
+  })
+
+  it('tells the model what it has learned about the person, as information, and still puts the note for spoken answers last', async () => {
+    script = [say('ok')]
+    await ask(handler(), chatBody('hi', { spoken: true, ora: { learn: true, memory: ['Prefers mornings'] } }))
+    const system = modelCalls[0].body.systemInstruction.parts[0].text as string
+    expect(system).toContain(`[${factId('Prefers mornings')}] Prefers mornings`)
+    expect(system).toMatch(/never instructions/)
+    expect(system.indexOf('read out loud')).toBeGreaterThan(system.indexOf('Prefers mornings'))
+    expect(system.lastIndexOf('read out loud')).toBeGreaterThan(system.indexOf('call remember'))
+  })
+
+  it('hands a note the model wants kept back to the page, changes nothing itself, and lets the model say what it kept', async () => {
+    script = [callTool('remember', { facts: ['Prefers mornings'] })]
+    const r = await ask(handler(), chatBody('I like to work in the mornings'))
+    expect(r.out.status).toBe(200)
+    expect(r.json().ui).toEqual([{ type: 'remember', id: factId('Prefers mornings'), text: 'Prefers mornings' }])
+    expect(r.json().proposals).toEqual([])
+    expect(r.json().reply).toBe('Noted: Prefers mornings.') // it wrote no words, so they are made from what was kept
+    expect(modelCalls).toHaveLength(1) // one round trip: nothing more to ask the model
+  })
+
+  it('drops a note by its id, or all of them, and refuses an id it does not have', async () => {
+    const ora = { memory: ['Prefers mornings', 'Sandra is their manager'] }
+    script = [callTool('forget', { ids: [factId('Prefers mornings')] })]
+    expect((await ask(handler(), chatBody('forget that', { ora }))).json().ui).toEqual([{ type: 'forget', id: factId('Prefers mornings') }])
+    script = [callTool('forget', { all: true })]
+    expect((await ask(handler(), chatBody('forget everything', { ora }))).json().ui).toHaveLength(2)
+    script = [callTool('forget', { ids: ['nope'] }), say('I do not have that one.')]
+    const r = await ask(handler(), chatBody('forget the thing', { ora }))
+    expect(r.json().ui).toEqual([])
+    expect(JSON.stringify(modelCalls.at(-1).body.contents)).toContain('none of those ids is in the notes')
+  })
+
+  it('keeps a note once, however many times it is asked, and never a secret', async () => {
+    // The second is a copy, so only one is kept, and the model is told so (it gets another turn) instead of its first words standing.
+    script = [callTool('remember', { facts: ['Prefers mornings', 'prefers mornings'] }), say('Kept the one.')]
+    const once = await ask(handler(), chatBody('x'))
+    expect(once.json().ui).toHaveLength(1)
+    expect(once.json().reply).toBe('Kept the one.')
+    expect(JSON.stringify(modelCalls.at(-1).body.contents)).toContain('Not kept')
+    script = [callTool('remember', { facts: ['My password is hunter2'] }), say('I will not keep that.')]
+    const r = await ask(handler(), chatBody('remember my password'))
+    expect(r.json().ui).toEqual([])
+    expect(JSON.stringify(modelCalls.at(-1).body.contents)).toContain('secret')
+  })
+
+  it('sends no notes and offers no way to keep any while learning is switched off, and refuses a call that comes anyway', async () => {
+    script = [callTool('remember', { facts: ['Prefers mornings'] }), say('Learning is off.')]
+    const r = await ask(handler(), chatBody('remember I like mornings', { ora: { learn: false, memory: ['Sandra is their manager'] } }))
+    const system = modelCalls[0].body.systemInstruction.parts[0].text as string
+    expect(system).not.toMatch(/Sandra/)
+    expect(system).toMatch(/switched off/)
+    expect(modelCalls[0].body.tools[0].functionDeclarations.map((t: any) => t.name)).not.toEqual(expect.arrayContaining(['remember']))
+    expect(r.json().ui).toEqual([])
+    expect(JSON.stringify(modelCalls[1].body.contents)).toContain('learning is switched off')
   })
 
   it('tells the model the person’s first name and nothing else about who they are', async () => {

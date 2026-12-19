@@ -77,7 +77,7 @@ describe('the pictures, for someone who asked for less motion', () => {
     await user.click(region().getByRole('tab', { name: 'Taskflo AI (ORA)' }))
     expect(screen.getByText('Add a plan to your schedule')).toBeInTheDocument()
     expect(screen.getByText('Done')).toBeInTheDocument()
-    expect(screen.getByText('Say undo within 30 seconds to take it back.')).toBeInTheDocument()
+    expect(screen.queryByText('Say undo within 30 seconds to take it back.')).not.toBeInTheDocument() // the demo shows what it really says, and it does not say that
 
     await user.click(region().getByRole('tab', { name: 'Productivity' }))
     expect(screen.getByText('40%')).toBeInTheDocument()

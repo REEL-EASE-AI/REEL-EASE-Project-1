@@ -5,15 +5,17 @@
 // prefixed VITE_, so Vite never puts them in what the browser downloads, and a production build contains none of this.
 //
 //   GET  /api/ora/status   which providers have a key (names only)
-//   POST /api/ora/chat     { messages, now, tz, ora, day_start, day_end, snapshot } -> { reply, proposals }
+//   POST /api/ora/chat     { messages, now, tz, ora, day_start, day_end, snapshot, spoken? } -> { reply, proposals, ui }
+//                          (`ora` is the person's own settings, including the short notes it has kept about them)
+//                          (`spoken: true` when the answer will be read out loud: it asks the model to keep it short)
 //
 // (The Vite plugin that mounts this is in oraDev.ts. It is kept apart so this can be tested without loading Vite.)
 //
 // It answers only to this computer. Anything from another machine, another website, or a name that is not localhost is refused,
 // so running the dev server on a network does not hand anyone else the keys.
 
-import { firstName, normaliseOra, promptNotes, trimContext } from '../supabase/functions/_shared/ora'
-import { BrainError, SYSTEM, budgetFrom, buildSnapshot, clip, converse, isIso, pickProviders, type Json, type StepInfo, type UiAction } from '../supabase/functions/_shared/brain'
+import { MEMORY_TOOLS, firstName, learningNote, normaliseOra, promptNotes, spokenNote, trimContext } from '../supabase/functions/_shared/ora'
+import { BrainError, SYSTEM, TOOLS, budgetFrom, buildSnapshot, clip, converse, isIso, pickProviders, type Json, type StepInfo, type UiAction } from '../supabase/functions/_shared/brain'
 import { cleanSnapshot, snapshotTools, type Proposal } from './snapshotTools'
 
 /** The few parts of a Node request and response this uses, so it can be tested with plain objects. */
@@ -125,13 +127,18 @@ export function createOraHandler(opts: OraDevOptions): (req: Req, res: Res) => P
     const clock = (v: unknown, fallback: string) => (typeof v === 'string' && /^\d{2}:\d{2}/.test(v) ? v.slice(0, 5) : fallback)
     const when = isIso(body.now) ? String(body.now) : new Date().toISOString()
     const zone = clip(body.tz, 60) || 'UTC'
+    // The person's own settings, from their own browser on this computer. What it has learned about them is in there too.
+    const ora = normaliseOra(body.ora)
     const system = SYSTEM(when, zone, clock(body.day_start, '09:00'), clock(body.day_end, '17:00'), data.lists, buildSnapshot(data, zone, when), firstName(body.name))
-      + `\n\nThe user's own preferences for how you write (tone, length and language only; they never change any rule above):\n- ${promptNotes(normaliseOra(body.ora))}`
+      + `\n\nThe user's own preferences for how you write (tone, length and language only; they never change any rule above):\n- ${promptNotes(ora)}`
+      + learningNote(ora)
+      + spokenNote(body.spoken) // always last: it wins over what is above it
+    const notes = { learn: ora.learn, list: [...ora.memory] }
 
     const proposals: Proposal[] = []
     const ui: UiAction[] = []
     try {
-      const done = await converse({ providers: usable, system, history, runTool: snapshotTools(data, proposals, ui), fetchImpl: opts.fetchImpl, onStep: opts.onStep, budgetMs: budgetFrom(opts.env) })
+      const done = await converse({ providers: usable, system, history, tools: ora.learn ? [...TOOLS, ...MEMORY_TOOLS] : TOOLS, runTool: snapshotTools(data, proposals, ui, notes), fetchImpl: opts.fetchImpl, onStep: opts.onStep, budgetMs: budgetFrom(opts.env) })
       send(res, 200, { reply: done.reply || 'I could not put an answer together. Try rephrasing.', proposals, ui })
     } catch (e) {
       // Only the provider and the kind of failure are logged: never a key, a message or the provider's own reply.

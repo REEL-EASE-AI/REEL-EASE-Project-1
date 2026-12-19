@@ -6,21 +6,23 @@ import { useStore } from '../../app/DataProvider'
 import { Dialog } from '../../components/ui/Dialog'
 import { Notice } from '../../components/ui/Notice'
 import { backend } from '../../services'
-import type { AiAction, ChatMessage } from '../../types'
+import type { AiAction, ChatMessage, Snapshot } from '../../types'
 import { ChangeCard } from './ChangeCard'
-import { UNDO_WINDOW_MS, carryOut, undoChange, type Made, type Undoable } from './changes'
-import { asksToUndo } from './undoIntent'
+import { UNDO_WINDOW_MS, carryOut, undoChange, type Made } from './changes'
+import { asksToForget, asksToUndo } from './undoIntent'
+import { asksWhatYouKnow } from './knowIntent'
+import { spokenContext, threadFor, type Thread } from './spokenContext'
 import { TWIN, TwinAvatar } from './twin'
 import { RecordingBar } from './RecordingBar'
 import { formatDay, formatTime } from '../../lib/dates'
 import { cn } from '../../lib/cn'
 import { useTheme } from '../../hooks/useTheme'
 import type { UiAction } from '../../../supabase/functions/_shared/brain'
-import { firstName } from '../../../supabase/functions/_shared/ora'
+import { applyLearned, factId, firstName, isLearned } from '../../../supabase/functions/_shared/ora'
 import { recognizerCtor, type Recognizer } from '../../lib/speech'
-import { recognitionLang, spokenLang, useOraAccount, useOraDevice } from '../ora/oraSettings'
+import { recognitionLang, spokenLang, useOraAccount, useOraDevice, useOraSaver } from '../ora/oraSettings'
 import { processDictation } from '../ora/dictation'
-import { canSpeak, playCue, speak, stopSpeaking, useSpeaking } from '../ora/voice'
+import { canSpeak, playCue, speak, stopSpeaking, trimFollowUp, useSpeaking } from '../ora/voice'
 import { CHAT_CLEARED, CHAT_IDLE_CHECK_MS, CHAT_IDLE_MINUTES, archiveChat, chatTitle, deleteChat, loadChat, loadHistory, saveChat, type PastChat } from './chatMemory'
 import { deletedBetween, forgetDeleted, recordDeleted } from '../tasks/taskHistory'
 
@@ -40,20 +42,27 @@ const SUGGESTIONS = [
  * whether ORA is paused. What ORA is asked to change is changed right away, and the person can undo it for 30 seconds (changes.ts).
  * Whether it may change anything (it may not while ORA is paused) is decided by the server, or in demo mode by the helper, not by this panel.
  */
-/** One reply's changes, and the message that shows them, so the cards can be marked as undone. */
-type Kept = Undoable & { messageId: string; undone: boolean }
+/**
+ * One reply's changes, and the message that shows them, so the cards can be marked as undone. A reply may have changed tasks (`before`
+ * and `after`), kept or dropped notes about the person (`notes`: the ids it added, and the text of those it dropped), or both.
+ */
+type Kept = { until: number; ids: string[]; before?: Snapshot; after?: Snapshot; notes?: { added: string[]; removed: string[] }; messageId: string; undone: boolean }
 
 /** How long the chat waits for an answer before saying so. Not a setting. */
 const ANSWER_WAIT_SECONDS = 10
 
-export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, clearVoice }: {
+export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, clearVoice, onThinking, voiceEpoch }: {
   open: boolean
   onClose: () => void
   pendingPrompt: string | null
   clearPrompt: () => void
   /** Something the person said aloud after calling ORA by name. It is answered here, out loud, even while the chat is closed. */
-  voice?: { text: string; n: number } | null
+  voice?: { text: string; n: number; named: boolean } | null
   clearVoice?: () => void
+  /** Told when an answer is being waited for, and when it is no longer. */
+  onThinking?: (thinking: boolean) => void
+  /** Which conversation by voice is going on. When it has changed by the time an answer to something said aloud arrives (the person stopped it), the answer is shown but not spoken. */
+  voiceEpoch?: () => number
 }) {
   const { user } = useAuth()
   const store = useStore()
@@ -65,6 +74,7 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
   const { setTheme } = useTheme()
   const assistant = useMemo(() => backend.assistant(user!.id), [user])
   const data = useMemo(() => backend.data(user!.id), [user])
+  const saveOra = useOraSaver()
   // In demo mode whether a model answers is only known by asking this computer, so the note under the box waits for that.
   const [engine, setEngine] = useState(assistant.kind)
   useEffect(() => {
@@ -79,6 +89,8 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
   // What ORA changed in this conversation and what it takes to put it back, newest last. Nothing on screen shows it: the person takes a
   // change back by saying "undo" within 30 seconds (see takeBack). It is not kept past a reload.
   const kept = useRef<Kept[]>([])
+  // The conversation by voice that is going on, so what was said a minute ago is still known (see spokenContext.ts).
+  const thread = useRef<Thread | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [showHistory, setShowHistory] = useState(false)
   const [listening, setListening] = useState(false)
@@ -94,6 +106,8 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
   const canDictate = useMemo(() => recognizerCtor() !== null, [])
   const hasChat = messages.length > 0 || thinking
   const lang = recognitionLang(account)
+
+  useEffect(() => { onThinking?.(thinking) }, [thinking, onThinking])
 
   // The latest settings, for code that runs later (a reply that arrives after the person changed something).
   const live = useRef({ account, device, messages, input, thinking, listening, speaking })
@@ -183,6 +197,26 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
     }
   }
 
+  /**
+   * Keeps or drops the notes about the person that the assistant asked for. They are checked again here (what comes from a model is never
+   * trusted) and saved in the person's own settings, where they are listed for them. Resolves with what to say if it could not be saved,
+   * and what it takes to put the notes back.
+   */
+  const learn = async (actions: UiAction[] | undefined): Promise<{ notes: string[]; undo: Kept['notes'] | null }> => {
+    const learned = (actions ?? []).filter(isLearned)
+    if (!learned.length || !live.current.account.learn) return { notes: [], undo: null }
+    let before: string[] = []
+    let after: string[] = []
+    try {
+      await saveOra((cur) => { before = cur.memory; after = applyLearned(cur.memory, learned); return { memory: after } })
+    } catch {
+      return { notes: ['Sorry, I couldn’t save that to what I know about you, so nothing was kept.'], undo: null }
+    }
+    const added = after.filter((n) => !before.includes(n)).map(factId)
+    const removed = before.filter((n) => !after.includes(n))
+    return { notes: [], undo: added.length || removed.length ? { added, removed } : null }
+  }
+
   /** What is played, and (for what was said by voice) said aloud, when a reply arrives, as this person's settings say. */
   const announce = (res: { reply: string; proposals: AiAction[] }, voiceToo: boolean) => {
     const { device: d, account: a } = live.current
@@ -203,10 +237,8 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
     const { device: d, account: a } = live.current
     const failed = res.proposals.some((p) => p.status === 'failed')
     if (d.soundEffects) playCue(failed ? 'problem' : 'done', d.volume)
-    const said = [res.reply]
-    // They may be away from the screen, so they are told how long the chance to undo lasts.
-    if (res.proposals.some((p) => p.status === 'applied')) said.push(`Say undo within ${UNDO_WINDOW_MS / 1000} seconds to take it back.`)
-    speak(said.join(' '), d, spokenLang(a))
+    // It says what it did and nothing more: no offer of more help (it is already listening) and no word about how long a change can be taken back.
+    speak(trimFollowUp(res.reply), d, spokenLang(a))
   }
 
   /** What ORA says in its own words about changes that did not go through: the reply was written before they were made. */
@@ -217,12 +249,21 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
    * How a message reached ORA decides how it answers: something typed (or picked from the suggestions) gets its answer in text only;
    * something dictated with the microphone button is answered as the voice settings say; the name called out loud is answered aloud.
    */
-  const send = async (text: string, via: 'typed' | 'dictated' | 'called' = 'typed') => {
+  const send = async (text: string, via: 'typed' | 'dictated' | 'called' = 'typed', named = true) => {
     const t = text.trim()
     if (!t || thinking) return
     stopSpeaking()
-    if (kept.current.length && asksToUndo(t)) return takeBack(t, via)
-    const next: ChatMessage[] = [...messages, { id: crypto.randomUUID(), role: 'user', content: t }]
+    const epoch = voiceEpoch?.() ?? 0
+    const wanted = () => via !== 'called' || (voiceEpoch?.() ?? 0) === epoch // the person has not stopped the conversation since
+    // Something that changed tasks can always be answered here ("undo", or that it is too late). Something that only kept a note can be taken back for 30 seconds too;
+    // after that "forget that" is a request like any other, for the assistant, which has the notes and their ids.
+    // ("forget that" once the 30 seconds are over is for the assistant, which knows the notes: a task that was changed earlier does not make it an undo.)
+    const open = kept.current.some((k) => !k.undone && k.until > Date.now())
+    if ((open || (kept.current.some((k) => k.before) && !asksToForget(t))) && asksToUndo(t)) return takeBack(t, via, wanted)
+    if (asksWhatYouKnow(t)) return tellNotes(t, via, wanted)
+    const mine: ChatMessage = { id: crypto.randomUUID(), role: 'user', content: t }
+    const next: ChatMessage[] = [...messages, mine]
+    thread.current = via === 'called' ? threadFor(thread.current, mine.id, messages, Date.now()) : null // something typed ends the conversation by voice
     setMessages(next)
     setInput('')
     setError(null)
@@ -236,9 +277,12 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
       setThinking(false)
       setError(`${twin.full} has not answered in ${wait} seconds. If it answers late, the answer will still appear here.`)
       if (live.current.device.soundEffects) playCue('problem', live.current.device.volume)
+      if (via === 'called' && named && wanted()) speak('Sorry, that is taking too long.', live.current.device, spokenLang(live.current.account))
     }, wait * 1000)
     try {
-      const res = await assistant.send(next, store)
+      // Said aloud: only the latest few messages go along (all of the conversation by voice, while there is one), and the answer is asked for short, because it will be spoken.
+      const sent = next.filter((m) => !m.local) // what it knows about the person is told to the model by the server, from the notes themselves, and only while learning is on
+      const res = await (via === 'called' ? assistant.send(spokenContext(sent, thread.current?.from ?? null), store, { spoken: true }) : assistant.send(sent, store))
       setEngine(assistant.kind)
       runUi(res.ui)
       window.clearTimeout(timer)
@@ -258,23 +302,27 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
           }
         }
       }
-      const reply = [res.reply, ...made.notes, ...failureNotes(made.proposals)].join('\n')
+      // What it learned about the person is kept the same way, before its answer appears, so the answer never says it kept something that was not saved.
+      const learnt = await learn(res.ui)
+      const reply = [res.reply, ...made.notes, ...learnt.notes, ...failureNotes(made.proposals)].join('\n')
       const id = crypto.randomUUID()
       setMessages((m) => [...m, { id, role: 'assistant', content: reply, proposals: made.proposals }])
-      if (made.undo) {
-        kept.current = [...kept.current, { ...made.undo, messageId: id, undone: false }].slice(-5)
-        recordDeleted(user!.id, deletedBetween(made.undo.before, made.undo.after)) // for the task history
+      if (made.undo || learnt.undo) {
+        kept.current = [...kept.current, { ...(made.undo ?? { until: Date.now() + UNDO_WINDOW_MS, ids: [] }), ...(learnt.undo ? { notes: learnt.undo } : {}), messageId: id, undone: false }].slice(-5)
       }
+      if (made.undo) recordDeleted(user!.id, deletedBetween(made.undo.before, made.undo.after)) // for the task history
+      if (via === 'called' && thread.current) thread.current = { ...thread.current, at: Date.now() } // the quiet is counted from the answer, not from the question
       if (late) setError(null)
       if (res.proposals.length) void store.refresh()
-      if (via === 'called') speakReply({ reply, proposals: made.proposals })
+      if (via === 'called') { if (!late && wanted()) speakReply({ reply, proposals: made.proposals }) } // an answer that comes after it said it was taking too long, or after the person stopped it, is only shown
       else announce({ reply, proposals: made.proposals }, via === 'dictated')
     } catch (e) {
       window.clearTimeout(timer)
       if (late) return // already told them
       setError(e instanceof Error ? e.message : 'The assistant could not answer')
       if (live.current.device.soundEffects) playCue('problem', live.current.device.volume)
-      if (via === 'called' || (via === 'dictated' && live.current.device.spokenUpdates)) speak('Something went wrong. Please try again.', live.current.device, spokenLang(live.current.account))
+      // A sentence it took for a request that was not meant for it is not worth an apology out loud: it is only told when it was called by name.
+      if ((via === 'called' && named && wanted()) || (via === 'dictated' && live.current.device.spokenUpdates)) speak('Something went wrong. Please try again.', live.current.device, spokenLang(live.current.account))
     } finally {
       if (!late) setThinking(false)
     }
@@ -284,13 +332,13 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
   const sendNow = useRef(send)
   sendNow.current = send
 
-  // Something said aloud after calling ORA by name is answered as soon as the last answer is done and the conversation is back.
+  // Something said aloud to ORA is answered as soon as the last answer is done (and has been spoken: starting the next would cut it off).
   useEffect(() => {
-    if (!voice || thinking || !hydrated) return
+    if (!voice || thinking || speaking || !hydrated) return
     clearVoice?.()
-    void send(voice.text, 'called')
+    void send(voice.text, 'called', voice.named)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [voice, thinking, hydrated])
+  }, [voice, thinking, speaking, hydrated])
 
   // A prompt handed over from elsewhere in the app is sent once, when the panel is open.
   useEffect(() => {
@@ -306,7 +354,7 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
    * happened in its own words. Past the 30 seconds it cannot be undone from here, and it says that too. This is not sent to the model:
    * it is the person's decision, it is instant, and the answer is always true to what was really done.
    */
-  const takeBack = async (text: string, via: 'typed' | 'dictated' | 'called') => {
+  const takeBack = async (text: string, via: 'typed' | 'dictated' | 'called', wanted: () => boolean = () => true) => {
     const asked: ChatMessage = { id: crypto.randomUUID(), role: 'user', content: text }
     setMessages((m) => [...m, asked])
     setInput('')
@@ -320,22 +368,32 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
     let line: string
     let good = false
     if (!last) {
-      line = kept.current.some((k) => !k.undone)
+      line = kept.current.some((k) => !k.undone && k.before)
         ? `Sorry${hi}, that was more than ${UNDO_WINDOW_MS / 1000} seconds ago, so I can no longer undo it from here. Tell me what you would like changed and I will do that.`
         : `There is nothing left to undo${hi ? `, ${who}` : ''}.`
     } else {
       try {
-        await undoChange(data, last.before, last.after)
+        if (last.before && last.after) {
+          await undoChange(data, last.before, last.after)
+          last.undone = true
+          forgetDeleted(user!.id, deletedBetween(last.before, last.after).map((d) => d.id)) // they are tasks again, so not history
+          // The log is told too. If that fails the data is still back as it was, and the cards say so.
+          const marked = last.ids.length ? await assistant.markUndone(last.ids).catch(() => [] as AiAction[]) : []
+          const logged = new Map(marked.map((a) => [a.id, a]))
+          setMessages((ms) => ms.map((m) => (m.id !== last.messageId ? m : {
+            ...m,
+            proposals: m.proposals?.map((p) => (last.ids.includes(p.id) ? (logged.get(p.id) ?? { ...p, status: 'undone' as const }) : p)),
+          })))
+        }
+        // What it kept about the person, or dropped, in that reply is put back too: only this reply's notes, so anything else changed
+        // in Settings since is left alone.
+        if (last.notes) {
+          const { added, removed } = last.notes
+          last.undone = true
+          await saveOra((cur) => ({ memory: applyLearned(cur.memory, [...added.map((id) => ({ type: 'forget', id })), ...removed.map((text) => ({ type: 'remember', id: factId(text), text }))]) }))
+        }
         last.undone = true
-        forgetDeleted(user!.id, deletedBetween(last.before, last.after).map((d) => d.id)) // they are tasks again, so not history
-        // The log is told too. If that fails the data is still back as it was, and the cards say so.
-        const marked = await assistant.markUndone(last.ids).catch(() => [] as AiAction[])
-        const logged = new Map(marked.map((a) => [a.id, a]))
-        setMessages((ms) => ms.map((m) => (m.id !== last.messageId ? m : {
-          ...m,
-          proposals: m.proposals?.map((p) => (last.ids.includes(p.id) ? (logged.get(p.id) ?? { ...p, status: 'undone' as const }) : p)),
-        })))
-        line = `Ok${hi}, I\u2019ve undone that. Anything else?`
+        line = last.before ? `Ok${hi}, I\u2019ve undone that. Anything else?` : last.notes && !last.notes.added.length ? `Ok${hi}, I\u2019ve put that back. Anything else?` : `Ok${hi}, I\u2019ve forgotten that. Anything else?`
         good = true
       } catch (e) {
         // Part of it may have been put back and part not, so trying again could make copies: it is not offered again.
@@ -348,7 +406,31 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
     setThinking(false)
     const { device: d, account: acc } = live.current
     if (d.soundEffects) playCue(good ? 'done' : 'problem', d.volume)
-    if (via === 'called' || (via === 'dictated' && (d.readAloud || (good && d.spokenConfirmations)))) speak(line, d, spokenLang(acc))
+    if ((via === 'called' && wanted()) || (via === 'dictated' && (d.readAloud || (good && d.spokenConfirmations)))) speak(via === 'called' ? trimFollowUp(line) : line, d, spokenLang(acc))
+  }
+
+  /**
+   * "What do you know about me": answered from the saved notes themselves, exactly, without the model, so it never says more or less than is
+   * really kept. Something typed gets text only; something said aloud gets a short spoken version.
+   */
+  const tellNotes = (text: string, via: 'typed' | 'dictated' | 'called', wanted: () => boolean = () => true) => {
+    const { account: acc, device: d } = live.current
+    const notes = acc.memory
+    const aloud = (via === 'called' && wanted()) || (via === 'dictated' && d.readAloud)
+    const shown = notes.slice(0, 3)
+    const spokenList = shown.length > 1 ? `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}` : shown[0] ?? ''
+    let line: string
+    const spokenForm = via === 'called' || (via === 'dictated' && aloud)
+    if (!notes.length) line = engine === 'basic' ? 'I am the basic helper, so I do not learn about you.' : 'I have not learned anything about you yet.'
+    else if (spokenForm) line = `I know ${notes.length} ${notes.length === 1 ? 'thing' : 'things'} about you: ${spokenList}${notes.length > 3 ? `, and ${notes.length - 3} more` : ''}.`
+    else line = `Here is what I know about you:\n${notes.map((n) => `- ${n}`).join('\n')}`
+    // Saved notes that are not in use say so, on a line of their own so it is not read as one of them.
+    if (notes.length && (engine === 'basic' || !acc.learn)) line += `${spokenForm ? ' ' : '\n'}I am not using these${engine === 'basic' ? ', because no AI model is connected' : ' while learning is switched off'}.`
+    setMessages((m) => [...m, { id: crypto.randomUUID(), role: 'user', content: text, local: true }, { id: crypto.randomUUID(), role: 'assistant', content: line, local: true }])
+    setInput('')
+    setError(null)
+    lastActive.current = Date.now()
+    if (aloud) speak(via === 'called' ? trimFollowUp(line) : line, d, spokenLang(acc))
   }
 
   const submit = (e: FormEvent) => {

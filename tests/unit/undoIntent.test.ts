@@ -1,4 +1,4 @@
-import { asksToUndo } from '../../src/features/ai-assistant/undoIntent'
+import { asksToForget, asksToUndo } from '../../src/features/ai-assistant/undoIntent'
 
 describe('telling ORA to take back what it just did', () => {
   it('recognises the ways people say it, in the chat or out loud', () => {
@@ -20,7 +20,14 @@ describe('telling ORA to take back what it just did', () => {
       'Undo the formatting on my report task', 'Add a task: undo the last deploy', 'Cancel that appointment with Sam', 'Cancel my gym membership',
       'never mind the dishes', 'Forget about the dentist', 'What can you undo?', 'How do I undo a change?', 'Can you undo that and put it on Tuesday instead?',
       'Remind me to put it back on the shelf', 'I changed my mind about the colour of the app', 'Delete it', 'No', 'Stop', 'Yes', 'hello', '', '   ',
-      'undo '.repeat(20),
+      'undo '.repeat(20), "forget my sister's name", 'forget that I like mornings',
+      'forget everything', 'forget all that', 'ignore everything', 'cancel everything', 'scrap all that', // these are about what it knows, or too much to guess: the assistant decides
     ]) expect(asksToUndo(said), said).toBe(false)
+    for (const said of ['undo everything', 'undo all that', 'take everything back', 'put it all back'.replace('it all', 'everything')]) expect(asksToUndo(said), said).toBe(true)
+  })
+
+  it('knows a message that starts with forget or ignore, which may be about the notes it keeps', () => {
+    for (const said of ['forget that', 'Forget everything', 'ok forget it', 'ignore that', "forget my sister's name"]) expect(asksToForget(said), said).toBe(true)
+    for (const said of ['undo that', 'never mind', 'cancel that', 'what do you forget', '']) expect(asksToForget(said), said).toBe(false)
   })
 })

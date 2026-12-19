@@ -103,6 +103,8 @@ export interface ChatMessage {
   role: 'user' | 'assistant'
   content: string
   proposals?: AiAction[]
+  /** Said and answered on this page only (what it knows about the person): never sent to the model with later messages. */
+  local?: boolean
 }
 
 export interface NewTaskInput {

@@ -48,12 +48,12 @@ const action = (over: Partial<AiAction>): AiAction => ({
   id: crypto.randomUUID(), kind: 'create_tasks', summary: 'Add two tasks', payload: { tasks: [] }, status: 'proposed', error: null, created_at: new Date().toISOString(), ...over,
 })
 
-async function open(path = '/app/settings/ora', seed?: (userId: string) => void) {
+async function open(path = '/app/settings/ora', seed?: (userId: string) => void | Promise<void>) {
   localStorage.clear()
   sessionStorage.clear()
   const me = await backend.auth.login(DEMO_EMAIL, DEMO_PASSWORD)
   await backend.data(me.id).load() // makes the demo data exist, so a test can add to it
-  seed?.(me.id)
+  await seed?.(me.id)
   render(
     <MemoryRouter initialEntries={[path]}>
       <AuthProvider><DataProvider>
@@ -333,6 +333,127 @@ describe('History', () => {
   })
 })
 
+describe('what it knows about me', () => {
+  const notes = ['Likes to plan the evening before', 'Sister is called Sandra']
+  const card = () => screen.getByRole('region', { name: 'What Taskflo AI (ORA) knows about you' })
+  const withNotes = (over: Record<string, unknown> = {}) => (id: string) => backend.data(id).saveSettings({ ora: { memory: notes, ...over } as never }).then(() => {})
+  /** Whether a model answers on this computer: only asked of the dev server. */
+  const model = (configured: boolean) => vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ configured }), { headers: { 'content-type': 'application/json' } })))
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  it('is on the History page, named in full, with one real switch that is on until the person turns it off, and says so when nothing is kept', async () => {
+    model(true)
+    await open('/app/settings/ora/conversation')
+    expect(within(card()).getByRole('switch', { name: 'Learn about me' })).toBeChecked()
+    expect(within(card()).getByText('Nothing yet.')).toBeInTheDocument()
+    expect(within(card()).queryByRole('list')).not.toBeInTheDocument()
+    expect(within(card()).getByRole('button', { name: 'Forget everything' })).toBeDisabled()
+    expect(card().textContent!.replaceAll('Taskflo AI (ORA)', '')).not.toMatch(/\bORA\b/) // only ever by its full name
+    const nav = screen.getByRole('navigation', { name: 'Taskflo AI (ORA) settings sections' })
+    expect(within(nav).getAllByRole('link')).toHaveLength(5) // no new section for it
+  })
+
+  it('lists what is kept, each with a button that forgets just that one', async () => {
+    model(true)
+    const user = userEvent.setup()
+    const me = await open('/app/settings/ora/conversation', withNotes())
+    const list = within(card()).getByRole('list', { name: 'What it knows about you' })
+    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual(notes)
+    await user.click(within(list).getByRole('button', { name: 'Forget: Sister is called Sandra' }))
+    expect(await screen.findByText('Saved')).toBeInTheDocument()
+    expect(within(card()).queryByText('Sister is called Sandra')).not.toBeInTheDocument()
+    expect(within(card()).getByText('Likes to plan the evening before')).toBeInTheDocument()
+    expect((await stored(me.id)).ora?.memory).toEqual(['Likes to plan the evening before'])
+  })
+
+  it('keeps what is left when two notes are forgotten one straight after the other, before the first save has landed', async () => {
+    model(true)
+    const user = userEvent.setup()
+    let slow = false
+    const real = backend.data.bind(backend)
+    vi.spyOn(backend, 'data').mockImplementation((id: string) => ({
+      ...real(id),
+      saveSettings: async (patch) => { if (slow) await new Promise((r) => setTimeout(r, 150)); return real(id).saveSettings(patch) },
+    }))
+    const three = ['Likes tea', 'Sister is called Sandra', 'Works late on Thursdays']
+    const me = await open('/app/settings/ora/conversation', async (id) => { await backend.data(id).saveSettings({ ora: { memory: three } as never }) })
+    slow = true
+    await user.click(within(card()).getByRole('button', { name: 'Forget: Likes tea' }))
+    await user.click(within(card()).getByRole('button', { name: 'Forget: Sister is called Sandra' }))
+    await vi.waitFor(async () => expect((await stored(me.id)).ora?.memory).toEqual(['Works late on Thursdays']))
+    expect(within(card()).getAllByRole('listitem')).toHaveLength(1)
+  })
+
+  it('hands the keyboard focus to the next note when one is forgotten, and to the switch when none is left', async () => {
+    model(true)
+    const user = userEvent.setup()
+    await open('/app/settings/ora/conversation', withNotes())
+    await user.click(within(card()).getByRole('button', { name: 'Forget: Likes to plan the evening before' }))
+    expect(within(card()).getByRole('button', { name: 'Forget: Sister is called Sandra' })).toHaveFocus()
+    await user.click(within(card()).getByRole('button', { name: 'Forget: Sister is called Sandra' }))
+    expect(within(card()).getByRole('switch', { name: 'Learn about me' })).toHaveFocus()
+  })
+
+  it('forgets everything only after asking, and not at all if the person says no', async () => {
+    model(true)
+    const user = userEvent.setup()
+    const me = await open('/app/settings/ora/conversation', withNotes())
+    await user.click(within(card()).getByRole('button', { name: 'Forget everything' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Forget everything?' })
+    expect(dialog).toHaveTextContent('Your conversations, tasks and schedule are not touched.')
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: 'Forget everything?' })).not.toBeInTheDocument()
+    expect((await stored(me.id)).ora?.memory).toEqual(notes)
+    await user.click(within(card()).getByRole('button', { name: 'Forget everything' }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Forget everything?' })).getByRole('button', { name: 'Yes, forget it all' }))
+    expect(await within(card()).findByText('Nothing yet.')).toBeInTheDocument()
+    expect((await stored(me.id)).ora?.memory).toEqual([])
+  })
+
+  it('switches learning off for real: saved, and the notes that are kept are said to be unused', async () => {
+    model(true)
+    const user = userEvent.setup()
+    const me = await open('/app/settings/ora/conversation', withNotes())
+    await user.click(within(card()).getByRole('switch', { name: 'Learn about me' }))
+    expect(await screen.findByText('Saved')).toBeInTheDocument()
+    expect(within(card()).getByRole('switch', { name: 'Learn about me' })).not.toBeChecked()
+    expect(within(card()).getByText('Switched off. These notes are kept, but not used or sent.')).toBeInTheDocument()
+    const ora = (await stored(me.id)).ora!
+    expect(ora.learn).toBe(false)
+    expect(ora.memory).toEqual(notes) // switching off does not delete: that is the person's choice, with its own button
+  })
+
+  it('says plainly that nothing is learned when no AI model is connected', async () => {
+    model(false)
+    await open('/app/settings/ora/conversation')
+    expect(await within(card()).findByText('Nothing is learned here: no AI model is connected.')).toBeInTheDocument()
+  })
+
+  it('is part of what is downloaded, and clearing the conversations leaves it alone', async () => {
+    model(true)
+    const user = userEvent.setup()
+    const me = await open('/app/settings/ora/conversation', async (id) => { await withNotes()(id); saveChat(id, 'tab', [{ id: 'm1', role: 'user', content: 'hello there' }]) })
+    await user.click(screen.getByRole('button', { name: 'Clear history' }))
+    await user.click(within(await screen.findByRole('dialog', { name: 'Clear all history?' })).getByRole('button', { name: 'Yes, clear it' }))
+    expect(await screen.findByText('History cleared')).toBeInTheDocument()
+    expect((await stored(me.id)).ora?.memory).toEqual(notes)
+    expect(within(card()).getAllByRole('listitem')).toHaveLength(2)
+  })
+
+  it('is in the download from Privacy & security', async () => {
+    model(true)
+    const user = userEvent.setup()
+    await open('/app/settings/ora/privacy', withNotes())
+    let blob: Blob | undefined
+    URL.createObjectURL = vi.fn((b: Blob) => { blob = b; return 'blob:test' }) as never
+    URL.revokeObjectURL = vi.fn() as never
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    await user.click(screen.getByRole('button', { name: 'Download' }))
+    const text = await new Promise<string>((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.readAsText(blob!) })
+    expect(JSON.parse(text).accountSettings.memory).toEqual(notes)
+  })
+})
+
 describe('saving', () => {
   it('shows Saved only once storage has confirmed the change, and keeps it', async () => {
     const user = userEvent.setup()
@@ -431,6 +552,57 @@ describe('voice knobs', () => {
     await open('/app/settings/ora/responses')
     for (const s of screen.getAllByRole('slider')) expect(s).toHaveAttribute('aria-disabled', 'true')
     expect(screen.getByText(/cannot speak text aloud/)).toBeInTheDocument()
+  })
+})
+
+describe('female or male voice', () => {
+  const voice = (name: string, lang = 'en-US') => ({ name, lang, localService: true, voiceURI: name, default: false })
+  let voices = [voice('Microsoft David - English (United States)'), voice('Microsoft Zira - English (United States)')]
+  const synth = { getVoices: () => voices, speaking: false, cancel() {}, speak() {}, addEventListener() {}, removeEventListener() {} }
+  const device = (id: string) => JSON.parse(localStorage.getItem(`taskflow.ora.device.${id}`) ?? '{}')
+  beforeEach(() => {
+    voices = [voice('Microsoft David - English (United States)'), voice('Microsoft Zira - English (United States)')]
+    Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true })
+  })
+  afterEach(() => { delete (window as unknown as { speechSynthesis?: unknown }).speechSynthesis })
+
+  it('is female until it is changed, and the choice is kept on this device', async () => {
+    const user = userEvent.setup()
+    const me = await open('/app/settings/ora/responses')
+    const pick = screen.getByRole('combobox', { name: 'Female or male voice' })
+    expect(pick).toHaveValue('female')
+    expect(within(pick).getAllByRole('option').map((o) => o.textContent)).toEqual(['Female', 'Male'])
+    await user.selectOptions(pick, 'male')
+    expect(device(me.id).voiceGender).toBe('male')
+    await user.selectOptions(pick, 'female')
+    expect(device(me.id).voiceGender).toBe('female')
+    expect((await stored(me.id)).ora).toBeUndefined() // not on the account
+  })
+
+  it('lets go of a voice chosen by name when a kind is chosen, and takes the kind of a voice that is chosen by name', async () => {
+    const user = userEvent.setup()
+    const me = await open('/app/settings/ora/responses')
+    const byName = screen.getByRole('combobox', { name: /'s voice$/ })
+    await user.selectOptions(byName, 'Microsoft David - English (United States)')
+    expect(device(me.id)).toMatchObject({ voiceURI: 'Microsoft David - English (United States)', voiceGender: 'male' })
+    expect(screen.getByRole('combobox', { name: 'Female or male voice' })).toHaveValue('male')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Female or male voice' }), 'female')
+    expect(device(me.id)).toMatchObject({ voiceURI: '', voiceGender: 'female' })
+  })
+
+  it('does not keep speaking a man\'s voice that was saved before there was a setting, and does not show it as chosen', async () => {
+    voices = [voice('Microsoft George - English (United States)'), voice('Microsoft Hazel - English (United States)')]
+    await open('/app/settings/ora/responses', (id) => localStorage.setItem(`taskflow.ora.device.${id}`, JSON.stringify({ voiceURI: 'Microsoft George - English (United States)', volume: 0.9 })))
+    expect(screen.getByRole('combobox', { name: 'Female or male voice' })).toHaveValue('female')
+    expect(screen.getByRole('combobox', { name: /'s voice$/ })).toHaveValue('') // "Best match for the language", which is what is spoken
+  })
+
+  it('says so, and cannot be chosen, when this browser has no voice of a kind for the reply language', async () => {
+    voices = [voice('Microsoft Zira - English (United States)')]
+    await open('/app/settings/ora/responses')
+    const male = within(screen.getByRole('combobox', { name: 'Female or male voice' })).getByRole('option', { name: 'Male (none available)' })
+    expect(male).toBeDisabled()
+    expect(within(screen.getByRole('combobox', { name: 'Female or male voice' })).getByRole('option', { name: 'Female' })).toBeEnabled()
   })
 })
 

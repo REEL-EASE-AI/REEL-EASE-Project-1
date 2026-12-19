@@ -9,3 +9,6 @@ playwright-report
 test-results
 *.log
 .DS_Store
+
+# Vite leaves a temporary copy of its config here when it is stopped abruptly
+vite.config.ts.timestamp-*

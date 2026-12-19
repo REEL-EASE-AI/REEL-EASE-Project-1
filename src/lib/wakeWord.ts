@@ -50,16 +50,47 @@ export function heardName(transcript: string, name: string): boolean {
   return false
 }
 
+/** Words that may come before the name ("hey ORA") or follow it ("ORA, hello") without being part of the request. */
+const GREETINGS = new Set(['hi', 'hello', 'hey', 'hallo', 'yo'])
+const FILLERS = new Set([...GREETINGS, 'okay', 'ok', 'please', 'um', 'uh', 'hm', 'hmm', 'so', 'and'])
+const trimStart = (s: string) => s.replace(/^[\s,.:;!?-]+/, '').trim()
+const trimEnd = (s: string) => s.replace(/[\s,.:;-]+$/, '').trim()
+
+/** A call by name: what was asked, and how it was greeted ("hi", "hello", or nothing). */
+export interface Called {
+  /** What was asked, without the name or the greeting. An empty string when only the name was said. */
+  request: string
+  greeting: string
+}
+
 /**
- * What was said after the name: "Aura, what is on today" gives "what is on today". An empty string when only the name was said, and
- * null when the name is not in it at all. Only names written as one word can be found this way (ORA, Aura and the rest of WAKE_NAMES).
+ * Was the twin called by name, and what was asked? The name counts only when it begins the sentence ("Aura, what is on today",
+ * "hey ORA, add milk") or ends it ("what is on today, Aura"); said in the middle of a sentence ("I love the aura of this place") it is
+ * not a call. A greeting or a filler next to the name is not part of the request, so "hi ORA" and "ORA, hello" are only the name.
+ * Null when the name was not used to call. Only names written as one word can be found this way (ORA, Aura and the rest of WAKE_NAMES).
  */
-export function afterName(transcript: string, names: readonly string[]): string | null {
+export function requestFrom(transcript: string, names: readonly string[]): Called | null {
   const own = (s: string) => plain(s).replace(/[^\p{L}\p{N}]/gu, '')
   const targets = names.map(own).filter((n) => n.length >= MIN_WAKE_LENGTH)
   const words = transcript.trim().split(/\s+/).filter(Boolean)
-  for (let i = 0; i < words.length; i++) {
-    if (targets.includes(own(words[i]!))) return words.slice(i + 1).join(' ').replace(/^[\s,.:;!?-]+/, '').trim()
+  const isName = (w: string) => targets.includes(own(w))
+  const isFiller = (w: string) => isName(w) || FILLERS.has(own(w))
+  const greetingIn = (ws: string[]) => ws.map(own).find((w) => GREETINGS.has(w)) ?? ''
+
+  // The name first, after nothing but greetings: "hey ora, add milk".
+  let at = 0
+  while (at < words.length && !isName(words[at]!) && FILLERS.has(own(words[at]!))) at++
+  if (at < words.length && isName(words[at]!)) {
+    const rest = words.slice(at + 1)
+    let skip = 0
+    while (skip < rest.length && isFiller(rest[skip]!)) skip++
+    return { request: trimStart(rest.slice(skip).join(' ')), greeting: greetingIn([...words.slice(0, at), ...rest.slice(0, skip)]) }
+  }
+  // The name last, with nothing after it but fillers: "what is on today, aura".
+  let last = words.length - 1
+  while (last >= 0 && !isName(words[last]!) && FILLERS.has(own(words[last]!))) last--
+  if (last > 0 && isName(words[last]!)) {
+    return { request: trimEnd(words.slice(0, last).join(' ')), greeting: greetingIn(words.slice(last + 1)) }
   }
   return null
 }

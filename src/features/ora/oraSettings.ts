@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'r
 import { useAuth } from '../../app/AuthProvider'
 import { useStore } from '../../app/DataProvider'
 import { normaliseOra, type OraAccount, type Sensitivity } from '../../../supabase/functions/_shared/ora'
+import type { VoiceGender } from './voiceGender'
 
 export * from '../../../supabase/functions/_shared/ora'
 
@@ -19,6 +20,8 @@ export interface OraDevice {
   micAllowed: boolean
   /** The speech voice, by its id in this browser. Empty means the best one for the reply language. */
   voiceURI: string
+  /** Which kind of voice is used when none is chosen by name. Worked out from the voices' names (voiceGender.ts), so it is a best guess. */
+  voiceGender: VoiceGender
   rate: number
   pitch: number
   volume: number
@@ -29,7 +32,7 @@ export interface OraDevice {
 }
 
 export const DEFAULT_DEVICE: OraDevice = {
-  micAllowed: true, voiceURI: '', rate: 1, pitch: 1, volume: 1,
+  micAllowed: true, voiceURI: '', voiceGender: 'female', rate: 1, pitch: 1, volume: 1,
   readAloud: false, spokenConfirmations: false, spokenUpdates: false, soundEffects: false,
 }
 
@@ -48,6 +51,7 @@ export function normaliseDevice(raw: unknown): OraDevice {
   return {
     micAllowed: flag(r.micAllowed, d.micAllowed),
     voiceURI: typeof r.voiceURI === 'string' ? r.voiceURI.slice(0, 300) : '',
+    voiceGender: r.voiceGender === 'male' ? 'male' : 'female',
     rate: clampNum(r.rate, RATE_RANGE.min, RATE_RANGE.max, d.rate),
     pitch: clampNum(r.pitch, PITCH_RANGE.min, PITCH_RANGE.max, d.pitch),
     volume: clampNum(r.volume, 0, 1, d.volume),
@@ -120,8 +124,10 @@ export function useOraSaver() {
   // that is still queued.
   useEffect(() => { if (pending.current === 0) latest.current = account }, [account])
 
-  return useCallback((patch: Partial<OraAccount>): Promise<void> => {
-    const next = normaliseOra({ ...latest.current, ...patch })
+  // `patch` may be a function of the settings as they are right now (including changes still waiting to be saved), run at once, so two
+  // changes made together (two notes kept in one reply) are both kept.
+  return useCallback((patch: Partial<OraAccount> | ((current: OraAccount) => Partial<OraAccount>)): Promise<void> => {
+    const next = normaliseOra({ ...latest.current, ...(typeof patch === 'function' ? patch(latest.current) : patch) })
     latest.current = next
     pending.current += 1
     const run = chain.current.catch(() => undefined).then(async () => {

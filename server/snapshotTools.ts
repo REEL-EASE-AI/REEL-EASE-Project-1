@@ -5,6 +5,7 @@
 // The requested changes come back to the browser, which makes them right away and keeps them undoable for 30 seconds, like any other.
 
 import { buildProposal, buildUi, isIso, isUuid, clip, type Json, type Lookup, type UiAction } from '../supabase/functions/_shared/brain'
+import { buildLearn, type Notes } from '../supabase/functions/_shared/ora'
 
 // Type aliases (not interfaces) so they can be given to code that takes plain JSON objects.
 export type DemoList = { id: string; name: string }
@@ -49,9 +50,10 @@ const byDue = (a: DemoTask, b: DemoTask) => (a.due_at ?? '9999').localeCompare(b
 
 /**
  * The tools, answering from the copy. Read tools return what is in it. Proposal tools are checked by the shared code and added to
- * `proposals`; nothing is changed, here or anywhere. Like the online version, it never throws.
+ * `proposals`; nothing is changed, here or anywhere. The model can also ask the page to keep or drop notes about the person, which go
+ * back in `ui`. Like the online version, it never throws.
  */
-export function snapshotTools(data: DemoData, proposals: Proposal[], ui: UiAction[] = []): (name: string, input: Json) => Promise<string> {
+export function snapshotTools(data: DemoData, proposals: Proposal[], ui: UiAction[] = [], notes?: Notes): (name: string, input: Json) => Promise<string> {
   const look: Lookup = {
     task: async (id) => data.tasks.find((t) => t.id === id) ?? null,
     hasList: async (id) => data.lists.some((l) => l.id === id),
@@ -82,6 +84,12 @@ export function snapshotTools(data: DemoData, proposals: Proposal[], ui: UiActio
           return JSON.stringify(data.reminders.filter((r) => r.status === 'pending').sort((a, b) => a.remind_at.localeCompare(b.remind_at))
             .slice(0, 100).map(({ id, title, remind_at, task_id }) => ({ id, title, remind_at, task_id })))
         default: {
+          // Keeping or dropping a note about the person: the page saves it (this changes none of their tasks). Without `notes` these tools do not exist.
+          const learnt = notes ? buildLearn(name, input, notes) : null
+          if (learnt) {
+            if (learnt.ok) ui.push(...learnt.ui)
+            return learnt.reply
+          }
           const shown = buildUi(name, input)
           if (shown) {
             if (shown.ok) ui.push(shown.ui)

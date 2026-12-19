@@ -1,4 +1,4 @@
-import { Trash2 } from 'lucide-react'
+import { Trash2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useAuth } from '../../../app/AuthProvider'
 import { Button } from '../../../components/ui/Button'
@@ -7,7 +7,9 @@ import { cn } from '../../../lib/cn'
 import type { ChatMessage } from '../../../types'
 import { CHAT_CLEARED, CHAT_IDLE_MINUTES, CHAT_SAVED, chatTitle, clearChat, deleteChat, loadChat, loadHistory } from '../../ai-assistant/chatMemory'
 import { TWIN } from '../../ai-assistant/twin'
-import { Group, Row, Rows, useOra } from '../ui'
+import { Group, Row, Rows, SwitchRow, useOra } from '../ui'
+import { useEngine } from '../hooks'
+import { factId } from '../oraSettings'
 
 interface Entry { id: string; title: string; messages: ChatMessage[] }
 
@@ -85,9 +87,11 @@ export function Conversation() {
             if (open === asking.id) setOpen(null)
             setAsking(null)
           }}
-          body={<p>“{asking.title}” will be deleted for good. Your other conversations, tasks and schedule are not touched.</p>} />
+          body={<p>“{asking.title}” will be deleted for good. Your other conversations, tasks, schedule and what it knows about you are not touched.</p>} />
       )}
     </Group>
+
+    <Notes />
 
     <Group title="Clear history">
       <Rows>
@@ -107,8 +111,69 @@ export function Conversation() {
           setCleared(true)
           setClearing(false)
         }}
-        body={<p>This permanently deletes every conversation you have had with {TWIN.full}, and empties the chat window. Your tasks, schedule and activity log are not touched.</p>} />
+        body={<p>This permanently deletes every conversation you have had with {TWIN.full}, and empties the chat window. Your tasks, schedule, activity log and what it knows about you are not touched.</p>} />
     )}
     </div>
+  )
+}
+
+/**
+ * What it has learned about the person: short notes, each of which can be deleted, and the one switch that stops it learning. Nothing is
+ * kept that is not listed here. They are sent to the AI model with each message while learning is on, and not at all while it is off.
+ */
+const CARD = 'section[aria-label="What Taskflo AI (ORA) knows about you"]'
+const cardSwitch = () => document.querySelector<HTMLElement>(`${CARD} [role="switch"]`)
+
+/** The button that is about to disappear gives its focus to the next note's button (the one before it if it was the last), or to the switch when no note is left. */
+function keepFocus(from: HTMLElement) {
+  const all = Array.from(document.querySelectorAll<HTMLElement>(`${CARD} ul button`))
+  const at = all.indexOf(from)
+  ;(all[at + 1] ?? all[at - 1] ?? cardSwitch())?.focus()
+}
+
+function Notes() {
+  const { account, save } = useOra()
+  const engine = useEngine()
+  const [kind, setKind] = useState(engine?.kind ?? 'basic')
+  const [forgetting, setForgetting] = useState(false)
+  // In demo mode whether a model answers is only known by asking this computer.
+  useEffect(() => {
+    let on = true
+    void engine?.detect?.().then((k) => { if (on) setKind(k) }, () => {})
+    return () => { on = false }
+  }, [engine])
+  const note = kind === 'basic' ? 'Nothing is learned here: no AI model is connected.' : !account.learn && account.memory.length ? 'Switched off. These notes are kept, but not used or sent.' : undefined
+
+  return (
+    <>
+      <Group title={`What ${TWIN.full} knows about you`}>
+        <Rows>
+          <SwitchRow label="Learn about me" hint="What it learns is sent to the AI model along with your messages." checked={account.learn} onChange={(v) => void save({ learn: v })} note={note} />
+        </Rows>
+        {account.memory.length === 0
+          ? <p className="meta mt-3">Nothing yet.</p>
+          : (
+            <ul aria-label="What it knows about you" className="ruled mt-3 text-[14px]">
+              {account.memory.map((n) => (
+                <li key={factId(n)} className="flex items-center justify-between gap-3 py-2">
+                  <span className="min-w-0 break-words">{n}</span>
+                  <button type="button" aria-label={`Forget: ${n}`} onClick={(e) => { keepFocus(e.currentTarget); void save((cur) => ({ memory: cur.memory.filter((x) => factId(x) !== factId(n)) })) }}
+                    className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink3 hover:bg-ink/10 hover:text-ink"><X className="x-turn" size={16} strokeWidth={1.5} aria-hidden="true" /></button>
+                </li>
+              ))}
+            </ul>
+          )}
+        <Rows>
+          <Row label="Forget everything" center>
+            <Button variant="dangerText" disabled={account.memory.length === 0} onClick={() => setForgetting(true)}>Forget everything</Button>
+          </Row>
+        </Rows>
+      </Group>
+      {forgetting && (
+        <ConfirmDialog title="Forget everything?" confirmLabel="Yes, forget it all" onClose={() => setForgetting(false)}
+          onConfirm={() => { void save({ memory: [] }); setForgetting(false); window.setTimeout(() => cardSwitch()?.focus(), 0) }}
+          body={<p>This deletes every note {TWIN.full} has kept about you. Your conversations, tasks and schedule are not touched.</p>} />
+      )}
+    </>
   )
 }
