@@ -21,6 +21,7 @@ describe('how much of the conversation goes along with something said aloud', ()
 
   it('has a cap, and keeps at least the usual few when the conversation is only just starting or the start is unknown', () => {
     const long = spokenContext(chat(41), 'm0')
+    expect(SPOKEN_CAP).toBe(30)
     expect(long.length).toBeLessThanOrEqual(SPOKEN_CAP)
     expect(long[0]!.role).toBe('user')
     expect(spokenContext(chat(9), 'm6').length).toBeGreaterThanOrEqual(5)

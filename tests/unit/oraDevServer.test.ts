@@ -171,7 +171,7 @@ describe('chat', () => {
 
   it('has no tool that changes saved data directly: only reading, proposing, and four that change what the page shows or keeps about the person', async () => {
     script = [say('ok')]
-    await ask(handler(), chatBody('hi'))
+    await ask(handler(), chatBody('add milk to my list'))
     const names = modelCalls[0].body.tools[0].functionDeclarations.map((t: any) => t.name as string)
     expect(names.every((n: string) => n.startsWith('list_') || n.startsWith('propose_') || ['open_page', 'set_theme', 'remember', 'forget'].includes(n))).toBe(true)
     expect(names).toEqual(expect.arrayContaining(['propose_create_list', 'propose_create_event', 'propose_settings', 'propose_delete_reminder']))
@@ -230,7 +230,79 @@ describe('chat', () => {
     expect(system).toMatch(/switched off/)
     expect(modelCalls[0].body.tools[0].functionDeclarations.map((t: any) => t.name)).not.toEqual(expect.arrayContaining(['remember']))
     expect(r.json().ui).toEqual([])
-    expect(JSON.stringify(modelCalls[1].body.contents)).toContain('learning is switched off')
+    expect(JSON.stringify(modelCalls[1].body.contents)).toContain('that tool is not available in this reply') // it was not offered, so it is not run
+  })
+
+  const toolNames = (i = 0) => modelCalls[i].body.tools[0].functionDeclarations.map((t: any) => t.name as string)
+  const systemOf = (i = 0) => modelCalls[i].body.systemInstruction.parts[0].text as string
+  const said = (...turns: string[]) => ({ messages: turns.map((content, i) => ({ role: i % 2 === 0 ? 'user' : 'assistant', content })) })
+
+  it('takes away every way of changing their tasks when the message is only talk, and says how to take it', async () => {
+    script = [say('That sounds like a long day. Do you want a break, or shall we look at what is left?')]
+    await ask(handler(), chatBody('x', said("I've been working on this project all day. I'm exhausted.")))
+    expect(toolNames().some((n: string) => n.startsWith('propose_'))).toBe(false)
+    expect(toolNames()).toEqual(expect.arrayContaining(['list_tasks', 'remember']))
+    expect(systemOf()).toMatch(/How to take their latest message/)
+    expect(systemOf()).toMatch(/not an instruction/)
+    expect(systemOf()).toMatch(/tired/)
+  })
+
+  it('keeps every tool, and adds nothing, for a plain instruction', async () => {
+    script = [say('ok')]
+    await ask(handler(), chatBody('x', said('Create a project called Website Redesign')))
+    expect(toolNames()).toEqual(expect.arrayContaining(['propose_create_tasks', 'propose_create_list', 'propose_delete_task']))
+    expect(systemOf()).not.toMatch(/How to take their latest message/)
+  })
+
+  it('reads a correction in the light of what came before, with the thing it is about, and keeps the tools', async () => {
+    script = [say('Moved to Friday.')]
+    await ask(handler(), chatBody('x', said('Remind me to call Sandra at 9', 'Ok, I have set that reminder.', 'Actually, make that Friday')))
+    expect(systemOf()).toMatch(/correcting something/)
+    expect(toolNames()).toEqual(expect.arrayContaining(['propose_reminder']))
+  })
+
+  it('tells the model which question it had asked, so a bare yes means something', async () => {
+    script = [say('Done.')]
+    await ask(handler(), chatBody('x', said('plan my week', 'I can put a plan in your schedule. Want me to do that?', 'yes please')))
+    expect(systemOf()).toMatch(/You had just asked: "I can put a plan in your schedule\. Want me to do that\?"/)
+    expect(systemOf()).toMatch(/answering yes or no/)
+    expect(toolNames().some((n: string) => n.startsWith('propose_'))).toBe(true)
+  })
+
+  it('sends a long conversation as the latest messages word for word and a short memory of the rest, and never the whole of it', async () => {
+    const turns = Array.from({ length: 60 }, (_, i) => (i % 2 === 0 ? `question number ${i} about my week` : `answer number ${i}`))
+    script = [say('ok')]
+    await ask(handler(), chatBody('x', said(...turns, 'and what about Friday?')))
+    const contents = modelCalls[0].body.contents as any[]
+    expect(contents.length).toBeLessThanOrEqual(16)
+    expect(contents.at(-1).parts[0].text).toBe('and what about Friday?')
+    expect(contents[0].role).toBe('user')
+    expect(systemOf()).toMatch(/Earlier in this conversation, shortened:/)
+    expect(systemOf()).toMatch(/they said: "question number \d+ about my week"/)
+    expect(JSON.stringify(modelCalls[0].body)).not.toContain('question number 0 ')
+  })
+
+  it('does not cut the latest answer when the person asks for it again in another form, and cuts an old long one', async () => {
+    const essay = 'word '.repeat(2400).trim() // 12,000 characters: more than the old limit of 4,000
+    script = [say('Translated.')]
+    await ask(handler(), chatBody('x', said('write an essay about tea', essay, 'translate that into French')))
+    const texts = (modelCalls[0].body.contents as any[]).map((c) => c.parts[0].text as string)
+    expect(texts[1]).toBe(essay)
+    script = [say('ok')]
+    await ask(handler(), chatBody('x', said(essay, 'ok', 'thanks', 'fine', 'and now?')))
+    const old = (modelCalls[1].body.contents as any[])[0].parts[0].text as string
+    expect(old.length).toBeLessThan(2000)
+  })
+
+  it('leaves room for a long answer to something typed, and keeps the short limit for something said aloud', async () => {
+    script = [say('A long answer.')]
+    await ask(handler(), chatBody('write me a short essay about tea'))
+    expect(modelCalls[0].body.generationConfig.maxOutputTokens).toBe(3000)
+    script = [say('Short.')]
+    await ask(handler(), chatBody('what is on today', { spoken: true }))
+    expect(modelCalls[1].body.generationConfig.maxOutputTokens).toBe(2048)
+    expect(modelCalls[0].body.systemInstruction.parts[0].text).toMatch(/general-purpose assistant/)
+    expect(modelCalls[0].body.systemInstruction.parts[0].text).not.toMatch(/read out loud/)
   })
 
   it('tells the model the person’s first name and nothing else about who they are', async () => {
@@ -387,11 +459,11 @@ describe('limits', () => {
     expect(last).toBe(429)
   })
 
-  it('says so, and changes nothing, when the model does not answer within the limit', async () => {
+  it('says so, and changes nothing, when the model does not answer within the limit (the short one, for something said aloud: something typed is given at least 15 seconds)', async () => {
     const never = (async (_u: string, init: { signal: AbortSignal }) => new Promise<Response>((_ok, no) => init.signal.addEventListener('abort', () => no(new TypeError('aborted'))))) as unknown as typeof fetch
     const h = createOraHandler({ env: (k) => ({ GEMINI_API_KEY: KEY, ORA_BUDGET_MS: '2000' } as Record<string, string>)[k], fetchImpl: never })
     const began = Date.now()
-    const r = await ask(h, chatBody('add call Sandra'))
+    const r = await ask(h, chatBody('add call Sandra', { spoken: true }))
     expect(Date.now() - began).toBeLessThan(3_500) // the limit set in the server settings, not a minute
     expect(r.out.status).toBe(502)
     expect(r.json().error).toMatch(/took too long.*nothing was changed/)

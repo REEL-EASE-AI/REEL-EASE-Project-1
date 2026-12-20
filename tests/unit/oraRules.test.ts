@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
-  DEFAULT_ORA, MAX_NOTES, MAX_NOTES_BYTES, MAX_NOTE_LENGTH, MAX_PRONUNCIATIONS, MAX_TERMS, CONTEXT_MESSAGES, MEMORY_TOOLS, applyLearned, buildLearn, cleanNote, factId, firstName, learningNote, noteProblem, normaliseOra, promptNotes, spokenNote, trimContext,
+  DEFAULT_ORA, MAX_NOTES, MAX_NOTES_BYTES, MAX_NOTE_LENGTH, MAX_PRONUNCIATIONS, MAX_TERMS, MEMORY_TOOLS, applyLearned, buildLearn, cleanNote, factId, firstName, learningNote, noteProblem, normaliseOra, promptNotes, spokenNote,
 } from '../../supabase/functions/_shared/ora'
 import {
   DEFAULT_DEVICE, normaliseDevice, readOraDevice, writeOraDevice,
@@ -91,14 +91,6 @@ describe('the name ORA is given', () => {
 })
 
 describe('conversation memory', () => {
-  const msgs = Array.from({ length: 40 }, (_, i) => i)
-  it('always shows ORA the latest 20 messages: it is not a setting', () => {
-    expect(CONTEXT_MESSAGES).toBe(20)
-    expect(trimContext(msgs)).toHaveLength(20)
-    expect(trimContext(msgs)[0]).toBe(20)
-    expect(trimContext(msgs).at(-1)).toBe(39)
-    expect(trimContext([1, 2, 3])).toEqual([1, 2, 3])
-  })
   it('has no setting for it, and drops one that an older save left behind', () => {
     const old = normaliseOra({ ...DEFAULT_ORA, context: 'none', askWhenUnclear: false })
     expect(old).not.toHaveProperty('context')

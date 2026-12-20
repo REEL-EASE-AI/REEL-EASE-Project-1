@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { BrainError, BUDGET_MS, HEDGE_MS, SYSTEM, TOOLS, budgetFrom, buildProposal, checkKeys, buildSnapshot, buildUi, claimsDone, converse, forgetRefusals, isRecorded, localTime, pickProviders, recordedReply, type Lookup, type Provider } from '../../supabase/functions/_shared/brain'
+import { BrainError, BUDGET_MS, HEDGE_MS, SYSTEM, TOOLS, TYPED_BUDGET_MS, LONG_BUDGET_MS, LONG_HEDGE_MS, LONG_MAX_TOKENS, budgetFrom, limitsFor, buildProposal, checkKeys, buildSnapshot, buildUi, claimsDone, unbackedClaim, converse, forgetRefusals, isRecorded, localTime, pickProviders, recordedReply, type Lookup, type Provider } from '../../supabase/functions/_shared/brain'
 import { MEMORY_TOOLS } from '../../supabase/functions/_shared/ora'
 
 /**
@@ -262,6 +262,61 @@ describe('a reply that says something was done when nothing was', () => {
   it('recognises the model saying it did something itself, and not other talk', () => {
     for (const said of ["I've proposed creating a list.", 'I have added it to your tasks.', 'I opened the schedule.', "I've switched to dark mode.", 'I just renamed it.', "I'\nve proposed updating your hours.", 'I\u2019ve opened it.']) expect(claimsDone(said), said).toBe(true)
     for (const said of ['You have completed three tasks.', "I can't add that yet.", 'I have not created it.', 'Two tasks are due today.', 'Do you want me to add it?', 'I will add it now.']) expect(claimsDone(said), said).toBe(false)
+  })
+
+  it('does not take a piece of writing the person asked for as a claim, but still catches one about the app', async () => {
+    const letter = 'Dear Hiring Manager,\n\nIn my current role I created a reporting dashboard used by 40 staff and I added automated checks that I set up myself.\n\nYours sincerely,\nAda'
+    const story = 'I opened the door and the room was dark. I put my hand on the wall and I turned on the light.'
+    const recipe = 'Heat the oven. I added a pinch of salt and I set the oven to 180, then I put the tray in.'
+    for (const [asked, said] of [['write a cover letter for a data analyst job', letter], ['tell me a story about a haunted house', story], ['write out my grandmother\u2019s recipe', recipe], ['draft an email to Sam about the slides', 'Hi Sam, I have updated the slides and I will send them tonight.']] as const) {
+      expect(unbackedClaim(said, asked), asked).toBe(false)
+      script = [say(said)]
+      sent = []
+      const out = await converse({ providers: [provider('openai')], system: 's', history: [{ role: 'user', content: asked }], runTool: recorded, fetchImpl: stand })
+      expect(out.reply, asked).toBe(said)
+      expect(sent, asked).toHaveLength(1) // no second call to nudge it
+    }
+    // A draft that speaks of the schedule or of tasks, as the person's own voice to someone else, is still a draft.
+    expect(unbackedClaim("Hi team,\n\nI've updated the schedule for next week and I moved the Tuesday meeting to Thursday.\n\nThanks, Ada", 'write an email to my team telling them I updated the schedule and moved the Tuesday meeting')).toBe(false)
+    // A request to write something that is really a change to the app is still guarded, and so is a claim when nothing was asked in writing.
+    expect(unbackedClaim("I've added a note to call Sam to your list.", 'write a note to call Sam')).toBe(true)
+    expect(unbackedClaim("I've added it to your tasks.", 'add milk')).toBe(true)
+    expect(unbackedClaim("I've added it to your tasks.", 'write an essay')).toBe(true)
+    // A change to the app that happens to mention a writing word is never excused by it.
+    for (const [asked, said] of [
+      ['remind me to email Sandra on Friday at 9', "Ok Ada, I've added Email Sandra for Friday at 9."], ['add a task to write my essay', "Ok Ada, I've added that for you."],
+      ['schedule a call to post the letter tomorrow at 3', "I've scheduled it for tomorrow at 3."], ['remind me to send the message to Bob', "I've set it for 5pm."],
+      ['put the toast speech on my list', "I've added it."],
+    ] as const) expect(unbackedClaim(said, asked), asked).toBe(true)
+    // The end of a long reply counts as well as the start: a plan that closes with a claim is a claim.
+    const plan = `Here is a plan for Saturday.\n${Array.from({ length: 30 }, (_, i) => `- ${8 + i % 12}:00 something to do, with a few more words on the line`).join('\n')}\nI've added all of these to your calendar.`
+    expect(plan.indexOf("I've added")).toBeGreaterThan(700)
+    expect(unbackedClaim(plan, 'plan my saturday and put it on my calendar')).toBe(true)
+    // The middle of a long answer is not a report of an action.
+    expect(unbackedClaim(`Here is how it works. ${'It takes a while. '.repeat(45)}I added salt at this point. ${'It takes a while. '.repeat(45)}Enjoy.`, 'explain how it works')).toBe(false)
+  })
+
+  it('does not run a tool that was not offered for this reply, and does not tell the model to call one', async () => {
+    const readOnly = TOOLS.filter((t) => !t.name.startsWith('propose_'))
+    const ran: string[] = []
+    const track = async (name: string) => { ran.push(name); return 'Change recorded. The app makes it right after your reply, and the user can undo it for 30 seconds.' }
+    // It asks for a tool that was taken away: nothing runs, and it is told so.
+    script = [
+      reply({ choices: [{ message: { content: null, tool_calls: [{ id: 'c1', type: 'function', function: { name: 'propose_create_list', arguments: '{"name":"Projects"}' } }] } }] }),
+      say('I cannot change anything here, but I can help you plan it.'),
+    ]
+    const out = await converse({ providers: [provider('openai')], system: 's', history, tools: readOnly, runTool: track, fetchImpl: stand })
+    expect(ran).toEqual([])
+    expect(out.reply).toBe('I cannot change anything here, but I can help you plan it.')
+    expect(JSON.stringify(sent[1]!.body.messages)).toContain('that tool is not available in this reply')
+    // A claim with nothing offered: it is not told to call a tool it does not have.
+    sent = []
+    script = [say("I've created a new list for your projects."), say('Sorry, I cannot do that in this reply.')]
+    await converse({ providers: [provider('openai')], system: 's', history, tools: readOnly, runTool: track, fetchImpl: stand })
+    const nudge = JSON.stringify(sent[1]!.body.messages)
+    expect(nudge).toContain('you cannot change anything in this reply')
+    expect(nudge).not.toContain('call the tool now')
+    expect(ran).toEqual([])
   })
 
   it('tells the model nothing happened and lets it make the call, rather than showing a claim that is not true', async () => {
@@ -601,7 +656,7 @@ describe('what it is told about being with the person', () => {
     expect(prompt).toMatch(/close friend/)
     expect(prompt).toMatch(/answer first/)
     expect(prompt).toMatch(/Talk the way they talk/)
-    expect(prompt).toMatch(/Never bring up what they did not ask about/)
+    expect(prompt).toMatch(/never bring up what they did not ask about/)
     expect(prompt).toMatch(/Their tone and length preferences at the end come first/)
   })
 
@@ -622,6 +677,81 @@ describe('what it is told about being with the person', () => {
     expect(prompt).toContain('Taskflo AI (ORA)')
     expect(prompt.replaceAll('Taskflo AI (ORA)', '')).not.toMatch(/\bORA\b/)
     expect(prompt).not.toMatch(/read out loud/)
+  })
+})
+
+describe('a general assistant as well as a task assistant', () => {
+  const prompt = SYSTEM('2026-12-18T12:00:00Z', 'UTC', '09:00', '17:00', [], 'SNAPSHOT', 'Ada')
+
+  it('is told it can help with any subject, in the depth the request needs, and what it cannot do', () => {
+    expect(prompt).toMatch(/general-purpose assistant, like ChatGPT/)
+    expect(prompt).toMatch(/explain, teach, summarise, translate, write and edit text/)
+    expect(prompt).toMatch(/help with code/)
+    expect(prompt).toMatch(/without touching their tasks/)
+    expect(prompt).toMatch(/Length: match the request/)
+    expect(prompt).toMatch(/complete, well-organised answer/)
+    expect(prompt).toMatch(/You cannot browse the internet/)
+    expect(prompt).toMatch(/you may be out of date/)
+    expect(prompt).toMatch(/never invent facts, quotes, sources, links or statistics/)
+    expect(prompt).toMatch(/act outside Taskflo/)
+  })
+
+  it('no longer keeps every answer short or limits answers to the person\u2019s own data', () => {
+    expect(prompt).not.toMatch(/Keep replies short/)
+    expect(prompt).not.toMatch(/chat about anything the user wants, briefly/)
+    expect(prompt).not.toMatch(/answer small talk and questions on any subject naturally and briefly/)
+    expect(prompt).toMatch(/About their tasks, schedule, reminders and lists, answer only from their own data/)
+  })
+
+  it('still asks for plain text, with lists, headings and code laid out in it', () => {
+    expect(prompt).toMatch(/plain text only: no markdown symbols/)
+    expect(prompt).toMatch(/code on its own lines, each indented by four spaces/)
+  })
+
+  it('gives something typed more time, a long piece the most (with a later second try and room for it), and something said aloud the short limits', () => {
+    expect(limitsFor(false, () => undefined)).toEqual({ budgetMs: TYPED_BUDGET_MS }) // the usual second try and size
+    expect(limitsFor(false, () => undefined, true)).toEqual({ budgetMs: LONG_BUDGET_MS, hedgeMs: LONG_HEDGE_MS, maxTokens: LONG_MAX_TOKENS })
+    expect(TYPED_BUDGET_MS).toBeGreaterThan(BUDGET_MS)
+    expect(LONG_BUDGET_MS).toBeGreaterThan(TYPED_BUDGET_MS)
+    expect(LONG_HEDGE_MS).toBeGreaterThan(HEDGE_MS)
+    expect(limitsFor(true, () => undefined)).toEqual({ budgetMs: undefined })
+    expect(limitsFor(true, () => undefined, true)).toEqual({ budgetMs: undefined }) // said aloud: always short
+    const over = (v: string) => (k: string) => (k === 'ORA_BUDGET_MS' ? v : undefined)
+    expect(limitsFor(true, over('9000')).budgetMs).toBe(9_000)
+    expect(limitsFor(false, over('9000')).budgetMs).toBe(TYPED_BUDGET_MS) // an override cannot shorten it
+    expect(limitsFor(false, over('9000'), true).budgetMs).toBe(LONG_BUDGET_MS)
+    expect(limitsFor(false, over('40000')).budgetMs).toBe(40_000)
+  })
+
+  it('writes a draft in the person\u2019s voice for them to send, and sends it to nobody', () => {
+    expect(prompt).not.toMatch(/never write messages as if you were them/)
+    expect(prompt).toMatch(/write it as a draft in their own voice for them to send themselves/)
+    expect(prompt).toMatch(/you cannot send anything/)
+    expect(prompt).toMatch(/never claim to be the user|you never claim to be the user/)
+  })
+
+  it('answers a request for a plan, a list or ideas in text, and changes the app only when asked to put it there', () => {
+    expect(prompt).toMatch(/If they ask you to plan their day or week, or to add, schedule, put or set something in Taskflo, do it with the tool at once/)
+    expect(prompt).toMatch(/If they only ask for ideas, a list or a plan to think about, and do not say to put it in Taskflo, write it out as text/)
+  })
+
+  it('leaves characters that belong to code or maths alone, and lets a short request be short', () => {
+    expect(prompt).toMatch(/characters that belong to the code or the maths itself stay exactly as they are/)
+    expect(prompt).toMatch(/if they ask for it short \("in one line"\), keep it short/)
+    expect(prompt).toMatch(/Their length preference at the end applies to everything else/)
+  })
+
+  it('says a reply that stopped at its limit was cut off, from each provider\u2019s own signal', async () => {
+    const note = /\(That was cut off\. Say continue and I will go on\.\)$/
+    script = [reply({ candidates: [{ content: { parts: [{ text: 'Chapter one is long and' }] }, finishReason: 'MAX_TOKENS' }] })]
+    expect((await converse({ providers: [provider('gemini')], system: 's', history, runTool: run, fetchImpl: stand })).reply).toMatch(note)
+    script = [reply({ choices: [{ message: { content: 'Chapter one is long and' }, finish_reason: 'length' }] })]
+    expect((await converse({ providers: [provider('openai')], system: 's', history, runTool: run, fetchImpl: stand })).reply).toMatch(note)
+    script = [reply({ content: [{ type: 'text', text: 'Chapter one is long and' }], stop_reason: 'max_tokens' })]
+    expect((await converse({ providers: [provider('anthropic')], system: 's', history, runTool: run, fetchImpl: stand })).reply).toMatch(note)
+    // A reply that finished says nothing of the kind.
+    script = [reply({ candidates: [{ content: { parts: [{ text: 'All of it.' }] }, finishReason: 'STOP' }] })]
+    expect((await converse({ providers: [provider('gemini')], system: 's', history, runTool: run, fetchImpl: stand })).reply).toBe('All of it.')
   })
 })
 

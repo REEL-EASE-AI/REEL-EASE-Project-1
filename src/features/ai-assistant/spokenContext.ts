@@ -2,8 +2,8 @@ import { CONVERSATION_MS } from './conversation'
 
 /** At least this many of the latest messages go along with something said aloud: a quick request is not a continuation of an old chat. */
 export const SPOKEN_FLOOR = 6
-/** A conversation by voice carries all of itself along, up to this many messages. */
-export const SPOKEN_CAP = 14
+/** A conversation by voice carries all of itself along, up to this many messages (the server keeps the latest few word for word and shortens the rest, so a long call is not forgotten and does not slow the answer). */
+export const SPOKEN_CAP = 30
 /** Sentences this far apart are one conversation: the time it keeps listening, and time for the answer and for saying it. */
 export const THREAD_GAP_MS = CONVERSATION_MS + 30_000
 

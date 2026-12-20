@@ -14,8 +14,9 @@
 //    supply them and the model is never asked: see ../_shared/ora.ts, which the browser shares so the
 //    two cannot disagree.
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4'
-import { MEMORY_TOOLS, buildLearn, firstName, learningNote, normaliseOra, promptNotes, spokenNote, trimContext, type Notes, type OraAccount } from '../_shared/ora.ts'
-import { SYSTEM, TOOLS, budgetFrom, buildProposal, buildSnapshot, buildUi, clip, converse, isIso, isUuid, pickProviders, BrainError, type Json, type Lookup, type SnapshotInput, type UiAction } from '../_shared/brain.ts'
+import { MEMORY_TOOLS, buildLearn, firstName, learningNote, normaliseOra, promptNotes, spokenNote, type Notes, type OraAccount } from '../_shared/ora.ts'
+import { TAKEN, itemsFrom, toolsFor, understand } from '../_shared/dialogue.ts'
+import { SYSTEM, TOOLS, buildProposal, buildSnapshot, buildUi, clip, converse, isIso, isUuid, limitsFor, pickProviders, BrainError, type Json, type Lookup, type SnapshotInput, type UiAction } from '../_shared/brain.ts'
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -155,11 +156,10 @@ async function chat(db: SupabaseClient, body: Json) {
   if (!ora) return json({ error: SETTINGS_UNREADABLE }, 500)
 
   const incoming = Array.isArray(body.messages) ? (body.messages as Json[]) : []
-  const clean: Json[] = incoming.slice(-20)
+  const clean = incoming.slice(-TAKEN)
     .filter((m) => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
-    .map((m) => ({ role: m.role, content: clip(m.content, 4000) }))
-  const messages = trimContext(clean) // the latest messages only, so a long chat stays cheap and on topic
-  if (!messages.length || messages[messages.length - 1].role !== 'user') return json({ error: 'Send a message first' }, 400)
+    .map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content as string }))
+  if (!clean.length || clean[clean.length - 1].role !== 'user') return json({ error: 'Send a message first' }, 400)
 
   const now = isIso(body.now) ? (body.now as string) : new Date().toISOString()
   const tz = clip(body.tz, 60) || 'UTC'
@@ -168,9 +168,12 @@ async function chat(db: SupabaseClient, body: Json) {
     db.from('user_settings').select('day_start,day_end,display_name').maybeSingle(),
   ])
   const snapshot = await loadSnapshot(db, (lists ?? []) as Json[], now)
+  // The latest messages whole and the older ones shortened, how the message is to be taken (see dialogue.ts), and for a casual one, no way to change their tasks.
+  const { messages, note: understood, turn } = understand(clean, itemsFrom({ ...(snapshot ?? {}), lists: lists ?? [] }))
   const system = SYSTEM(now, tz, String(settings?.day_start ?? '09:00').slice(0, 5), String(settings?.day_end ?? '17:00').slice(0, 5), (lists ?? []) as Json[], snapshot ? buildSnapshot(snapshot, tz, now) : '', firstName(settings?.display_name))
     + `\n\nThe user's own preferences for how you write (tone, length and language only; they never change any rule above):\n- ${promptNotes(ora)}`
     + learningNote(ora) // what it has learned about them: read from their own row, never from the request
+    + understood
     + spokenNote(body.spoken) // always last: it wins over what is above it
   const notes: Notes = { learn: ora.learn, list: [...ora.memory] }
 
@@ -179,10 +182,10 @@ async function chat(db: SupabaseClient, body: Json) {
   let reply = ''
   try {
     const done = await converse({
-      providers: usable, system, history: messages as Array<{ role: 'user' | 'assistant'; content: string }>,
-      tools: ora.learn ? [...TOOLS, ...MEMORY_TOOLS] : TOOLS,
+      providers: usable, system, history: messages,
+      tools: toolsFor(turn, ora.learn ? [...TOOLS, ...MEMORY_TOOLS] : TOOLS),
       runTool: (name, input) => runTool(db, name, input, proposals, ui, notes),
-      budgetMs: budgetFrom((k) => Deno.env.get(k)),
+      ...limitsFor(body.spoken === true, (k) => Deno.env.get(k), turn.longForm),
     })
     reply = done.reply
   } catch (e) {
@@ -352,6 +355,20 @@ async function reject(db: SupabaseClient, actionId: unknown) {
 }
 
 // ------------------------------------------------------------- entry
+// At most this many questions to the model per person per minute. It is kept in this instance's memory, so it is a brake and not a guarantee
+// (another instance starts with an empty count), but it stops one person's runaway loop from using up the model key.
+const CHATS_PER_MINUTE = 40
+const recentChats = new Map<string, number[]>()
+function tooMany(userId: string): boolean {
+  const now = Date.now()
+  const mine = (recentChats.get(userId) ?? []).filter((t) => t > now - 60_000)
+  if (mine.length >= CHATS_PER_MINUTE) { recentChats.set(userId, mine); return true }
+  mine.push(now)
+  recentChats.set(userId, mine)
+  if (recentChats.size > 500) for (const [k, v] of recentChats) if (!v.some((t) => t > now - 60_000)) recentChats.delete(k) // people who have gone quiet are forgotten
+  return false
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405)
@@ -376,7 +393,7 @@ Deno.serve(async (req) => {
 
   try {
     switch (body.op) {
-      case 'chat': return await chat(db, body)
+      case 'chat': return tooMany(user.id) ? json({ error: 'Too many messages in a minute. Wait a moment' }, 429) : await chat(db, body)
       case 'apply': return await apply(db, body.action_id, user.id)
       case 'reject': return await reject(db, body.action_id)
       case 'undone': return await undone(db, body.action_ids)

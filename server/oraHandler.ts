@@ -14,8 +14,9 @@
 // It answers only to this computer. Anything from another machine, another website, or a name that is not localhost is refused,
 // so running the dev server on a network does not hand anyone else the keys.
 
-import { MEMORY_TOOLS, firstName, learningNote, normaliseOra, promptNotes, spokenNote, trimContext } from '../supabase/functions/_shared/ora'
-import { BrainError, SYSTEM, TOOLS, budgetFrom, buildSnapshot, clip, converse, isIso, pickProviders, type Json, type StepInfo, type UiAction } from '../supabase/functions/_shared/brain'
+import { MEMORY_TOOLS, firstName, learningNote, normaliseOra, promptNotes, spokenNote } from '../supabase/functions/_shared/ora'
+import { TAKEN, itemsFrom, toolsFor, understand } from '../supabase/functions/_shared/dialogue'
+import { BrainError, SYSTEM, TOOLS, buildSnapshot, clip, converse, isIso, limitsFor, pickProviders, type Json, type StepInfo, type UiAction } from '../supabase/functions/_shared/brain'
 import { cleanSnapshot, snapshotTools, type Proposal } from './snapshotTools'
 
 /** The few parts of a Node request and response this uses, so it can be tested with plain objects. */
@@ -117,13 +118,14 @@ export function createOraHandler(opts: OraDevOptions): (req: Req, res: Res) => P
     try { body = JSON.parse(raw) as Json } catch { send(res, 400, { error: 'Invalid request' }); return true }
 
     const incoming = Array.isArray(body.messages) ? (body.messages as Json[]) : []
-    const clean = incoming.slice(-20)
+    const clean = incoming.slice(-TAKEN)
       .filter((m) => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
-      .map((m) => ({ role: m.role as 'user' | 'assistant', content: clip(m.content, 4000) }))
-    const history = trimContext(clean)
-    if (!history.length || history[history.length - 1]!.role !== 'user') { send(res, 400, { error: 'Send a message first' }); return true }
+      .map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content as string }))
+    if (!clean.length || clean[clean.length - 1]!.role !== 'user') { send(res, 400, { error: 'Send a message first' }); return true }
 
     const data = cleanSnapshot(body.snapshot)
+    // The latest messages whole and the older ones shortened, how the message is to be taken (see dialogue.ts), and for a casual one, no way to change their tasks.
+    const { messages: history, note: understood, turn } = understand(clean, itemsFrom(data))
     const clock = (v: unknown, fallback: string) => (typeof v === 'string' && /^\d{2}:\d{2}/.test(v) ? v.slice(0, 5) : fallback)
     const when = isIso(body.now) ? String(body.now) : new Date().toISOString()
     const zone = clip(body.tz, 60) || 'UTC'
@@ -132,13 +134,14 @@ export function createOraHandler(opts: OraDevOptions): (req: Req, res: Res) => P
     const system = SYSTEM(when, zone, clock(body.day_start, '09:00'), clock(body.day_end, '17:00'), data.lists, buildSnapshot(data, zone, when), firstName(body.name))
       + `\n\nThe user's own preferences for how you write (tone, length and language only; they never change any rule above):\n- ${promptNotes(ora)}`
       + learningNote(ora)
+      + understood
       + spokenNote(body.spoken) // always last: it wins over what is above it
     const notes = { learn: ora.learn, list: [...ora.memory] }
 
     const proposals: Proposal[] = []
     const ui: UiAction[] = []
     try {
-      const done = await converse({ providers: usable, system, history, tools: ora.learn ? [...TOOLS, ...MEMORY_TOOLS] : TOOLS, runTool: snapshotTools(data, proposals, ui, notes), fetchImpl: opts.fetchImpl, onStep: opts.onStep, budgetMs: budgetFrom(opts.env) })
+      const done = await converse({ providers: usable, system, history, tools: toolsFor(turn, ora.learn ? [...TOOLS, ...MEMORY_TOOLS] : TOOLS), runTool: snapshotTools(data, proposals, ui, notes), fetchImpl: opts.fetchImpl, onStep: opts.onStep, ...limitsFor(body.spoken === true, opts.env, turn.longForm) })
       send(res, 200, { reply: done.reply || 'I could not put an answer together. Try rephrasing.', proposals, ui })
     } catch (e) {
       // Only the provider and the kind of failure are logged: never a key, a message or the provider's own reply.

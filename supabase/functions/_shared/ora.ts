@@ -168,10 +168,6 @@ export function normaliseOra(raw: unknown): OraAccount {
   }
 }
 
-/** How many of the latest messages ORA is shown with a new one. Enough to understand "change it to Friday". Not a setting. */
-export const CONTEXT_MESSAGES = 20
-export function trimContext<T>(messages: T[]): T[] { return messages.slice(-CONTEXT_MESSAGES) }
-
 /** The name of a language in English ("French", "Nigerian English"), for telling the model. */
 export function languageName(code: string): string {
   try { return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) ?? code } catch { return code }

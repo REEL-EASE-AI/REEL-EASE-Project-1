@@ -341,6 +341,110 @@ describe('calling ORA by name, out loud', () => {
     expect(lengths).toEqual([1, 3, 5, 7]) // the old fixed six would have cut the fourth to five
   })
 
+  describe('a sentence that stops in the middle', () => {
+    /** What the assistant is asked, as it is asked. */
+    const watchAsks = () => {
+      const asked: string[] = []
+      const real = backend.assistant.bind(backend)
+      vi.spyOn(backend, 'assistant').mockImplementation((id) => {
+        const r = real(id)
+        return { ...r, send: (...a: Parameters<typeof r.send>) => { asked.push(a[0].at(-1)!.content); return r.send(...a) } }
+      })
+      return asked
+    }
+
+    it('waits a moment for the rest of it, and takes both parts as one request', async () => {
+      const asked = watchAsks()
+      await signedIn('', 'Home')
+      act(() => last().final('ora remind me to'))
+      await new Promise((r) => setTimeout(r, 500))
+      expect(asked).toEqual([]) // held: it is not answered half said
+      act(() => last().final('call Sandra on Friday'))
+      await waitFor(() => expect(asked).toHaveLength(1), { timeout: 4000 })
+      expect(asked[0]).toBe('remind me to call Sandra on Friday')
+    })
+
+    it('takes it as it is when nothing more comes', async () => {
+      const asked = watchAsks()
+      await signedIn('', 'Home')
+      act(() => last().final('ora add a task to'))
+      await new Promise((r) => setTimeout(r, 600))
+      expect(asked).toEqual([])
+      await waitFor(() => expect(asked).toEqual(['add a task to']), { timeout: 3000 })
+    })
+
+    it('does not wait for a sentence that is complete', async () => {
+      const asked = watchAsks()
+      await signedIn('', 'Home')
+      act(() => last().final('ora what is on my list today'))
+      await waitFor(() => expect(asked).toEqual(['what is on my list today']), { timeout: 1000 })
+    })
+
+    it('waits a little longer while the person is still talking, but not for ever', async () => {
+      const asked = watchAsks()
+      await signedIn('', 'Home')
+      act(() => last().final('ora move it to the'))
+      await new Promise((r) => setTimeout(r, 1000))
+      act(() => last().say('um')) // still going: the wait starts again
+      await new Promise((r) => setTimeout(r, 1000))
+      expect(asked).toEqual([]) // 2 seconds in: past the first wait of 1.4, but it was given more
+      await waitFor(() => expect(asked).toEqual(['move it to the']), { timeout: 3000 })
+    })
+
+    it('starts a new request when the name is said again, instead of gluing it on', async () => {
+      const asked = watchAsks()
+      await signedIn('', 'Home')
+      act(() => last().final('ora remind me to'))
+      await new Promise((r) => setTimeout(r, 300))
+      act(() => last().final('ora add milk to my list'))
+      await waitFor(() => expect(asked).toHaveLength(1), { timeout: 4000 })
+      expect(asked[0]).toBe('add milk to my list')
+    })
+
+    it('takes a sentence that was started again as the second try, not as the same words twice', async () => {
+      const asked = watchAsks()
+      await signedIn('', 'Home')
+      act(() => last().final('ora remind me to'))
+      await new Promise((r) => setTimeout(r, 300))
+      act(() => last().final('remind me to call Sandra on Friday'))
+      await waitFor(() => expect(asked).toHaveLength(1), { timeout: 4000 })
+      expect(asked[0]).toBe('remind me to call Sandra on Friday')
+    })
+
+    it('keeps what was held while the person says hold on or um, and joins the rest when it comes', async () => {
+      const asked = watchAsks()
+      await signedIn('', 'Home')
+      act(() => last().final('ora remind me to'))
+      await new Promise((r) => setTimeout(r, 300))
+      act(() => last().final('hold on'))
+      await new Promise((r) => setTimeout(r, 1000)) // past the first wait: the thinking phrase gave it more
+      expect(asked).toEqual([])
+      act(() => last().final('call Sandra on Friday'))
+      await waitFor(() => expect(asked).toHaveLength(1), { timeout: 4000 })
+      expect(asked[0]).toBe('remind me to call Sandra on Friday')
+    })
+
+    it('does not delay a complete request that ends on a small word, or an undo said with "that"', async () => {
+      const asked = watchAsks()
+      await signedIn('', 'Home')
+      act(() => last().final('ora what does my week look like'))
+      await waitFor(() => expect(asked).toEqual(['what does my week look like']), { timeout: 900 })
+      await new Promise((r) => setTimeout(r, 400))
+      act(() => last().final('who am I meeting with'))
+      await waitFor(() => expect(asked).toHaveLength(2), { timeout: 900 })
+    })
+
+    it('never joins a stop or an undo to what was held: that is the end of it', async () => {
+      const asked = watchAsks()
+      await signedIn('', 'Home')
+      act(() => last().final('ora remind me to'))
+      await new Promise((r) => setTimeout(r, 300))
+      act(() => last().final('stop'))
+      await new Promise((r) => setTimeout(r, 2000))
+      expect(asked).toEqual([]) // neither "remind me to stop" nor the half sentence
+    })
+  })
+
   it('speaks the answer to a request that was taken without the name only once, with the chat left closed, and says nothing about taking it back', async () => {
     await signedIn('', 'Home')
     act(() => last().final('ora'))

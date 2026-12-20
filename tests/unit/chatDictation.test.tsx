@@ -217,6 +217,38 @@ describe('recording a message by voice', () => {
     await waitFor(() => expect(said.join(' ')).toMatch(/Ok Ada, I.ve added that/))
   })
 
+  /** Every message sent to the assistant, and whether it was asked for a short, spoken answer. */
+  const watchAsks = () => {
+    const asks: Array<{ text: string; spoken: boolean }> = []
+    const real = backend.assistant.bind(backend)
+    vi.spyOn(backend, 'assistant').mockImplementation((id) => {
+      const r = real(id)
+      return { ...r, send: async (h, s, o) => { asks.push({ text: h.at(-1)!.content, spoken: o?.spoken === true }); return r.send(h, s, o) } }
+    })
+    return asks
+  }
+
+  it('asks for a short, spoken answer to something dictated when replies are read aloud, and never to something typed', async () => {
+    const asks = watchAsks()
+    const { user, dialog, box, record } = await openChat({ readAloud: true })
+    const bar = await record('remind me to buy milk')
+    await user.click(within(bar).getByRole('button', { name: 'Stop recording and send what you said' }))
+    expect(await within(dialog).findByText(/Ok Ada, I.ve added that/)).toBeInTheDocument()
+    await user.type(box(), 'explain how tea is made{enter}')
+    await waitFor(() => expect(asks).toHaveLength(2))
+    expect(asks).toEqual([{ text: 'Remind me to buy milk.', spoken: true }, { text: 'explain how tea is made', spoken: false }])
+  })
+
+  it('asks for the usual full answer to something dictated when replies are not read aloud', async () => {
+    const asks = watchAsks()
+    const { user, dialog, record } = await openChat({ readAloud: false })
+    const bar = await record('remind me to buy milk')
+    await user.click(within(bar).getByRole('button', { name: 'Stop recording and send what you said' }))
+    expect(await within(dialog).findByRole('log', { name: 'Conversation' })).toBeInTheDocument()
+    await waitFor(() => expect(asks).toHaveLength(1))
+    expect(asks[0]).toEqual({ text: 'Remind me to buy milk.', spoken: false })
+  })
+
   it('shows three tiny circles in the conversation, and not the word Thinking, while it works on an answer', async () => {
     const { user, dialog, box } = await openChat()
     vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {}))) // no answer yet

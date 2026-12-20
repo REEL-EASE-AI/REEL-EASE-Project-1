@@ -49,7 +49,8 @@ const SUGGESTIONS = [
 type Kept = { until: number; ids: string[]; before?: Snapshot; after?: Snapshot; notes?: { added: string[]; removed: string[] }; messageId: string; undone: boolean }
 
 /** How long the chat waits for an answer before saying so. Not a setting. */
-const ANSWER_WAIT_SECONDS = 10
+/** How long the chat waits before it says there is no answer yet: something said aloud has the server's short limit, something typed may be a long answer. */
+const ANSWER_WAIT_SECONDS = { spoken: 10, typed: 30 }
 
 export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, clearVoice, onThinking, voiceEpoch }: {
   open: boolean
@@ -268,7 +269,9 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
     setInput('')
     setError(null)
     setThinking(true)
-    const wait = ANSWER_WAIT_SECONDS
+    // The answer will be read out loud when the person spoke to it, or dictated it and has asked for replies to be read aloud: that answer is asked for short, and not waited for as long.
+    const aloud = via === 'called' || (via === 'dictated' && live.current.device.readAloud)
+    const wait = aloud ? ANSWER_WAIT_SECONDS.spoken : ANSWER_WAIT_SECONDS.typed
     let late = false
     // Stop waiting after a little while (the server itself gives up on the model after 5 seconds). The request itself cannot be called back, so a late answer is still shown if it comes:
     // whatever it changed is real and would otherwise have nothing in the chat to show it.
@@ -282,7 +285,7 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
     try {
       // Said aloud: only the latest few messages go along (all of the conversation by voice, while there is one), and the answer is asked for short, because it will be spoken.
       const sent = next.filter((m) => !m.local) // what it knows about the person is told to the model by the server, from the notes themselves, and only while learning is on
-      const res = await (via === 'called' ? assistant.send(spokenContext(sent, thread.current?.from ?? null), store, { spoken: true }) : assistant.send(sent, store))
+      const res = await (via === 'called' ? assistant.send(spokenContext(sent, thread.current?.from ?? null), store, { spoken: true }) : aloud ? assistant.send(sent, store, { spoken: true }) : assistant.send(sent, store))
       setEngine(assistant.kind)
       runUi(res.ui)
       window.clearTimeout(timer)

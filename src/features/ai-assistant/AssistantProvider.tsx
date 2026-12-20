@@ -15,6 +15,8 @@ import { setWakeOn, useWakeOn, useWakeStatus, useWakeWord } from './wake'
 import { SENSITIVITY_BARS, firstName, spokenLang, useOraAccount, useOraDevice } from '../ora/oraSettings'
 import { playCue, speak, stopSpeaking, useSpeaking, warmVoices } from '../ora/voice'
 import { CONVERSATION_CAP_MS, CONVERSATION_MS, endsConversation, isStopOnly } from './conversation'
+import { asksToUndo } from './undoIntent'
+import { isThinkingAloud, joinSpeech, looksUnfinished } from '../../../supabase/functions/_shared/dialogue'
 
 interface AssistantUi {
   isOpen: boolean
@@ -163,6 +165,10 @@ const CUT_MS = 4000
 /** Words heard this recently mean the person is in the middle of saying something, so the end of the conversation waits for them. */
 const TALKING_MS = 4000
 
+/** A request that stops in the middle ("remind me to", "move it to the") is held this long for the rest of the sentence, and for at most this long in all, before it is taken as it is. */
+const HOLD_MS = 1400
+const HOLD_CAP_MS = 5000
+
 /** What it says when called by name and nothing more was said: the greeting it was given, and the person's first name. It does not say its own name: the microphone would take that for being called again. */
 const greeting = (heard: string, who: string) => `${heard === 'hello' || heard === 'hallo' ? 'Hello' : 'Hi'}${who ? ` ${who}` : ''}.`
 
@@ -204,6 +210,11 @@ function Bubble({ pendingPrompt, clearPrompt, voice, clearVoice }: { pendingProm
     echoCancellation: account.echoCancellation,
   })
   const cutAt = useRef(0) // when someone last talked over it
+  // A request that sounds unfinished waits a moment for the rest of the sentence (the recogniser ends a sentence at the first pause, and people pause to think).
+  const held = useRef<{ text: string; named: boolean; first: number; timer: ReturnType<typeof setTimeout> } | null>(null)
+  const dropHeld = () => { if (held.current) clearTimeout(held.current.timer); held.current = null }
+  const releaseHeld = () => { const h = held.current; held.current = null; if (h) say(h.text, h.named) }
+  useEffect(() => () => { if (held.current) clearTimeout(held.current.timer) }, [])
   useEffect(() => { warmVoices() }, []) // some browsers only start loading their voices when first asked
 
   // The conversation. `conversing` is what the screen follows; the refs are what the callbacks (which run later) read.
@@ -233,7 +244,7 @@ function Bubble({ pendingPrompt, clearPrompt, voice, clearVoice }: { pendingProm
     closing.current = false
     setConversing(false)
     endCall()
-    if (hard) { epoch.current += 1; stopSpeaking(); clearVoice() } // the person stopped it: what it was saying, and what was still to be answered, go
+    if (hard) { epoch.current += 1; stopSpeaking(); clearVoice(); dropHeld() } // the person stopped it: what it was saying, and what was still to be answered, go
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [endCall])
   const finishRef = useRef(finish)
@@ -266,7 +277,12 @@ function Bubble({ pendingPrompt, clearPrompt, voice, clearVoice }: { pendingProm
     lang: account.language,
     conversing,
     onHeard: () => { ring.call(); if (device.soundEffects) playCue('start', device.volume) },
-    onSpeech: () => { lastWords.current = Date.now(); ring.heard() },
+    onSpeech: () => {
+      lastWords.current = Date.now(); ring.heard()
+      // They are still talking: the held request waits for them, up to its cap.
+      const h = held.current
+      if (h && Date.now() - h.first < HOLD_CAP_MS) { clearTimeout(h.timer); h.timer = setTimeout(releaseHeld, HOLD_MS) }
+    },
     // Only the name was said (perhaps with "hi" or "hello"): it greets the person by first name, and listens.
     onNameOnly: (heard) => {
       begin()
@@ -276,7 +292,15 @@ function Bubble({ pendingPrompt, clearPrompt, voice, clearVoice }: { pendingProm
     // Someone is talking over it: it stops speaking, and what they said is the next thing it takes.
     onInterrupt: () => { cutAt.current = Date.now(); stopSpeaking() },
     // A request, with the name or, in conversation, without it: the chat deals with it and speaks the answer. Thanks and goodbye end the conversation.
-    onCommand: (text, named) => {
+    onCommand: (heard, namedNow) => {
+      const before = held.current
+      // "Hold on", "um": the person is thinking, between the two halves of a sentence. What was held waits for them (for a little while), and nothing is stopped.
+      if (before && isThinkingAloud(heard) && Date.now() - before.first < HOLD_CAP_MS) { clearTimeout(before.timer); before.timer = setTimeout(releaseHeld, HOLD_MS); return }
+      // The rest of a sentence that was held joins it, unless this is a stop, an undo or goodbye (those are not the end of what was held), or a new call by name (a new request).
+      const alone = isStopOnly(heard) || endsConversation(heard) || asksToUndo(heard)
+      let text = heard
+      let named = namedNow
+      if (before) { dropHeld(); if (!alone && !namedNow) { text = joinSpeech(before.text, heard); named = before.named } }
       if (endsConversation(text)) {
         if (!conversingRef.current) return // "thank you, ORA" to nobody in particular
         if (device.soundEffects) playCue('done', device.volume)
@@ -289,13 +313,17 @@ function Bubble({ pendingPrompt, clearPrompt, voice, clearVoice }: { pendingProm
       closing.current = false // a new request after "thanks" is taken: it was not the end after all
       // Only "stop" (or "wait", "hold on"): it stops talking and waits. What was still to be answered is let go, and an answer on its way is shown but not spoken.
       if (isStopOnly(text)) { epoch.current += 1; stopSpeaking(); clearVoice(); return }
+      if (looksUnfinished(text) && !asksToUndo(text) && Date.now() - (before?.first ?? Date.now()) < HOLD_CAP_MS) {
+        held.current = { text, named, first: before?.first ?? Date.now(), timer: setTimeout(releaseHeld, HOLD_MS) }
+        return
+      }
       say(text, named)
     },
     onBlocked: () => { if (user) setWakeOn(user.id, false) },
   })
   // Anything that stops the listening (the chat opening, the tab going to the background, signing out) ends the conversation with
   // it, so the ring is not left showing. An answer already on its way is still spoken.
-  useEffect(() => { if (!listening || wakeStatus === 'trouble' || wakeStatus === 'blocked') finishRef.current(false) }, [listening, wakeStatus])
+  useEffect(() => { if (!listening || wakeStatus === 'trouble' || wakeStatus === 'blocked') { held.current && clearTimeout(held.current.timer); held.current = null; finishRef.current(false) } }, [listening, wakeStatus])
   const called = ring.state !== 'off'
   const showRing = useLinger(called && !isOpen, 300)
   // The microphone is on whenever it is really listening for its name, and the button always says so.

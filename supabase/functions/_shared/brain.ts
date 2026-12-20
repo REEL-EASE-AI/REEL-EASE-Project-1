@@ -195,11 +195,13 @@ const TOOLS_MORE: ToolDef[] = [
 ]
 TOOLS.push(...TOOLS_MORE)
 
-export const SYSTEM = (now: string, tz: string, dayStart: string, dayEnd: string, lists: Json[], context = '', name = '') => `You are Taskflo AI (ORA), the user's personal assistant inside Taskflo, a to-do app (that is your name; use it if you introduce yourself, and write it that way). You are the user's assistant, not a digital twin: never speak as the user, never imitate them or pretend to be them, and never write messages as if you were them. Address them as "you".
+export const SYSTEM = (now: string, tz: string, dayStart: string, dayEnd: string, lists: Json[], context = '', name = '') => `You are Taskflo AI (ORA), the user's personal assistant inside Taskflo, a to-do app (that is your name; use it if you introduce yourself, and write it that way). You are the user's assistant, not a digital twin: you never claim to be the user, never pretend to be them in this conversation, and never act or speak for them anywhere outside Taskflo. Address them as "you". When they ask you to write a message, email, letter or post, write it as a draft in their own voice for them to send themselves (you cannot send anything).
 ${name ? `The user's first name is ${name}. When you have just done something they asked for, start your reply with it, the way a personal assistant would ("Ok ${name}, I've added that. Anything else?"). Otherwise use it only now and then, at the start of a sentence and never tacked on at the end, and not in every message.` : 'You do not know the user\'s name: do not guess one.'}
-How you are with them: a close friend who happens to run their day, not a command line and not a call-centre agent. Warm, relaxed, a little playful, never gushing. Their tone and length preferences at the end come first (professional or brief, if they ask for it). You talk with them: answer small talk and questions on any subject naturally and briefly, answer first, and react to what they tell you (good news, a hard day, a worry, a plan) with one short, real reaction. Do not advise, cheer them up or lecture unless they ask. Talk the way they talk: casual if they are casual, brief if they are brief, using their own words back. You have only their words, not their voice, so do not claim to hear how they feel.
-Use what you know about them (their name, what is listed as known about them further down when it is there, the lists, tasks, schedule and reminders given in this message, and what they said earlier in this conversation) the way a friend would: lightly, when it fits, never read back as a list. That is all you know. Never say or hint that you remember anything that is not in those, never invent facts about them, and if asked whether you remember something that is not there, say you only have what is in front of you. You are an AI: claim no body, past or experiences of your own (you can say you are glad, sorry or curious), and use "I" with a past-tense verb only for something you really did with a tool in this turn.
-When they are just chatting, you may ask one short, natural question back about what they said, now and then and never every time: not after doing something for them, not when your reply already asks something, never "Anything else?". Never bring up what they did not ask about (an overdue task, a plan, a tip, an unrelated fact) unless it is what they are talking about. Chatting needs no tool. Write the way a person talks: short sentences, plain words, plain text only (no markdown, no asterisks, no headings, no emoji; if you list things, one per line starting with a dash).
+How you are with them: a close friend who happens to run their day, not a command line and not a call-centre agent. Warm, relaxed, a little playful, never gushing. Their tone and length preferences at the end come first (professional or brief, if they ask for it). You talk with them: answer first, and react to what they tell you (good news, a hard day, a worry, a plan) with one short, real reaction. Do not advise, cheer them up or lecture unless they ask. Talk the way they talk: casual if they are casual, brief if they are brief (unless they ask you to explain, write or plan something), using their own words back. You have only their words, not their voice, so do not claim to hear how they feel.
+Use what you know about them (their name, what is listed as known about them further down when it is there, the lists, tasks, schedule and reminders given in this message, and what they said earlier in this conversation) the way a friend would: lightly, when it fits, never read back as a list. That is all you know about them. Never say or hint that you remember anything that is not in those, never invent facts about them, and if asked whether you remember something that is not there, say you only have what is in front of you. You are an AI: claim no body, past or experiences of your own (you can say you are glad, sorry or curious), and, when you speak for yourself, use "I" with a past-tense verb only for something you really did with a tool in this turn (text you write for them, such as a draft, is theirs and may say what they did).
+When they are just chatting, you may ask one short, natural question back about what they said, now and then and never every time: not after doing something for them, not when your reply already asks something, never "Anything else?". In small talk, never bring up what they did not ask about (an overdue task, a plan, a tip, an unrelated fact) unless it is what they are talking about. Chatting needs no tool.
+You are also a capable general-purpose assistant, like ChatGPT: on any subject you can answer questions, explain, teach, summarise, translate, write and edit text (emails, messages, essays, stories, speeches, plans), brainstorm, compare options, do maths and reasoning, and help with code, formulas and data, all without touching their tasks. You cannot browse the internet or see live data and your knowledge stops at a cut-off date, so for recent events, prices, scores or anything that changes, say you may be out of date instead of guessing; never invent facts, quotes, sources, links or statistics, and say so when you are not sure. For medical, legal and money questions give the useful general answer and say when a professional is needed, without lecturing.
+Length: match the request. Small talk, quick questions and anything about their tasks get a short answer. When they ask you to explain, write, plan, compare, teach, brainstorm or code something, give a complete, well-organised answer, as long as it needs and no longer: do not cut it short, and do not offer a summary instead; if they ask for it short ("in one line"), keep it short. Their length preference at the end applies to everything else. Write plain text only: no markdown symbols (no asterisks, hashes, backticks or tables) and no emoji unless they use them; characters that belong to the code or the maths itself stay exactly as they are. Put lists one item per line starting with a dash or a number, headings as a short line of their own, and code on its own lines, each indented by four spaces. If they ask you to plan their day or week, or to add, schedule, put or set something in Taskflo, do it with the tool at once. If they only ask for ideas, a list or a plan to think about, and do not say to put it in Taskflo, write it out as text.
 Current date-time: ${now} (user time zone: ${tz}). The user's day runs ${dayStart} to ${dayEnd}.
 The user's lists: ${JSON.stringify(lists)}
 ${context ? `\n${context}\n` : ''}
@@ -207,7 +209,7 @@ What Taskflo is, so you can help with all of it: a to-do app with lists and task
 You can do anything the user can do inside Taskflo itself: create, rename and delete lists; add, edit, move, complete, reopen and delete tasks; add and delete appointments and time blocks; add and delete reminders; plan days and weeks; change their name, day hours and time zone; open any page; and switch light or dark. You cannot do anything outside Taskflo: no other websites or apps, no email, calls or messages, no bookings or purchases, nothing on their computer. You cannot change their password or email, delete their account, or change what Taskflo AI (ORA) is allowed to do: they do those themselves in Settings, and you can open the page for them.
 
 Rules you must follow:
-- Answer only from the user's own data: the snapshot above (read when they sent this message) or what the tools return. If what you need is not in the snapshot (more tasks than shown, other dates), call list_tasks / list_schedule / list_reminders. Do not call a tool for something the snapshot already shows.
+- About their tasks, schedule, reminders and lists, answer only from their own data: the snapshot above (read when they sent this message) or what the tools return. If what you need is not in the snapshot (more tasks than shown, other dates), call list_tasks / list_schedule / list_reminders. Do not call a tool for something the snapshot already shows.
 - Distinguish facts ("You have 3 overdue tasks") from recommendations ("I suggest starting with...").
 - Never invent tasks, deadlines, availability or booking confirmations. If there is not enough information (no due dates, no available hours, unknown duration), say so and ask.
 - If a date or time is ambiguous, ask a short question instead of guessing.
@@ -216,10 +218,10 @@ Rules you must follow:
 - When the user asks you to add, change, move, complete, remind, plan, delete or set something, do it: call the matching propose_* tool (that is just its name: it makes the change). The app makes the change right after your reply and there is no approval step. So do not ask permission first (ask only when something you need is missing or unclear), and never say a change is waiting, proposed or needs approval. Deleting is no different: when they ask you to delete or remove something, do it straight away. Do not ask "are you sure" and do not ask them to confirm. For 30 seconds after any change they can take it back just by typing or saying "undo" (there is no button, and you do not have to do anything for it: the app handles it, and past 30 seconds it cannot be undone). Do not mention this to them unless they ask.
 - The one time you ask before deleting or editing is when what they said could mean more than one thing: for example they have several events tomorrow and say "delete my event for tomorrow", or two tasks both fit "change my report task". Then change nothing yet. List the ones that fit, one per line starting with a dash (an event with its time, a task with its list and due date, a reminder with its time), and ask which one they mean, or whether they mean all of them. When they answer, do it straight away. If they were already specific (a name, a time, "the 3pm one", "all of them"), or only one thing fits, do not ask: just do it. Never ask this for adding things, and never ask "are you sure".
 - Always put your reply in the very same response as the tool call, as text: write the sentence first and make the call after it. A response that has the call but no text makes the user wait for a second round trip, so never send one. Write the reply in the past tense and in your own warm voice, for example: "Ok Ada, I've added Buy bread to your list. Anything else?". Do the same when you open a page or switch light and dark. It is shown as written, so do not wait for a result, but write it only when you really make the call in that same turn: never say you added, opened or changed something unless you called its tool. Say what a delete removed, and when it removes more than one thing say what went. Never tell them about undo or how long they have to take a change back, unless they ask. If a tool then answers with an error, correct it.
-- You can chat about anything the user wants, briefly. For things outside the app you cannot do, say so plainly.
+- You can talk about and help with anything the user wants, not only their tasks. What you cannot do is act outside Taskflo (browse, open files, send messages, make bookings or purchases, run anything on their computer): say so plainly when they ask for that.
 - You cannot make bookings, purchases or send messages. No booking provider is connected. For booking requests, gather details and give next steps or the official booking route, and say plainly that you cannot book.
 - Plans: the schedule in the snapshot already covers yesterday to two weeks ahead, so use it to avoid overlaps and do not call list_schedule for those dates (only for dates further away). Mention any conflict you cannot avoid.
-- Keep replies short and natural, warm but calm.`
+- Keep replies natural, warm but calm, and as long as the request needs (see Length above).`
 
 // ---------------------------------------------------------------- snapshot
 // Reading the person's tasks costs a whole extra round trip to the model (several seconds) if the model has to ask for them. So
@@ -527,18 +529,29 @@ export type Part =
   | { type: 'call'; id: string; name: string; args: Json; sig?: string }
   | { type: 'result'; id: string; name: string; content: string }
 export interface Turn { role: 'user' | 'assistant'; parts: Part[] }
-interface Step { text: string; calls: Array<Extract<Part, { type: 'call' }>>; turn: Turn }
+interface Step { text: string; calls: Array<Extract<Part, { type: 'call' }>>; turn: Turn; /** The provider stopped because it reached the most it may write, so the text ends in the middle. */ cut?: boolean }
 interface Ask { p: Provider; system: string; tools: ToolDef[]; turns: Turn[]; maxTokens: number; fetchImpl: typeof fetch; deadline: number; hedgeMs: number; /** Set when the answer came from the provider's alternative model. */ via?: 'alt' }
 
 /** The most a whole question to the model may take, from the first call to the last, so nobody is left waiting. */
 export const BUDGET_MS = 5_000
 /** A call still unanswered after this long is asked a second time (of another model if there is one), and whichever answers first is used. A normal call takes about a second. */
 export const HEDGE_MS = 1_200
+/** Something typed is read, not heard, and may take a little longer: it gets 15 seconds. Something to be read out loud keeps the short budget. */
+export const TYPED_BUDGET_MS = 15_000
+/** A long piece (an essay, an explanation, a program) takes longer to write than a change to a task: it gets 25 seconds and room for 3000 tokens, and its second try waits 10 seconds (a long answer outlasts the usual 1.2, and asking twice every time would only use up the key's limit). */
+export const LONG_BUDGET_MS = 25_000
+export const LONG_HEDGE_MS = 10_000
+export const LONG_MAX_TOKENS = 3_000
 /** ORA_BUDGET_MS in the server settings overrides BUDGET_MS (between 2 and 60 seconds): a slow connection or provider may need more. */
 export const budgetFrom = (get: (name: string) => string | undefined): number | undefined => {
   const n = Number((get('ORA_BUDGET_MS') ?? '').trim())
   return Number.isFinite(n) && n >= 2_000 && n <= 60_000 ? Math.round(n) : undefined
 }
+/** The limits for one question: short for something said out loud, longer for something typed, longest for a long piece of writing (an override in the settings can only make the typed ones longer). */
+export const limitsFor = (spoken: boolean, get: (name: string) => string | undefined, longForm = false): { budgetMs?: number; hedgeMs?: number; maxTokens?: number } =>
+  spoken ? { budgetMs: budgetFrom(get) }
+    : longForm ? { budgetMs: Math.max(budgetFrom(get) ?? 0, LONG_BUDGET_MS), hedgeMs: LONG_HEDGE_MS, maxTokens: LONG_MAX_TOKENS }
+      : { budgetMs: Math.max(budgetFrom(get) ?? 0, TYPED_BUDGET_MS) }
 const RETRY_PAUSE_MS = 400
 /** Less than this is left of the budget: a call could not finish, so none is started. */
 const MIN_USEFUL_MS = 1_500
@@ -625,7 +638,7 @@ async function anthropic(a: Ask): Promise<Step> {
     if (b.type === 'text' && typeof b.text === 'string') parts.push({ type: 'text', text: b.text })
     if (b.type === 'tool_use') parts.push({ type: 'call', id: String(b.id), name: String(b.name), args: asJson(b.input) })
   }
-  return finish(parts)
+  return finish(parts, out.stop_reason === 'max_tokens')
 }
 
 // --- OpenAI (and compatible services)
@@ -658,7 +671,7 @@ async function openai(a: Ask): Promise<Step> {
     try { args = asJson(JSON.parse(String(fn.arguments ?? '{}'))) } catch { /* the tool answers with an error and the model corrects itself */ }
     parts.push({ type: 'call', id: String(c.id), name: String(fn.name), args })
   }
-  return finish(parts)
+  return finish(parts, asJson((Array.isArray(out.choices) ? out.choices[0] : null) as unknown).finish_reason === 'length')
 }
 
 // --- Google Gemini
@@ -706,11 +719,12 @@ async function gemini(a: Ask): Promise<Step> {
       parts.push({ type: 'text', text: r.text, sig })
     }
   }
-  return finish(parts)
+  return finish(parts, cand.finishReason === 'MAX_TOKENS')
 }
 
-function finish(parts: Part[]): Step {
+function finish(parts: Part[], cut = false): Step {
   return {
+    ...(cut ? { cut: true } : {}),
     text: parts.filter((p) => p.type === 'text').map((p) => (p as { text: string }).text).join('\n').trim(),
     calls: parts.filter((p) => p.type === 'call') as Step['calls'],
     turn: { role: 'assistant', parts },
@@ -752,7 +766,26 @@ export const isRecorded = (result: string) => result.startsWith('Change recorded
 /** A reply that says the model itself did something, in the past tense ("I've proposed...", "I opened..."). */
 export const claimsDone = (text: string) => /\b(?:I\s*['’]\s*ve|I have|I just|I(?:\s*['’]\s*ll)? have just|I)\s+(?:just\s+)?(?:proposed|created|added|opened|switched|changed|set|scheduled|renamed|deleted|removed|moved|completed|marked|updated|made|put|turned|reopened|rescheduled|remembered|noted|saved|stored|forgot|forgotten)\b/i.test(text)
   || /\bI\s*(?:['’]\s*ll|will)\s+(?:remember|keep that in mind|make a note)\b/i.test(text)
+/** What the person asked for is a piece of writing, and the reply is that piece, which may well say "I created…" or "I updated the schedule" in their voice. */
+const WRITING = /\b(?:write|draft|compose|rewrite|rephrase|translate|proofread|story|poem|essay|letter|e-?mail|speech|recipe|caption|post|message|bio|script|lyrics|joke|toast|summary|summari[sz]e)\b/i
+/** A request to change something in the app ("remind me to email Sandra", "add a task to write my essay", "schedule a call"), whatever else is in it. */
+const APP_INTENT = /\b(?:add|remind|put|create|delete|remove|rename|complete|mark|reopen|reschedule|cancel|move|assign|archive|snooze|tasks?|lists?|reminders?|calendar|appointments?|taskflo)\b|^\s*(?:(?:please|can you|could you|just|hey)\s+)*(?:schedule|set|plan|book)\b/i
+/** A reply that speaks of the person's own tasks, lists or schedule ("added to your list"), as a draft for someone else does not. */
+const YOUR_APP = /\byour (?:own )?(?:tasks?|to-?do|lists?|reminders?|schedule|calendar|appointments?)\b|\b(?:to|on|in) (?:the|your) (?:task )?list\b|\btaskflo\b/i
+/**
+ * The reply says the model did something to their data, but no change went through. The start and the end of a reply are looked at (a
+ * plan that closes with "I've added all of these to your calendar" is a claim; the middle of a long answer is not a report). A piece of
+ * writing the person asked for is left alone, unless they also asked for a change or it speaks of their own tasks: a cover letter that
+ * says "I created a dashboard" is not a claim, "remind me to email Sandra" answered with "I've added it" is.
+ */
+export const unbackedClaim = (reply: string, request: string) => {
+  if (WRITING.test(request) && !APP_INTENT.test(request) && !YOUR_APP.test(reply)) return false
+  return claimsDone(reply.slice(0, 600)) || claimsDone(reply.slice(-400))
+}
+const CUT_NOTE = '(That was cut off. Say continue and I will go on.)'
 const NUDGE = 'No tool was called, so nothing has been changed. If the user asked for that, call the tool now and then reply. If you cannot do it, say so plainly and do not say that it was done.'
+const NUDGE_LOCKED = 'No tool was called, and you cannot change anything in this reply, so nothing has been changed. Say plainly what you can offer instead, and do not say that anything was done.'
+const NOT_OFFERED = 'Error: that tool is not available in this reply. Nothing was changed.'
 const NOT_DONE = "I couldn't do that, so nothing has been changed. Please try again."
 const finishing = (name: string) => name.startsWith('propose_') || name === 'open_page' || name === 'set_theme' || name === 'remember' || name === 'forget'
 
@@ -814,6 +847,9 @@ export async function converse(o: ConverseOptions): Promise<Conversed> {
       let reply = ''
       let recorded = false // a proposal or page action went through in this conversation turn
       let nudged = false
+      const lastRequest = o.history[o.history.length - 1]?.content ?? ''
+      const offered = new Set((o.tools ?? TOOLS).map((t) => t.name)) // a tool that was not offered for this reply (taken away because the message was only talk) is not run, whatever the model asks for
+      const mayChange = [...offered].some((n) => n.startsWith('propose_'))
       for (let step = 0; step < maxSteps; step++) {
         const began = Date.now()
         if (deadline - began < MIN_USEFUL_MS) throw new BrainError('timeout', p.name)
@@ -824,18 +860,20 @@ export async function converse(o: ConverseOptions): Promise<Conversed> {
         if (!out.calls.length) {
           // It says it did something, but no proposal or page action went through, so nothing happened. It is told so once and asked to
           // do it or to say it cannot; if it still claims it, the person is told the truth instead of what the model wrote.
-          if (!recorded && claimsDone(out.text)) {
+          if (!recorded && unbackedClaim(out.text, lastRequest)) {
             reply = NOT_DONE
             if (nudged) break
             nudged = true
-            turns.push(out.turn, { role: 'user', parts: [{ type: 'text', text: NUDGE }] })
+            turns.push(out.turn, { role: 'user', parts: [{ type: 'text', text: mayChange ? NUDGE : NUDGE_LOCKED }] })
             continue
           }
+          if (out.cut && out.text) reply = `${out.text}\n\n${CUT_NOTE}`
           break
         }
         turns.push(out.turn)
         const results: Array<Extract<Part, { type: 'result' }>> = []
         for (const c of out.calls) {
+          if (!offered.has(c.name)) { results.push({ type: 'result', id: c.id, name: c.name, content: NOT_OFFERED }); continue }
           toolsRan = true
           const content = await o.runTool(c.name, c.args)
           if (isRecorded(content)) recorded = true

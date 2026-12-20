@@ -4,6 +4,7 @@ import { ServiceError } from './types'
 import { activeZone } from '../lib/dates'
 import type { UiAction } from '../../supabase/functions/_shared/brain'
 import { firstName, isLearned } from '../../supabase/functions/_shared/ora'
+import { clipHistory } from '../../supabase/functions/_shared/dialogue'
 
 interface ProposalStore { add(a: AiAction): void }
 
@@ -44,9 +45,9 @@ export function withDemoModel(basic: AssistantService, store: ProposalStore, fet
         res = await fetchImpl('/api/ora/chat', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          signal: AbortSignal.timeout(15_000),
+          signal: AbortSignal.timeout(opts?.spoken ? 15_000 : 40_000), // something typed may be a long answer
           body: JSON.stringify({
-            messages: history.map((m) => ({ role: m.role, content: m.content })),
+            messages: clipHistory(history.map((m) => ({ role: m.role, content: m.content }))), // the latest forty, the latest few whole: a long chat is not sent whole
             now: new Date().toISOString(),
             tz: activeZone(),
             ora: snap.settings.ora,

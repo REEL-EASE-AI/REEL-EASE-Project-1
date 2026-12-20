@@ -56,9 +56,12 @@ class Query implements PromiseLike<{ data: unknown; error: unknown }> {
   }
 }
 
+/** Who is signed in (the same person in every test but the one that floods it). */
+const who = vi.hoisted(() => ({ id: 'u1' }))
+
 vi.mock('https://esm.sh/@supabase/supabase-js@2.45.4', () => ({
   createClient: () => ({
-    auth: { getUser: async () => ({ data: { user: { id: 'u1' } } }) },
+    auth: { getUser: async () => ({ data: { user: { id: who.id } } }) },
     from: (t: string) => ({
       select: (cols?: string) => new Query(t, cols).select(cols),
       insert: (r: Row | Row[]) => new Query(t).insert(r),
@@ -160,21 +163,63 @@ describe('chat', () => {
     expect(tables.tasks).toHaveLength(0)
   })
 
-  it('shows the model only the latest 20 messages, and adds the tone notes and the ask-when-unclear note without any permissions', async () => {
+  it('shows the model the latest messages word for word and a short memory of the older ones, and adds the tone notes and the ask-when-unclear note without any permissions', async () => {
     setOra({ style: 'concise', length: 'short', vocabulary: ['Okonkwo'], replyLanguage: 'fr' })
     modelProposes('propose_create_tasks', { tasks: [{ text: 'x' }] })
-    // 25 turns, ending on a user message. Whatever an old save said about memory, the cap is the same.
+    // 25 turns, ending on a user message. Whatever an old save said about memory, it is the same.
     const turns = Array.from({ length: 25 }, (_, i) => ({ role: i % 2 === 0 ? 'user' : 'assistant', content: `m${i}` }))
     await call({ op: 'chat', messages: turns, now: '2026-01-01T10:00:00Z', tz: 'UTC' })
     const first = modelCalls[0]!
-    expect(first.messages).toHaveLength(20)
+    expect(first.messages).toHaveLength(15) // the latest 16, starting on the person's turn
     expect(first.messages.at(-1)).toEqual({ role: 'user', content: 'm24' })
-    expect(first.messages[0]).toEqual({ role: 'assistant', content: 'm5' })
+    expect(first.messages[0]).toEqual({ role: 'user', content: 'm10' })
+    expect(first.system).toMatch(/Earlier in this conversation, shortened:/)
+    expect(first.system).toContain('they said: "m0"')
     expect(first.system).toMatch(/ask one short question/i)
     expect(first.system).toMatch(/brief/i)
     expect(first.system).toMatch(/French/)
     expect(first.system).toContain('Okonkwo')
     expect(first.system).not.toMatch(/level|autonom|apply by itself/i)
+  })
+
+  it('takes away the ways of changing their tasks when the message is only talk, and keeps them for an instruction and a correction', async () => {
+    const talk = (...turns: string[]) => call({ op: 'chat', messages: turns.map((content, i) => ({ role: i % 2 === 0 ? 'user' : 'assistant', content })), now: '2026-01-01T10:00:00Z', tz: 'UTC' })
+    modelProposes('propose_create_tasks', { tasks: [{ text: 'x' }] })
+    await talk("I've been working on this project all day. I'm exhausted.")
+    const casual = modelCalls[0]!
+    expect(casual.tools.some((t) => t.name.startsWith('propose_'))).toBe(false)
+    expect(casual.tools.map((t) => t.name)).toContain('list_tasks')
+    expect(casual.system).toMatch(/How to take their latest message/)
+    expect(casual.system).toMatch(/tired/)
+    modelProposes('propose_create_tasks', { tasks: [{ text: 'x' }] })
+    await talk('Create a project called Website Redesign')
+    expect(modelCalls.at(-1)!.tools.map((t) => t.name)).toEqual(expect.arrayContaining(['propose_create_tasks', 'propose_delete_task']))
+    modelProposes('propose_create_tasks', { tasks: [{ text: 'x' }] })
+    await talk('Remind me to call Sandra at 9', 'Ok, set.', 'Actually, make that Friday')
+    expect(modelCalls.at(-1)!.tools.map((t) => t.name)).toContain('propose_reminder')
+    expect(modelCalls.at(-1)!.system).toMatch(/correcting something/)
+  })
+
+  it('slows down a flood of messages from one person, and says so, without asking the model', async () => {
+    who.id = 'flooder'
+    try {
+      let limited = 0
+      for (let i = 0; i < 45; i++) {
+        script = [{ content: [{ type: 'text', text: 'ok' }], stop_reason: 'end_turn' }]
+        if ((await ask()).status === 429) limited++
+      }
+      expect(limited).toBe(5) // the first 40 in the minute are answered
+      const asked = modelCalls.length
+      const r = await ask()
+      expect(r.status).toBe(429)
+      expect(r.body.error).toMatch(/Too many messages/)
+      expect(modelCalls).toHaveLength(asked) // nothing more was asked
+      who.id = 'someone-else'
+      script = [{ content: [{ type: 'text', text: 'ok' }], stop_reason: 'end_turn' }]
+      expect((await ask()).status).toBe(200) // another person is not slowed down by it
+    } finally {
+      who.id = 'u1'
+    }
   })
 
   it('adds the note for an answer read out loud last, and only for a message that was spoken', async () => {

@@ -82,7 +82,7 @@ export const TOPICS: Topic[] = [
     issues: [
       {
         id: 'no-answer', question: 'Taskflo AI (ORA) does not answer',
-        answer: ['Taskflo AI (ORA) waits about 10 seconds and then tells you it has not answered. If the answer arrives late it still appears in the chat. Check your connection, then ask again.'],
+        answer: ['Taskflo AI (ORA) waits about half a minute for something you typed (10 seconds for something you said aloud) and then tells you it has not answered. If the answer arrives late it still appears in the chat. Check your connection, then ask again.'],
       },
       {
         id: 'not-made', question: 'It says a change did not go through',

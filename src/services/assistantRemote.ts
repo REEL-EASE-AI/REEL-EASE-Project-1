@@ -3,6 +3,7 @@ import type { AiAction, ChatMessage, Snapshot } from '../types'
 import type { AssistantReply, AssistantService, SendOptions } from './types'
 import { activeZone } from '../lib/dates'
 import { ServiceError } from './types'
+import { clipHistory } from '../../supabase/functions/_shared/dialogue'
 
 async function call<T>(client: SupabaseClient, body: Record<string, unknown>): Promise<T> {
   const { data, error } = await client.functions.invoke('ai-assistant', { body })
@@ -31,7 +32,7 @@ export function remoteAssistant(client: SupabaseClient): AssistantService {
     kind: 'ai',
     describe: 'Answers from your own tasks and schedule. Changes are made at once, and you can undo them for 30 seconds.',
     async send(history: ChatMessage[], _snapshot: Snapshot, opts?: SendOptions): Promise<AssistantReply> {
-      const messages = history.map((m) => ({ role: m.role, content: m.content }))
+      const messages = clipHistory(history.map((m) => ({ role: m.role, content: m.content }))) // the latest forty, the latest few whole
       return call<AssistantReply>(client, {
         op: 'chat',
         messages,
