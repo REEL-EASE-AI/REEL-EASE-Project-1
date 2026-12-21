@@ -1,0 +1,120 @@
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AuthProvider } from '../../src/app/AuthProvider'
+import { DataProvider } from '../../src/app/DataProvider'
+import { AppShell } from '../../src/components/layout/AppShell'
+import { SiteHeader } from '../../src/features/landing/SiteChrome'
+import { BROWSER_BAR, applyTheme } from '../../src/hooks/useTheme'
+import { backend } from '../../src/services'
+import { DEMO_EMAIL, DEMO_PASSWORD } from '../../src/services/demoService'
+import indexHtml from '../../index.html?raw'
+
+vi.mock('../../src/features/ai-assistant/AssistantProvider', () => ({ useAssistantUi: () => ({ open: vi.fn(), close: vi.fn(), isOpen: false }) }))
+
+// Read from disk: the test runner hands back an empty string for a stylesheet imported as text (see glow.test.ts).
+let css = ''
+let config = ''
+beforeAll(async () => {
+  const fs = await import(/* @vite-ignore */ 'node:' + 'fs')
+  const here = (import.meta as unknown as { dirname: string }).dirname
+  css = (fs.readFileSync(`${here}/../../src/styles/index.css`, 'utf8') as string).replace(/\r\n/g, '\n')
+  config = (fs.readFileSync(`${here}/../../tailwind.config.js`, 'utf8') as string).replace(/\r\n/g, '\n')
+})
+
+/** A screen this wide counts as a desktop; anything else is a phone or tablet. */
+function screenIs(desktop: boolean) {
+  window.matchMedia = ((query: string) => ({ media: query, matches: desktop && query.includes('min-width: 1024px'), addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia
+}
+
+describe('the page tells the phone how to fit', () => {
+  it('lets the keyboard shrink the page instead of covering the bottom of it, and keeps the normal scale', () => {
+    const viewport = /<meta name="viewport" content="([^"]+)"/.exec(indexHtml)![1]!
+    expect(viewport).toContain('width=device-width')
+    expect(viewport).toContain('initial-scale=1.0')
+    expect(viewport).toContain('interactive-widget=resizes-content')
+    expect(viewport).not.toMatch(/maximum-scale|user-scalable/) // people can still pinch to zoom in
+  })
+  it('has a colour for the browser’s own bar, which follows the theme', () => {
+    expect(indexHtml).toContain('<meta name="theme-color" content="#f7f8fb" />')
+    expect(BROWSER_BAR).toEqual({ light: '#f7f8fb', dark: '#0f1219' })
+    document.head.insertAdjacentHTML('beforeend', '<meta name="theme-color" content="#f7f8fb">')
+    const bar = () => document.querySelector('meta[name="theme-color"]')!.getAttribute('content')
+    applyTheme('dark')
+    expect(bar()).toBe('#0f1219')
+    applyTheme('light')
+    expect(bar()).toBe('#f7f8fb')
+    document.querySelector('meta[name="theme-color"]')!.remove()
+    expect(() => applyTheme('dark')).not.toThrow() // a page without the tag is fine
+    applyTheme('light')
+  })
+})
+
+describe('the styles for touch screens and short screens', () => {
+  it('sets fields up to 16px on a touch screen, so the iPhone does not zoom the page in when one is tapped, and leaves larger ones alone', () => {
+    const rule = /@media \(pointer: coarse\) \{\s*([^}]*\})/.exec(css)![1]!
+    expect(rule).toContain('font-size: 16px')
+    expect(rule).toContain(`input:not([type='checkbox']`)
+    expect(rule).toContain('select')
+    expect(rule).toContain('textarea')
+    for (const small of ['text-[13px]', 'text-[14px]', 'text-[15px]']) expect(rule).toContain(`[class*='${small}']`)
+    expect(rule).toContain(`:not([class*='text-['])`) // a field with no size of its own takes the page's 14px
+    expect(rule).not.toContain('!important')
+  })
+  it('does not make people wait for a second tap that would zoom, and ends a long placeholder in …', () => {
+    expect(css).toMatch(/html \{[^}]*touch-action: manipulation/)
+    expect(css).toMatch(/input, textarea \{ text-overflow: ellipsis; \}/)
+  })
+  it('measures a full-height page by the screen as it is now, not the one with the browser’s bars away', () => {
+    expect(css).toMatch(/\.min-h-app \{ min-height: 100vh; min-height: 100dvh; \}/)
+  })
+  it('names a phone on its side (short) and a screen with room for a window (roomy)', () => {
+    expect(config).toContain(`short: { raw: '(max-height: 500px) and (orientation: landscape)' }`)
+    expect(config).toContain(`roomy: { raw: '(min-width: 640px) and (min-height: 501px)' }`)
+  })
+})
+
+describe('the app’s header on a phone', () => {
+  beforeEach(async () => {
+    localStorage.clear()
+    screenIs(false)
+    await backend.auth.login(DEMO_EMAIL, DEMO_PASSWORD)
+    render(
+      <MemoryRouter initialEntries={['/app/tasks']}>
+        <AuthProvider><DataProvider><Routes><Route path="/app" element={<AppShell />}><Route path="tasks" element={<p>a page</p>} /></Route></Routes></DataProvider></AuthProvider>
+      </MemoryRouter>,
+    )
+  })
+  afterEach(() => cleanup())
+
+  it('has the logo and the profile picture, and no log-out icon', async () => {
+    expect(await screen.findByRole('link', { name: 'My profile' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText('a page')).toBeInTheDocument())
+    expect(screen.queryByRole('button', { name: 'Log out' })).not.toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Taskflo' })).toBeInTheDocument()
+  })
+  it('gives the bars less height on a phone held on its side, and keeps the tab bar to four tabs', async () => {
+    await screen.findByRole('link', { name: 'My profile' })
+    const header = screen.getByRole('link', { name: 'My profile' }).closest('header')!
+    expect(header).toHaveClass('short:static', 'short:h-12')
+    const tabs = screen.getAllByRole('navigation', { name: 'Main' }).at(-1)!
+    const links = tabs.querySelectorAll('a')
+    expect(links).toHaveLength(4)
+    for (const a of Array.from(links)) expect(a).toHaveClass('short:h-10', 'short:flex-row')
+    expect(document.querySelector('main')).toHaveClass('short:pb-20')
+  })
+})
+
+describe('the header of the public pages on the narrowest screens', () => {
+  afterEach(() => cleanup())
+  it('keeps its words on one line, and drops the Log in link below 340px, where the page has its own Log in button', async () => {
+    localStorage.clear()
+    await backend.auth.logout().catch(() => {})
+    screenIs(false)
+    render(<MemoryRouter><AuthProvider><SiteHeader /></AuthProvider></MemoryRouter>)
+    const login = await screen.findByRole('link', { name: 'Log in' })
+    expect(login).toHaveClass('hidden', 'min-[340px]:inline')
+    expect(screen.getByRole('link', { name: 'Create account' })).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Account' })).toHaveClass('whitespace-nowrap', 'gap-2', 'min-[360px]:gap-4')
+  })
+})

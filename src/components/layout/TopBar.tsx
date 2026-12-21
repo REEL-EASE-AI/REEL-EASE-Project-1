@@ -154,7 +154,7 @@ export function AppHeader() {
 export function TopBar() {
   if (useMedia(DESKTOP)) return null
   return (
-    <div className="flex h-[85px] items-center gap-3 border-b border-line px-4 sm:gap-5">
+    <div className="flex h-[85px] items-center gap-3 border-b border-line px-4 short:h-14 sm:gap-5">
       <FeedbackButton compact />
       <SearchBox />
       <NotificationsBell />

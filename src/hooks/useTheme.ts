@@ -18,8 +18,13 @@ export function readTheme(): Theme {
 const media = () => (typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(QUERY) : null)
 export const resolveTheme = (t: Theme): 'light' | 'dark' => (t === 'system' ? (media()?.matches ? 'dark' : 'light') : t)
 
+/** The colour of the browser's own bar on a phone (the page colour of each theme). */
+export const BROWSER_BAR = { light: '#f7f8fb', dark: '#0f1219' } as const
+
 export function applyTheme(t: Theme) {
-  document.documentElement.classList.toggle('dark', resolveTheme(t) === 'dark')
+  const dark = resolveTheme(t) === 'dark'
+  document.documentElement.classList.toggle('dark', dark)
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? BROWSER_BAR.dark : BROWSER_BAR.light)
 }
 
 // One value shared by everything that shows the theme (the sidebar switch and the settings list), so they never disagree.

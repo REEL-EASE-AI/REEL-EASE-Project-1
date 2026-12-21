@@ -21,7 +21,7 @@ export function LandingPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []) // when the page opens only
   return (
-    <div className="min-h-screen bg-page text-ink">
+    <div className="min-h-app bg-page text-ink">
       <SiteHeader />
 
       <main>

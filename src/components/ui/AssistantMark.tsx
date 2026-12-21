@@ -40,6 +40,18 @@ const dots = (cells: Array<[number, number]>) =>
     })
     .join('')
 
+/**
+ * The mark's own dots, for anything else that has to be drawn from them (the loading screen forms the mark out of its dots): the grid it sits on,
+ * how big a dot is next to the space between two, and every dot of the idle mark as [column, row], row by row from the top.
+ */
+export const MARK_COLS = FRAME[0].length
+export const MARK_ROWS = FRAME.length
+export const MARK_DOT_RATIO = RADIUS / PITCH
+export const MARK_DOTS: ReadonlyArray<readonly [number, number]> = [
+  ...FRAME.flatMap((row, j) => [...row].flatMap((c, i): Array<[number, number]> => (c === '#' ? [[i, j]] : []))),
+  ...BARS,
+].sort((p, q) => p[1] - q[1] || p[0] - q[0])
+
 const FRAME_PATH = dots(FRAME.flatMap((row, j) => [...row].flatMap((c, i): Array<[number, number]> => (c === '#' ? [[i, j]] : []))))
 const BARS_PATH = dots(BARS)
 const HAPPY_PATH = dots(HAPPY)

@@ -11,10 +11,10 @@ export function SiteHeader() {
   const { user } = useAuth()
   return (
     <header className="sticky top-0 z-50 border-b border-ink/[0.09] bg-page/90 backdrop-blur-md">
-      <div className="mx-auto flex h-12 max-w-[1200px] items-center justify-between px-5 sm:px-8">
+      <div className="mx-auto flex h-12 max-w-[1200px] items-center justify-between px-4 min-[380px]:px-5 sm:px-8">
         <Link to="/" aria-label="Taskflo home"><Logo /></Link>
         <SiteNav />
-        <nav aria-label="Account" className="ml-auto flex items-center gap-4">
+        <nav aria-label="Account" className="ml-auto flex items-center gap-2 whitespace-nowrap min-[360px]:gap-4">
           {user ? (
             <>
               <Link to="/app" className={`${OUTLINE} h-8 px-3 text-[13px]`}>Dashboard</Link>
@@ -22,7 +22,8 @@ export function SiteHeader() {
             </>
           ) : (
             <>
-              <Link to="/login" className="text-[14px] text-ink2 hover:text-ink">Log in</Link>
+              {/* The page itself has a Log in button, so on the narrowest screens the bar keeps only Create account. */}
+              <Link to="/login" className="hidden text-[14px] text-ink2 hover:text-ink min-[340px]:inline">Log in</Link>
               <Link to="/register" className={`${OUTLINE} h-8 px-3 text-[13px]`}>Create account</Link>
             </>
           )}

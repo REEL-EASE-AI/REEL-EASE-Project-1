@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { NavLink, Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom'
-import { CalendarDays, ChartNoAxesColumn, LayoutGrid, ListChecks, LogOut, Settings } from 'lucide-react'
+import { NavLink, Outlet, useLocation, useMatch } from 'react-router-dom'
+import { CalendarDays, ChartNoAxesColumn, LayoutGrid, ListChecks, Settings } from 'lucide-react'
 import { useAuth } from '../../app/AuthProvider'
 import { useStore } from '../../app/DataProvider'
 import { normalisePreferences } from '../../lib/preferences'
@@ -8,7 +8,7 @@ import { Logo } from '../ui/Logo'
 import { Avatar } from '../ui/Avatar'
 import { Notice } from '../ui/Notice'
 import { Button } from '../ui/Button'
-import { Spinner } from '../ui/Spinner'
+import { DotLoader } from '../ui/DotLoader'
 import { AppHeader, TopBar } from './TopBar'
 import { cn } from '../../lib/cn'
 import { ThemeToggle } from '../ui/ThemeToggle'
@@ -27,11 +27,10 @@ const row = (active: boolean) => cn(
 )
 
 function Body() {
-  const { logout, user } = useAuth()
+  const { user } = useAuth()
   const { loading, loadError, reload, settings } = useStore()
   const zone = normalisePreferences(settings.preferences).timeZone // pages start afresh when the time zone changes, so none is left on the old one
   const myName = settings.display_name || user?.email.split('@')[0] || 'You'
-  const nav = useNavigate()
   const isDashboard = !!useMatch({ path: '/app', end: true })
   useReminderNotifier()
 
@@ -50,22 +49,17 @@ function Body() {
   const [keys, setKeys] = useState(false)
   const expanded = hover || keys
 
-  const signOut = async () => {
-    await logout()
-    nav('/login', { replace: true })
-  }
-
   const content = loadError ? (
     <Notice tone="error" action={<Button size="sm" variant="secondary" onClick={() => void reload()}>Try again</Button>}>{loadError}</Notice>
   ) : loading ? (
-    <div className="grid place-items-center py-24"><Spinner /></div>
+    <div className="grid place-items-center py-16"><DotLoader size={180} /></div>
   ) : (
     <Outlet key={zone} />
   )
 
   return (
-    <div className="min-h-screen">
-      <div className="flex min-h-screen flex-col overflow-hidden bg-card lg:h-screen">
+    <div className="min-h-app">
+      <div className="flex min-h-app flex-col overflow-hidden bg-card lg:h-screen">
         <AppHeader />
         <div className="flex min-h-0 flex-1">
         {/* Sidebar: the placeholder keeps the page beside the rail, the panel itself opens over the page. */}
@@ -98,17 +92,16 @@ function Body() {
 
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Mobile header */}
-          <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-card/95 px-4 backdrop-blur lg:hidden">
+          <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-card/95 px-4 backdrop-blur short:static short:h-12 lg:hidden">
             <Logo size={16} />
             <div className="flex items-center gap-1">
               <NavLink to="/app/settings" aria-label="My profile" className="grid h-10 w-10 place-items-center rounded-full"><Avatar name={myName} size={32} src={settings.avatar_url} /></NavLink>
-              <button onClick={() => void signOut()} aria-label="Log out" className="grid h-10 w-10 place-items-center rounded-control text-ink2 hover:bg-raised"><LogOut size={18} strokeWidth={1.5} /></button>
             </div>
           </header>
 
           <TopBar />
 
-          <main ref={main} className={cn('rail-scroll relative min-h-0 flex-1 bg-page', isDashboard ? 'lg:flex lg:flex-col lg:overflow-hidden' : 'overflow-y-auto px-4 pb-28 pt-6 sm:px-6 lg:px-8 lg:pb-10 lg:pt-8')}>
+          <main ref={main} className={cn('rail-scroll relative min-h-0 flex-1 bg-page', isDashboard ? 'lg:flex lg:flex-col lg:overflow-hidden' : 'overflow-y-auto px-4 pb-28 pt-6 short:pb-20 short:pt-4 sm:px-6 lg:px-8 lg:pb-10 lg:pt-8')}>
             {content}
           </main>
         </div>
@@ -119,7 +112,7 @@ function Body() {
       <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
         {NAV.map((n) => (
           <NavLink key={n.to} to={n.to} end={n.end}
-            className={({ isActive }) => cn('flex h-14 flex-col items-center justify-center gap-1 text-[11px] leading-none transition-colors duration-150 ease-calm', isActive ? 'text-accent' : 'text-ink3')}>
+            className={({ isActive }) => cn('flex h-14 flex-col items-center justify-center gap-1 text-[11px] leading-none transition-colors duration-150 ease-calm short:h-10 short:flex-row short:gap-2', isActive ? 'text-accent' : 'text-ink3')}>
             <n.icon size={18} strokeWidth={1.5} aria-hidden="true" />{n.short}
           </NavLink>
         ))}

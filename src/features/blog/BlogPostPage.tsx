@@ -18,7 +18,7 @@ export function BlogPostPage() {
   useTitle(post?.title)
   if (!post) return <Navigate to="/blog" replace />
   return (
-    <div className="min-h-screen bg-page text-ink">
+    <div className="min-h-app bg-page text-ink">
       <SiteHeader />
       <main className="mx-auto max-w-[720px] px-5 pb-24 pt-10 sm:px-8 sm:pt-14 lg:pt-[4.5rem]">
         <Link to="/blog" className="text-[14px] font-medium text-accent hover:underline">Back</Link>

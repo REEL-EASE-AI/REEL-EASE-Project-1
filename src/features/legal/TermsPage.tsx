@@ -13,7 +13,7 @@ export function TermsPage() {
   const first = useLocation().key === 'default' // opened straight from the address bar: there is no page before it in this visit
   const back = () => (first ? nav('/') : nav(-1))
   return (
-    <div className="min-h-screen px-5 py-6 sm:px-10">
+    <div className="min-h-app px-5 py-6 sm:px-10">
       <Link to="/" aria-label="Taskflo home"><Logo /></Link>
       {/* Back to the page the Terms were opened from (the sign-up form, the home page), or to the home page when there is none. */}
       <button type="button" onClick={back} className="mt-3 block text-[14px] font-medium text-accent hover:underline">Back</button>

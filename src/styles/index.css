@@ -38,7 +38,7 @@
     --glow-side: 0.03;
     color-scheme: dark;
   }
-  html { -webkit-text-size-adjust: 100%; }
+  html { -webkit-text-size-adjust: 100%; touch-action: manipulation; /* no wait after a tap for a second tap that would zoom; pinching still zooms */ }
   body {
     @apply bg-backdrop font-sans text-[14px] leading-[22px] text-ink antialiased;
     overflow-x: hidden;
@@ -51,6 +51,13 @@
   ::selection { background: rgb(var(--accent) / 0.25); }
   .tnum { font-variant-numeric: tabular-nums; }
   input, select, textarea { color: rgb(var(--ink)); }
+  /* A placeholder or a value that is longer than its box ends in … and is not cut off in the middle of a letter. */
+  input, textarea { text-overflow: ellipsis; }
+  /* On a touch screen a field that is set in under 16px makes the iPhone zoom the whole page in when it is tapped, and the page then has to be
+     zoomed out by hand. The fields that are set smaller than that (13 to 15px, or the page's own 14px) are 16px there; larger ones are left as they are. */
+  @media (pointer: coarse) {
+    :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color']), select, textarea):is(:not([class*='text-[']), [class*='text-[13px]'], [class*='text-[14px]'], [class*='text-[15px]']) { font-size: 16px; }
+  }
 }
 
 @layer components {
@@ -59,6 +66,8 @@
   .card { @apply rounded-card border border-line bg-card shadow-small; }
   .meta { @apply text-[12px] leading-4 text-ink3; }
   .label { @apply text-[13px] leading-5 text-ink2; }
+  /* The height of the screen as it is now: on a phone the browser's own bars come and go, and 100vh counts the space they take as screen. */
+  .min-h-app { min-height: 100vh; min-height: 100dvh; }
   .no-scrollbar { scrollbar-width: none; }
   .no-scrollbar::-webkit-scrollbar { display: none; }
   /* A thin plain scrollbar for the few sideways-scrolling tables. Everything that scrolls up and down has the rail bar below. */

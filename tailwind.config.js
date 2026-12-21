@@ -5,6 +5,12 @@ export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {
+      // Shapes of screen, not only widths. `short`: a phone on its side, where the bars across the top and bottom would take most of the height.
+      // `roomy`: wide enough and tall enough for the chat to be a window over the page; a phone on its side is wide, but not tall, so it fills the screen.
+      screens: {
+        short: { raw: '(max-height: 500px) and (orientation: landscape)' },
+        roomy: { raw: '(min-width: 640px) and (min-height: 501px)' },
+      },
       colors: {
         backdrop: v('backdrop'),
         page: v('page'),

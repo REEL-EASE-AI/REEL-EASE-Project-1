@@ -22,7 +22,7 @@ export function AboutPage() {
   useTitle('About us')
   useEffect(() => installScrollReveal(), []) // blocks ease in as they scroll into view, as on the home page
   return (
-    <div className="min-h-screen bg-page text-ink">
+    <div className="min-h-app bg-page text-ink">
       <SiteHeader />
       <main>
         <section aria-label="What Taskflo is about" className="mx-auto max-w-[1200px] px-5 pb-24 pt-10 sm:px-8 sm:pt-14 lg:pt-[4.5rem]">

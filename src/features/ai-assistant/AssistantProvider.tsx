@@ -180,7 +180,7 @@ function Bubble({ pendingPrompt, clearPrompt, voice, clearVoice }: { pendingProm
   const fab = useRef<HTMLButtonElement>(null)
   const [petted, setPetted] = useState(false)
   const { spot, dragging, handlers, swallowClick } = useDraggableSpot(fab)
-  const wide = useMedia('(min-width: 640px)') // from here the chat is a window; below it fills the screen
+  const wide = useMedia('(min-width: 640px) and (min-height: 501px)') // from here the chat is a window; below it, or on a phone held on its side, it fills the screen
   const panel = useRef<HTMLElement>(null)
   const twin = TWIN
 
@@ -372,8 +372,8 @@ function Bubble({ pendingPrompt, clearPrompt, voice, clearVoice }: { pendingProm
   if (loading || !user || holding || !inApp) return null
 
   // Until the user moves it, the button sits bottom right, above the mobile tab bar.
-  const fabPos = 'bottom-[72px] lg:bottom-6'
-  const panelPos = 'sm:bottom-[140px] lg:bottom-24'
+  const fabPos = 'bottom-[72px] short:bottom-14 lg:bottom-6'
+  const panelPos = 'roomy:bottom-[140px] lg:bottom-24'
   const at = spot ? spotToPx(spot) : null
   const box = at && wide ? panelBox(at.left, at.top) : null
   const showNote = petted && listening && !dragging && !called // once the name has been heard there is nothing left to tell them to say
@@ -385,8 +385,8 @@ function Bubble({ pendingPrompt, clearPrompt, voice, clearVoice }: { pendingProm
         className={cn(
           // `hidden` must be a class here: a `flex` class would override the HTML hidden attribute.
           isOpen ? 'flex animate-rise' : 'hidden',
-          'fixed inset-0 z-[45] flex-col bg-card sm:inset-auto sm:rounded-panel sm:border sm:border-line sm:shadow-float',
-          !box && 'sm:right-6 sm:h-[min(640px,calc(100vh-180px))] sm:w-[400px]',
+          'fixed inset-0 z-[45] flex-col bg-card roomy:inset-auto roomy:rounded-panel roomy:border roomy:border-line roomy:shadow-float',
+          !box && 'roomy:right-6 roomy:h-[min(640px,calc(100dvh-180px))] roomy:w-[400px]',
           !box && panelPos,
         )}>
         <ChatPanel open={isOpen} onClose={close} pendingPrompt={pendingPrompt} clearPrompt={clearPrompt} voice={voice} clearVoice={clearVoice} onThinking={setThinking} voiceEpoch={() => epoch.current} key={user.id} />
