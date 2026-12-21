@@ -10,6 +10,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
  * It starts in `voice` (the name has just been said), drops to `calm` when the talking stops, and goes `off` when no voice
  * has been heard for CALL_SILENCE_MS. Any voice, at any point, brings the wave back and starts the count again. While it is
  * held (it has asked "yes?" and is waiting for the request) it does not go off, so it never looks as if it stopped listening.
+ *
+ * Someone talking is known two ways, and either one is enough to make the outline wave: the loudness of the microphone, and the
+ * speech recogniser reporting words. They are used together because each misses things the other catches (a quiet or
+ * continuous voice the loudness reading cannot stand clear of the room; a voice the recogniser cannot make words of).
  */
 export type RingState = 'off' | 'calm' | 'voice'
 
@@ -19,8 +23,12 @@ export const CALL_SILENCE_MS = 3000
 export const VOICE_HANG_MS = 400
 export const SAMPLE_MS = 20 // the microphone is read fifty times a second
 const CHECK_MS = 100 // and the clock is looked at ten times a second
-/** About how long after words are said the speech recogniser reports them. */
-const RECOGNISER_LAG_MS = 500
+/** How tall the wave is (0 to 1) when the speech recogniser is the only sign of a voice: clearly a wave, not the smallest one. */
+export const WORDS_LEVEL = 0.45
+/** Words arrive from the recogniser every few hundred milliseconds while someone talks; the wave carries across the gaps between them. */
+export const WORDS_HANG_MS = 700
+/** After it stops speaking, its own voice is still dying away in the room for this long: that is not read either. */
+export const MUTE_TAIL_MS = 300
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Telling a voice from the room
@@ -132,10 +140,16 @@ export interface RingOptions {
   /** Ask the browser to clean the microphone before it is read. Off by default: it flattens the difference between a voice and the room. */
   noiseReduction?: boolean
   echoCancellation?: boolean
+  /**
+   * The twin is speaking: what the microphone hears now is its own voice, so it is not read. The microphone itself stays open and
+   * the room is not forgotten, so that the person's reply, which often comes the moment it stops, is measured against the room
+   * as it was and not against their own voice.
+   */
+  muted?: boolean
 }
 
 export function useCallRing(listening: boolean, options: RingOptions = {}) {
-  const { silenceMs = CALL_SILENCE_MS, startOver, keepOver, noiseReduction = false, echoCancellation = false } = options
+  const { silenceMs = CALL_SILENCE_MS, startOver, keepOver, noiseReduction = false, echoCancellation = false, muted = false } = options
   const silence = useRef(silenceMs)
   silence.current = silenceMs
   const [state, setState] = useState<RingState>('off')
@@ -143,13 +157,17 @@ export function useCallRing(listening: boolean, options: RingOptions = {}) {
   const lastVoice = useRef(0)
   const held = useRef(false)
   const micLive = useRef(false)
+  const mutedNow = useRef(muted)
+  mutedNow.current = muted
+  const tailUntil = useRef(0) // its own voice is still fading in the room until then
+  const wordsUntil = useRef(0) // the recogniser reported words; the wave is kept up until then
   /** How loud it is right now, 0 to 1. Read by the drawing loop; it is not React state, so it can change fifty times a second. */
   const level = useRef(0)
 
   const show = useCallback((next: RingState) => {
     if (shown.current === next) return
     shown.current = next
-    if (next === 'off') level.current = 0
+    if (next === 'off') { level.current = 0; wordsUntil.current = 0 }
     setState(next)
   }, [])
 
@@ -173,14 +191,15 @@ export function useCallRing(listening: boolean, options: RingOptions = {}) {
   }, [show])
 
   /**
-   * The recogniser heard words. Its results arrive about half a second after the words were said, so they are counted as said
-   * then: they keep the ring out (the recogniser can pick out a voice from music that the microphone reading cannot), but
-   * not a moment longer than the voice itself. They make the outline wave only when the microphone cannot be read at all.
+   * The recogniser heard words: somebody is talking, whatever the microphone reading made of it. The ring waves and stays out, at
+   * a level the wave can see even when the reading has none (a quiet voice, or one that never stood clear of the room). The reading
+   * can only make the wave taller than that, never shorter.
    */
   const heard = useCallback(() => {
-    if (shown.current === 'off') return
-    if (!micLive.current) { voice(); return }
-    lastVoice.current = Math.max(lastVoice.current, Date.now() - RECOGNISER_LAG_MS)
+    if (shown.current === 'off') return // words alone do not bring the ring out
+    wordsUntil.current = Date.now() + WORDS_HANG_MS
+    if (level.current < WORDS_LEVEL) level.current = WORDS_LEVEL
+    voice()
   }, [voice])
 
   const on = state !== 'off'
@@ -195,6 +214,9 @@ export function useCallRing(listening: boolean, options: RingOptions = {}) {
     }, CHECK_MS)
     return () => clearInterval(id)
   }, [on, show])
+
+  // When it stops speaking, what is heard next is read only after its own voice has had a moment to fade.
+  useEffect(() => () => { if (muted) tailUntil.current = Date.now() + MUTE_TAIL_MS }, [muted])
 
   // The microphone, for as long as the twin is listening for its name.
   useEffect(() => {
@@ -230,11 +252,16 @@ export function useCallRing(listening: boolean, options: RingOptions = {}) {
         const spectrum = new Float32Array(analyser.frequencyBinCount)
         const binHz = audio.sampleRate / analyser.fftSize
         timer = setInterval(() => {
-          if (!audio || audio.state !== 'running') { micLive.current = false; void audio?.resume().catch(() => undefined); return }
+          const now = Date.now()
+          const fromWords = now < wordsUntil.current ? WORDS_LEVEL : 0
+          if (!audio || audio.state !== 'running') { micLive.current = false; level.current = fromWords; void audio?.resume().catch(() => undefined); return }
+          // While it is speaking (and for a moment after) the microphone is open but not read: nothing is fed to the detector, so its
+          // own voice is neither taken for the person nor learned as the room, and the room it knew before it spoke is still known.
+          if (mutedNow.current || now < tailUntil.current) { micLive.current = false; level.current = fromWords; return }
           micLive.current = true
           analyser.getFloatFrequencyData(spectrum)
           const r = detect(speechBandDb(spectrum, binHz))
-          level.current = r.level
+          level.current = Math.max(r.level, fromWords)
           if (r.speaking) voice()
         }, SAMPLE_MS)
       } catch {

@@ -199,12 +199,21 @@ function Bubble({ pendingPrompt, clearPrompt, voice, clearVoice }: { pendingProm
   const allowed = device.micAllowed
   const listening = wakeOn && allowed && Boolean(user) && !holding && !isOpen && visible && inApp
   const wakeStatus = useWakeStatus()
-  // While it is speaking the ring's own microphone is let go of, or the outline would move to ORA's own voice. (In a conversation the
-  // speech recogniser stays on, so the person can talk over it.)
+  // While it is speaking the ring does not read the microphone, or the outline would move to ORA's own voice. The microphone itself is
+  // not let go of: the person's reply often comes the moment it stops, and it has to be measured against the room as it was, not
+  // against their own voice (a fresh microphone takes the first thing it hears for the room, and the outline stops waving).
+  // (In a conversation the speech recogniser stays on while it speaks, so the person can talk over it.)
   const speakingNow = useSpeaking()
-  // The microphone is read from the moment the browser confirms it is listening, so the room is already known when the name
-  // is heard, and there is no wait for the microphone to open.
-  const ring = useCallRing(listening && wakeStatus === 'listening' && !speakingNow, {
+  // The microphone is opened once the browser confirms it is listening, so the room is already known when the name is heard, and there
+  // is no wait for it to open. From then on it stays open while the recogniser is only restarting (a pause while it speaks, a new
+  // session) and is closed when listening stops for real, or the recogniser is blocked or has given up.
+  const [armed, setArmed] = useState(false)
+  useEffect(() => {
+    if (!listening || wakeStatus === 'blocked' || wakeStatus === 'trouble') setArmed(false)
+    else if (wakeStatus === 'listening') setArmed(true)
+  }, [listening, wakeStatus])
+  const ring = useCallRing(listening && armed, {
+    muted: speakingNow,
     ...SENSITIVITY_BARS[account.sensitivity],
     noiseReduction: account.noiseReduction,
     echoCancellation: account.echoCancellation,

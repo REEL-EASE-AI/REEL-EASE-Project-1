@@ -1,5 +1,5 @@
 import { act, cleanup, render, screen } from '@testing-library/react'
-import { CALL_SILENCE_MS, VOICE_HANG_MS, createVoiceDetector, speechBandDb, useCallRing } from '../../src/features/ai-assistant/useCallRing'
+import { CALL_SILENCE_MS, MUTE_TAIL_MS, VOICE_HANG_MS, WORDS_HANG_MS, WORDS_LEVEL, createVoiceDetector, speechBandDb, useCallRing } from '../../src/features/ai-assistant/useCallRing'
 import { CALL_RING_BOX, CallRing } from '../../src/features/ai-assistant/CallRing'
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -130,14 +130,14 @@ class FakeAudio {
 }
 
 let api: ReturnType<typeof useCallRing>
-function Harness({ listening = true }: { listening?: boolean }) {
-  api = useCallRing(listening)
+function Harness({ listening = true, muted = false }: { listening?: boolean; muted?: boolean }) {
+  api = useCallRing(listening, { muted })
   return <p data-testid="state">{api.state}</p>
 }
 const state = () => screen.getByTestId('state').textContent
 const tick = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
 /** Shows the page and lets the microphone open and the room be heard for a moment. */
-const mount = async (props: { listening?: boolean } = {}) => { const view = render(<Harness {...props} />); await tick(1500); return view }
+const mount = async (props: { listening?: boolean; muted?: boolean } = {}) => { const view = render(<Harness {...props} />); await tick(1500); return view }
 const call = () => act(async () => { api.call(); await vi.advanceTimersByTimeAsync(0) })
 
 beforeEach(() => {
@@ -321,16 +321,99 @@ describe('the ring after the twin is called', () => {
     expect(state()).toBe('off')
   })
 
-  it('lets the recogniser hearing words keep the ring out when the microphone reading cannot tell the voice, but not past the voice itself', async () => {
+  it('waves, at a height the wave can see, when the recogniser hears words but the microphone reading cannot tell the voice from the room', async () => {
     await mount()
     await call()
-    // the microphone hears only quiet; the recogniser reports words twice a second for six seconds
-    for (let i = 0; i < 12; i++) { await tick(500); act(() => api.heard()) }
-    expect(state()).toBe('calm') // still out, as the plain ring: it does not wave without a reading of the sound
-    await tick(2000)
-    expect(state()).toBe('calm') // its last words arrived half a second after they were said
-    await tick(700)
+    // the microphone reads only quiet (a soft voice, or one that never stood clear of the room); the recogniser reports words three times a second for six seconds
+    for (let i = 0; i < 18; i++) {
+      await tick(330)
+      act(() => api.heard())
+      expect(state()).toBe('voice') // the whole time: not the plain ring
+      expect(api.level.current).toBeGreaterThanOrEqual(WORDS_LEVEL) // and a wave that shows, not the smallest one
+    }
+  })
+
+  it('keeps the wave across the gaps between the recogniser\'s words, then settles when the words stop, and goes off three seconds later', async () => {
+    await mount()
+    await call()
+    act(() => api.heard())
+    await tick(WORDS_HANG_MS - 100)
+    expect(api.level.current).toBeGreaterThanOrEqual(WORDS_LEVEL) // still waving across a pause between words
+    await tick(VOICE_HANG_MS + 300)
+    expect(state()).toBe('calm') // the plain ring again
+    expect(api.level.current).toBe(0)
+    await tick(CALL_SILENCE_MS)
     expect(state()).toBe('off')
+  })
+
+  it('still waves for a voice that was going on before the microphone was opened, by the recogniser\'s words, and by the reading too once the voice dips', async () => {
+    room = 'talk' // the first thing it ever hears is somebody talking: that is taken to be the room, so the reading alone would not wave
+    await mount()
+    await call()
+    for (let i = 0; i < 10; i++) { await tick(300); act(() => api.heard()); expect(state()).toBe('voice') }
+    room = 'quiet'
+    await tick(1500)
+    room = 'talk'
+    await tick(300)
+    expect(state()).toBe('voice') // and now the reading tells the voice from the room by itself
+  })
+
+  it('does not wave for a voice the recogniser cannot hear and the reading cannot tell: nothing says anybody is talking', async () => {
+    await mount()
+    await call()
+    await tick(VOICE_HANG_MS + 300)
+    expect(state()).toBe('calm')
+    expect(api.level.current).toBe(0)
+  })
+
+  it('keeps the microphone open and the room as it knew it while the twin speaks, so the person\'s reply is measured against the room and not against their own voice', async () => {
+    const view = await mount() // a quiet room, learned
+    await call()
+    view.rerender(<Harness muted />) // it starts to speak
+    await tick(100)
+    expect(tracks[0]!.stop).not.toHaveBeenCalled() // not let go of
+    expect(audios[0]!.closed).toBe(false)
+    room = 'talk' // its own voice, and then the person starts, without a pause, as it stops
+    await tick(2000)
+    view.rerender(<Harness />) // it stops speaking
+    await tick(MUTE_TAIL_MS + 400)
+    expect(getUserMedia).toHaveBeenCalledTimes(1) // never opened again: a new microphone would take the person's voice for the room
+    expect(state()).toBe('voice') // and the voice, which the quiet room it remembered shows up against, makes the outline wave
+    expect(api.level.current).toBeGreaterThan(0.1)
+  })
+
+  it('does not read the microphone while the twin speaks, nor for a moment after: its own voice does not wave the outline', async () => {
+    const view = await mount()
+    await call()
+    view.rerender(<Harness muted />)
+    room = 'talk' // its own voice
+    await tick(2500)
+    expect(state()).toBe('calm') // the plain ring: the reading is not looked at
+    expect(api.level.current).toBe(0)
+    view.rerender(<Harness />)
+    await tick(MUTE_TAIL_MS - 100)
+    expect(state()).toBe('calm') // its voice is still fading in the room
+    await tick(500)
+    expect(state()).toBe('voice') // now it is read
+  })
+
+  it('lets the recogniser wave the outline while the twin speaks, for someone who talks over it', async () => {
+    const view = await mount()
+    await call()
+    view.rerender(<Harness muted />)
+    await tick(1000)
+    expect(state()).toBe('calm')
+    act(() => api.heard()) // words over its voice
+    expect(state()).toBe('voice')
+    expect(api.level.current).toBeGreaterThanOrEqual(WORDS_LEVEL)
+  })
+
+  it('closes the microphone at the end of listening even while the twin is speaking', async () => {
+    const view = await mount()
+    view.rerender(<Harness muted />)
+    view.rerender(<Harness muted listening={false} />)
+    expect(tracks[0]!.stop).toHaveBeenCalled()
+    expect(audios[0]!.closed).toBe(true)
   })
 
   it('without the microphone, uses the recogniser hearing words to know somebody is talking, and to wave', async () => {
