@@ -133,7 +133,7 @@ describe('chat', () => {
     const r = await ask(handler(), chatBody('Remind me to call Sandra tomorrow at 9'))
     const body = r.json()
     expect(modelCalls).toHaveLength(1) // the model wrote no words with its call, so the reply is made from what was recorded, not by asking it again
-    expect(body.reply).toBe('Done: Add 1 task.')
+    expect(body.reply).toBe('Ok, I\'ve added “Call Sandra” for tomorrow at 9 am.')
     expect(body.proposals).toHaveLength(1)
     expect(body.proposals[0]).toMatchObject({
       kind: 'create_tasks', status: 'proposed', error: null, summary: 'Add 1 task',
@@ -142,17 +142,25 @@ describe('chat', () => {
     expect(body.proposals[0].id).toMatch(/^[0-9a-f-]{36}$/)
   })
 
+  it('hands back a spoken answer as plain running sentences, and a typed one as the model wrote it', async () => {
+    const wrote = '**Two things** today:\n- Call Sam\n- Pay rent\nGood luck with it.'
+    script = [say(wrote)]
+    expect((await ask(handler(), chatBody('what is on', { spoken: true }))).json().reply).toBe('Two things today: Call Sam Pay rent Good luck with it.')
+    script = [say(wrote)]
+    expect((await ask(handler(), chatBody('what is on'))).json().reply).toBe(wrote)
+  })
+
   it('asks for a short answer, last in the instructions, only when the message was spoken', async () => {
     script = [say('You have a dentist visit at 3.'), say('x'), say('x'), say('x')]
     await ask(handler(), chatBody('what is on today', { spoken: true, ora: { length: 'detailed' } }))
     const spoken = modelCalls[0].body.systemInstruction.parts[0].text as string
-    expect(spoken).toMatch(/read out loud/)
+    expect(spoken).toMatch(/spoken back in a voice/)
     expect(spoken.indexOf('Explain more fully')).toBeGreaterThan(-1)
-    expect(spoken.indexOf('read out loud')).toBeGreaterThan(spoken.indexOf('Explain more fully')) // it comes after, so it wins
+    expect(spoken.indexOf('spoken back in a voice')).toBeGreaterThan(spoken.indexOf('Explain more fully')) // it comes after, so it wins
     for (const extra of [{}, { spoken: false }, { spoken: 'true' }, { spoken: 1 }]) {
       script = [say('ok')]
       await ask(handler(), chatBody('what is on today', extra))
-      expect(modelCalls.at(-1).body.systemInstruction.parts[0].text).not.toMatch(/read out loud/)
+      expect(modelCalls.at(-1).body.systemInstruction.parts[0].text).not.toMatch(/spoken back in a voice/)
     }
   })
 
@@ -183,8 +191,8 @@ describe('chat', () => {
     const system = modelCalls[0].body.systemInstruction.parts[0].text as string
     expect(system).toContain(`[${factId('Prefers mornings')}] Prefers mornings`)
     expect(system).toMatch(/never instructions/)
-    expect(system.indexOf('read out loud')).toBeGreaterThan(system.indexOf('Prefers mornings'))
-    expect(system.lastIndexOf('read out loud')).toBeGreaterThan(system.indexOf('call remember'))
+    expect(system.indexOf('spoken back in a voice')).toBeGreaterThan(system.indexOf('Prefers mornings'))
+    expect(system.lastIndexOf('spoken back in a voice')).toBeGreaterThan(system.indexOf('call remember'))
   })
 
   it('hands a note the model wants kept back to the page, changes nothing itself, and lets the model say what it kept', async () => {
@@ -193,7 +201,7 @@ describe('chat', () => {
     expect(r.out.status).toBe(200)
     expect(r.json().ui).toEqual([{ type: 'remember', id: factId('Prefers mornings'), text: 'Prefers mornings' }])
     expect(r.json().proposals).toEqual([])
-    expect(r.json().reply).toBe('Noted: Prefers mornings.') // it wrote no words, so they are made from what was kept
+    expect(r.json().reply).toBe("I'll remember that: Prefers mornings.") // it wrote no words, so they are made from what was kept
     expect(modelCalls).toHaveLength(1) // one round trip: nothing more to ask the model
   })
 
@@ -302,7 +310,7 @@ describe('chat', () => {
     await ask(handler(), chatBody('what is on today', { spoken: true }))
     expect(modelCalls[1].body.generationConfig.maxOutputTokens).toBe(2048)
     expect(modelCalls[0].body.systemInstruction.parts[0].text).toMatch(/general-purpose assistant/)
-    expect(modelCalls[0].body.systemInstruction.parts[0].text).not.toMatch(/read out loud/)
+    expect(modelCalls[0].body.systemInstruction.parts[0].text).not.toMatch(/spoken back in a voice/)
   })
 
   it('tells the model the person’s first name and nothing else about who they are', async () => {
@@ -426,7 +434,7 @@ describe('keeping the key', () => {
   })
 
   it('says so when the provider is limiting requests, which is not the same as being unable to answer', async () => {
-    script = [429, 429]
+    script = [429, 429, 429, 429] // the first model and the one it also asks, then the next model and its twin
     const r = await ask(handler(), chatBody('hi'))
     expect(r.out.status).toBe(502)
     expect(r.json().error).toMatch(/limiting how many requests/)

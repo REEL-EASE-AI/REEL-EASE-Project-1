@@ -14,16 +14,16 @@
 //    supply them and the model is never asked: see ../_shared/ora.ts, which the browser shares so the
 //    two cannot disagree.
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4'
-import { MEMORY_TOOLS, buildLearn, firstName, learningNote, normaliseOra, promptNotes, spokenNote, type Notes, type OraAccount } from '../_shared/ora.ts'
+import { MEMORY_TOOLS, buildLearn, firstName, learningNote, nameFromSignIn, normaliseOra, promptNotes, spokenNote, type Notes, type OraAccount } from '../_shared/ora.ts'
 import { TAKEN, itemsFrom, toolsFor, understand } from '../_shared/dialogue.ts'
-import { SYSTEM, TOOLS, buildProposal, buildSnapshot, buildUi, clip, converse, isIso, isUuid, limitsFor, pickProviders, BrainError, type Json, type Lookup, type SnapshotInput, type UiAction } from '../_shared/brain.ts'
+import { SYSTEM, TOOLS, buildProposal, failureMessage, forTheEar, buildSnapshot, buildUi, clip, converse, isIso, isUuid, limitsFor, pickProviders, BrainError, type Json, type Lookup, type SnapshotInput, type UiAction } from '../_shared/brain.ts'
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-region',
 }
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } })
+const json = (body: unknown, status = 200, extra: Record<string, string> = {}) =>
+  new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json', ...extra } })
 
 const providers = () => pickProviders((k) => Deno.env.get(k))
 
@@ -69,7 +69,7 @@ function lookup(db: SupabaseClient): Lookup {
   }
 }
 
-async function runTool(db: SupabaseClient, name: string, input: Json, proposals: unknown[], ui: UiAction[], notes: Notes): Promise<string> {
+async function runTool(db: SupabaseClient, name: string, input: Json, proposals: unknown[], ui: UiAction[], notes: Notes, when: { tz: string; now: string }): Promise<string> {
   try {
     switch (name) {
       case 'list_tasks': {
@@ -109,7 +109,7 @@ async function runTool(db: SupabaseClient, name: string, input: Json, proposals:
           return shown.reply
         }
         // Everything else is a proposal: checked in the shared code, then recorded here as waiting for the person.
-        const built = await buildProposal(name, input, lookup(db))
+        const built = await buildProposal(name, input, lookup(db), when)
         if (!built) return 'Error: unknown tool'
         if (!built.ok) return built.reply
         proposals.push(await record(db, built.kind, built.summary, built.payload))
@@ -126,7 +126,7 @@ async function runTool(db: SupabaseClient, name: string, input: Json, proposals:
  * What the person has open, scheduled and pending, read in one go as they send a message, so the model does not need a round trip
  * of its own to ask. If any read fails this returns null and the model simply asks through its tools, as before.
  */
-async function loadSnapshot(db: SupabaseClient, lists: Json[], now: string): Promise<SnapshotInput | null> {
+async function loadSnapshot(db: SupabaseClient, now: string): Promise<Omit<SnapshotInput, 'lists'> | null> {
   const cols = 'id,list_id,text,is_completed,completed_at,due_at,priority'
   const t = Date.parse(now)
   try {
@@ -138,7 +138,6 @@ async function loadSnapshot(db: SupabaseClient, lists: Json[], now: string): Pro
     ])
     if (open.error || done.error || items.error || rems.error) return null
     return {
-      lists: lists as SnapshotInput['lists'],
       tasks: [...(open.data ?? []), ...(done.data ?? [])] as SnapshotInput['tasks'],
       schedule: (items.data ?? []) as SnapshotInput['schedule'],
       reminders: (rems.data ?? []) as SnapshotInput['reminders'],
@@ -148,12 +147,25 @@ async function loadSnapshot(db: SupabaseClient, lists: Json[], now: string): Pro
   }
 }
 
-async function chat(db: SupabaseClient, body: Json) {
+async function chat(db: SupabaseClient, body: Json, user: { user_metadata?: Json; app_metadata?: Json }, authMs = 0) {
   const { usable } = providers()
   if (!usable.length) return json({ error: 'The AI model is not configured on the server yet' }, 503)
 
-  const ora = await loadOra(db)
-  if (!ora) return json({ error: SETTINGS_UNREADABLE }, 500)
+  const began = Date.now()
+  const now = isIso(body.now) ? (body.now as string) : new Date().toISOString()
+  // Everything about the person is read in one go (it used to be four reads, one after the other, before the model was even asked).
+  const [{ data: row, error: rowError }, { data: lists }, snap] = await Promise.all([
+    db.from('user_settings').select('ora_settings,day_start,day_end,display_name').maybeSingle(),
+    db.from('lists').select('id,name').order('created_at'),
+    loadSnapshot(db, now),
+  ])
+  const readMs = Date.now() - began
+  // If the row cannot be read this stops: assuming the defaults could ignore a pause or a permission level the person set.
+  if (rowError) return json({ error: SETTINGS_UNREADABLE }, 500)
+  const settings = row as { day_start?: string; day_end?: string; display_name?: string } | null
+  const ora = normaliseOra((row as { ora_settings?: unknown } | null)?.ora_settings)
+  const snapshot: SnapshotInput | null = snap ? { ...snap, lists: (lists ?? []) as SnapshotInput['lists'] } : null
+  const name = firstName(settings?.display_name) || nameFromSignIn(user)
 
   const incoming = Array.isArray(body.messages) ? (body.messages as Json[]) : []
   const clean = incoming.slice(-TAKEN)
@@ -161,16 +173,12 @@ async function chat(db: SupabaseClient, body: Json) {
     .map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content as string }))
   if (!clean.length || clean[clean.length - 1].role !== 'user') return json({ error: 'Send a message first' }, 400)
 
-  const now = isIso(body.now) ? (body.now as string) : new Date().toISOString()
   const tz = clip(body.tz, 60) || 'UTC'
-  const [{ data: lists }, { data: settings }] = await Promise.all([
-    db.from('lists').select('id,name').order('created_at'),
-    db.from('user_settings').select('day_start,day_end,display_name').maybeSingle(),
-  ])
-  const snapshot = await loadSnapshot(db, (lists ?? []) as Json[], now)
+  const calls: string[] = [] // every request to a model and how it ended, for the log and the Server-Timing header
+  const steps: string[] = [] // for the Server-Timing header: which model answered and how long each step took, never any text
   // The latest messages whole and the older ones shortened, how the message is to be taken (see dialogue.ts), and for a casual one, no way to change their tasks.
   const { messages, note: understood, turn } = understand(clean, itemsFrom({ ...(snapshot ?? {}), lists: lists ?? [] }))
-  const system = SYSTEM(now, tz, String(settings?.day_start ?? '09:00').slice(0, 5), String(settings?.day_end ?? '17:00').slice(0, 5), (lists ?? []) as Json[], snapshot ? buildSnapshot(snapshot, tz, now) : '', firstName(settings?.display_name))
+  const system = SYSTEM(now, tz, String(settings?.day_start ?? '09:00').slice(0, 5), String(settings?.day_end ?? '17:00').slice(0, 5), (lists ?? []) as Json[], snapshot ? buildSnapshot(snapshot, tz, now) : '', name)
     + `\n\nThe user's own preferences for how you write (tone, length and language only; they never change any rule above):\n- ${promptNotes(ora)}`
     + learningNote(ora) // what it has learned about them: read from their own row, never from the request
     + understood
@@ -182,21 +190,22 @@ async function chat(db: SupabaseClient, body: Json) {
   let reply = ''
   try {
     const done = await converse({
-      providers: usable, system, history: messages,
+      providers: usable, system, history: messages, name, onCall: (c) => calls.push(`${c.model.replace('gemini-', '')}:${c.outcome}:${c.ms}`), onStep: (s) => steps.push(`${s.model}${s.tools.length ? '+tool' : ''};dur=${s.ms}`),
       tools: toolsFor(turn, ora.learn ? [...TOOLS, ...MEMORY_TOOLS] : TOOLS),
-      runTool: (name, input) => runTool(db, name, input, proposals, ui, notes),
+      runTool: (name, input) => runTool(db, name, input, proposals, ui, notes, { tz, now }),
       ...limitsFor(body.spoken === true, (k) => Deno.env.get(k), turn.longForm),
     })
-    reply = done.reply
+    reply = body.spoken === true ? forTheEar(done.reply) : done.reply
   } catch (e) {
-    const why = e instanceof BrainError ? e.kind : 'network'
     console.error('ai-assistant: model call failed', e instanceof BrainError ? `${e.provider} ${e.kind} ${e.status}` : 'unknown')
     if (proposals.length) return json({ reply: 'I made the changes below, but I could not finish my answer.', proposals, ui })
-    return json({ error: why === 'auth' ? 'The AI provider turned down the key on the server. Check it in the function secrets' : why === 'rate' ? 'The AI provider is limiting how many requests this key can make (its quota). Wait a minute and try again' : why === 'timeout' ? 'The AI model took too long to answer, so nothing was changed. Try again, or ask for less at once' : 'The AI model could not answer right now' }, 502)
+    return json({ error: failureMessage(e) }, 502)
   }
 
   // Whatever the model proposed only waits. Nothing is applied until the person approves it (op 'apply'), and never by the model.
-  return json({ reply: reply || 'I could not put an answer together. Try rephrasing.', proposals, ui })
+  if (calls.length && (calls.length > 1 || Date.now() - began > 4_000)) console.log('ai-assistant calls (model:outcome:ms)', calls.join(' '), 'auth', authMs, 'reads', readMs, 'total', Date.now() - began)
+  const timing = `auth;dur=${authMs}, reads;dur=${readMs}, ${steps.map((s, i) => `step${i + 1};desc="${s.split(';')[0]}";dur=${s.split('dur=')[1]}`).join(', ')}`
+  return json({ reply: reply || 'I could not put an answer together. Try rephrasing.', proposals, ui }, 200, { 'Server-Timing': timing, 'Timing-Allow-Origin': '*' })
 }
 
 // ------------------------------------------------------------- apply op
@@ -381,7 +390,9 @@ Deno.serve(async (req) => {
     global: { headers: { Authorization: authHeader } },
     auth: { persistSession: false },
   })
+  const authStart = Date.now()
   const { data: { user } } = await db.auth.getUser()
+  const authMs = Date.now() - authStart
   if (!user) return json({ error: 'Sign in to use the assistant' }, 401)
 
   let body: Json
@@ -393,12 +404,12 @@ Deno.serve(async (req) => {
 
   try {
     switch (body.op) {
-      case 'chat': return tooMany(user.id) ? json({ error: 'Too many messages in a minute. Wait a moment' }, 429) : await chat(db, body)
+      case 'chat': return tooMany(user.id) ? json({ error: 'Too many messages in a minute. Wait a moment' }, 429) : await chat(db, body, user, authMs)
       case 'apply': return await apply(db, body.action_id, user.id)
       case 'reject': return await reject(db, body.action_id)
       case 'undone': return await undone(db, body.action_ids)
       // Is the service up, is this person signed in to it, and does it have its model key? It asks the model nothing.
-      case 'ping': { const p = providers(); return json({ ok: true, model: p.usable[0]?.model, providers: p.usable.map((x) => x.name), configured: p.usable.length > 0 }) }
+      case 'ping': { const p = providers(); return json({ ok: true, model: p.usable[0]?.model, providers: [...new Set(p.usable.map((x) => x.name))], configured: p.usable.length > 0 }) }
       default: return json({ error: 'Unknown operation' }, 400)
     }
   } catch {

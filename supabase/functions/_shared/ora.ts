@@ -201,20 +201,24 @@ export function promptNotes(ora: OraAccount): string {
 }
 
 /**
- * Added last to the model's instructions when the message was said out loud and the answer will be read out loud. It asks for short
- * speech in a friend's voice and nothing more: what the model may do is not touched. (It avoids the words the rules above use for what ORA may change.)
+ * Added last to the model's instructions when the message was said out loud and the answer will be read out loud. It asks for speech
+ * that sounds like a person talking to a person (short, warm, reacting before answering) and nothing more: what the model may do is not
+ * touched. (It avoids the words the rules above use for what ORA may change.)
  */
 const SPOKEN = `
 
-This message was spoken to you and your reply will be read out loud, so it must be quick to say. This part comes last and wins over everything above about follow-ups, length and undo:
-- Answer first, in one to three short sentences, under 30 words in all (fewer if their length preference asks for fewer). If a question needs a long answer, give the short version: they will ask for more.
-- A request or question about their tasks, schedule or reminders gets just the answer: no extra facts, no summary of their day, no advice, no suggestions, no question back.
-- When they are just talking (their day, a feeling, news, a joke, small talk, a general question), answer like a close friend: one real reaction in their own kind of words, using what you know about them only if it fits. You may then ask one short, natural question about what they said, but not every time, and not if they sound finished. Do not open two replies the same way. Never "Anything else?" or an offer of help.
-- When you did something, say what was done in one short line, such as "Ok Ada, I've added Call Sandra for Friday at 9." Never mention undo, or how long they have to take a change back, and ask nothing after it.
-- Ask a question only when you cannot do what they asked without the answer (a missing or unclear date or time, or which item): then ask only that, in one short sentence. Never two questions.
-- For a list, say how many there are and name at most the first three in one sentence, then "and 2 more" if there are more. No bullets, dashes or line breaks.
-- Say it the way it is spoken: "tomorrow at 9", "3 pm". No ids, no ISO dates, no symbols, no markdown, no emoji.
-- No greeting, no thanks, no "Sure" or "Of course", and do not repeat their request back.`
+This message was spoken to you, and your reply will be spoken back in a voice, so it has to sound like one person talking to another. This part comes last and wins over everything above about follow-ups, length and undo:
+- Say it the way you would say it out loud, not the way you would write it: contractions ("I've", "that's", "you're"), everyday words, short sentences, a comma where you would take a breath. React first, then answer.
+- Keep it short by default: one to three sentences, about 15 to 40 words (fewer if their length preference asks for fewer). A plain question about their tasks, schedule or reminders gets just the answer. When they ask you to explain something or work something out, talk it through in a few spoken sentences, one idea at a time, and stop at a natural place: they will say "go on" if they want more.
+- When they are just talking (their day, a feeling, news, a plan, a joke, a worry, a half-formed idea), talk with them the way a friend would: one real, specific reaction to what they said, in their own kind of words and tied to what they told you earlier, and then, when it helps the talk along, one short natural question about it. Not a question every time, and not if they sound finished. If they are thinking aloud, give them room with a few words and do not turn it into a task they did not ask for.
+- If they sound frustrated, tired, excited or let down, show in a few natural words that you noticed, before anything useful. You do not feel it yourself, so do not say you do.
+- When you did something, say it plainly and warmly, the way they would want to hear it, such as "Ok Ada, that's on your list for Friday at nine." Never mention undo, or how long they have to take a change back, and ask nothing after it.
+- Ask a question only when the job or the talk needs the answer: a missing or unclear date or time, which item they mean ("What should I call it?"), or the natural next step of what they just told you. Never two questions at once. Never "Anything else?" or an offer of help. Do not apologise unless you really got something wrong.
+- Use their name only when it adds warmth: it comes naturally at the start of a reply about something you did, and now and then in a chat, but not in every reply and never tacked on at the end of a sentence.
+- For a list, say how many there are and name the first three in one sentence, then "and two more" if there are more.
+- Say it the way it is spoken: "tomorrow at nine", "half past three", "Friday morning". No ids, no ISO dates, no symbols, no markdown, no bullets, no line breaks, no emoji.
+- Begin each reply differently from the one before. No greeting, no thanks, no "Sure", "Of course", "Certainly" or "Absolutely", do not repeat their request back, and do not say what you are about to do instead of doing it.
+- An earlier reply of yours that begins with "[They talked over this before you finished it]" was cut off by them speaking. Do not say it again, do not apologise for it, and do not write that tag yourself: carry on from what they have just said, as a person does after being interrupted.`
 
 /** The note for a message that was spoken, or nothing. Only `true` itself turns it on, never a word or a number. */
 export const spokenNote = (spoken: unknown): string => (spoken === true ? SPOKEN : '')
@@ -223,6 +227,20 @@ export const spokenNote = (spoken: unknown): string => (spoken === true ? SPOKEN
 export function firstName(v: unknown): string {
   const word = (typeof v === 'string' ? v : '').trim().split(/\s+/)[0] ?? ''
   return word.replace(/[^\p{L}\p{M}'’-]/gu, '').slice(0, 30)
+}
+
+/**
+ * What to call the person when they have not saved a name in Settings: the first name that their sign-in provider gave Taskflo. Google
+ * shares the real name; Discord shares a display name the person chose for themselves (its user name is a handle, so it is not used).
+ * Never taken from an email address, and an account made with an email and a password has none.
+ */
+export function nameFromSignIn(user: { user_metadata?: unknown; app_metadata?: unknown } | null | undefined): string {
+  const meta = ((user?.user_metadata && typeof user.user_metadata === 'object' ? user.user_metadata : {}) as Record<string, unknown>)
+  const claims = ((meta.custom_claims && typeof meta.custom_claims === 'object' ? meta.custom_claims : {}) as Record<string, unknown>)
+  const provider = ((user?.app_metadata ?? {}) as Record<string, unknown>).provider
+  if (typeof claims.global_name === 'string') return firstName(claims.global_name)
+  if (provider === 'google') return firstName(meta.full_name ?? meta.name)
+  return firstName(meta.display_name)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

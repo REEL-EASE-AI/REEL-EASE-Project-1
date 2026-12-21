@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { BrainError, BUDGET_MS, HEDGE_MS, SYSTEM, TOOLS, TYPED_BUDGET_MS, LONG_BUDGET_MS, LONG_HEDGE_MS, LONG_MAX_TOKENS, budgetFrom, limitsFor, buildProposal, checkKeys, buildSnapshot, buildUi, claimsDone, unbackedClaim, converse, forgetRefusals, isRecorded, localTime, pickProviders, recordedReply, type Lookup, type Provider } from '../../supabase/functions/_shared/brain'
+import { BrainError, failureMessage, forTheEar, saidWhen, BUDGET_MS, HEDGE_MS, SYSTEM, TOOLS, TYPED_BUDGET_MS, LONG_BUDGET_MS, LONG_HEDGE_MS, LONG_MAX_TOKENS, budgetFrom, limitsFor, buildProposal, checkKeys, buildSnapshot, buildUi, claimsDone, unbackedClaim, converse, forgetRefusals, isRecorded, localTime, pickProviders, recordedReply, type Lookup, type Provider } from '../../supabase/functions/_shared/brain'
 import { MEMORY_TOOLS } from '../../supabase/functions/_shared/ora'
 
 /**
@@ -198,7 +198,7 @@ describe('answering in fewer calls', () => {
     script = [proposeCall(null), reply({ choices: [{ message: { content: 'never asked for' } }] })]
     const named = async () => 'Change recorded: Add 1 task. The app makes it right after your reply, and the user can undo it for 30 seconds.'
     const out = await converse({ providers: [provider('openai')], system: 's', history, runTool: named, fetchImpl: stand })
-    expect(out.reply).toBe('Done: Add 1 task.')
+    expect(out.reply).toBe("Ok, I've added 1 task.")
     expect(sent).toHaveLength(1)
   })
 
@@ -371,10 +371,17 @@ describe('a reply that says something was done when nothing was', () => {
 describe('what is told when the model wrote no words with its changes', () => {
   const recordedAs = (what: string) => `Change recorded: ${what}. The app makes it right after your reply, and the user can undo it for 30 seconds.`
 
-  it('lists what was recorded, and says nothing about how long it can be taken back', () => {
-    expect(recordedReply([recordedAs('Add 3 tasks')])).toBe('Done: Add 3 tasks.')
-    expect(recordedReply([recordedAs('Create the list “Errands”'), recordedAs('Add 2 tasks')])).toBe('Done: Create the list “Errands”; Add 2 tasks.')
-    expect(recordedReply([recordedAs('Call Dr. Smith.')])).toBe('Done: Call Dr. Smith.')
+  it('says what was recorded in plain words, as someone who did it, and nothing about how long it can be taken back', () => {
+    expect(recordedReply([recordedAs('Add 3 tasks')])).toBe("Ok, I've added 3 tasks.")
+    expect(recordedReply([recordedAs('Create the list “Errands”'), recordedAs('Add 2 tasks')])).toBe("Ok, I've created the list “Errands” and added 2 tasks.")
+    expect(recordedReply([recordedAs('Edit “Call Sam”'), recordedAs('Delete “Old”'), recordedAs('Remind you: Pay rent')])).toBe("Ok, I've updated “Call Sam”, deleted “Old” and set a reminder: Pay rent.")
+    expect(recordedReply([recordedAs('Call Dr. Smith.')])).toBe("Ok, that's done: Call Dr. Smith.") // a change it has no word for is left as it was written
+  })
+
+  it('starts with their first name when it knows it, and never invents one', () => {
+    expect(recordedReply([recordedAs('Add 1 task')], 'Ada')).toBe("Ok Ada, I've added 1 task.")
+    expect(recordedReply([recordedAs('Add 1 task')], '')).toBe("Ok, I've added 1 task.")
+    expect(recordedReply([recordedAs('Add 1 task')])).not.toMatch(/Done:|Add 1 task\./)
   })
 
   it('says only what happened for a page or a light and dark switch, with nothing to undo', () => {
@@ -382,16 +389,91 @@ describe('what is told when the model wrote no words with its changes', () => {
     expect(recordedReply(['Switching to dark mode.'])).toBe('Switching to dark mode.')
   })
 
-  it('combines the two, and still says Done when a change carries no description', () => {
-    expect(recordedReply([recordedAs('Add 1 task'), 'Opening Settings for the user.'])).toBe('Done: Add 1 task. Opening Settings.')
-    expect(recordedReply(['Change recorded. The app makes it right after your reply, and the user can undo it for 30 seconds.'])).toBe('Done.')
+  it('combines the two, and still says it is done when a change carries no description', () => {
+    expect(recordedReply([recordedAs('Add 1 task'), 'Opening Settings for the user.'])).toBe("Ok, I've added 1 task. Opening Settings.")
+    expect(recordedReply(['Change recorded. The app makes it right after your reply, and the user can undo it for 30 seconds.'])).toBe("Ok, that's done.")
   })
 
   it('is what the real proposal tools tell the model, so it is the same text the person sees on the cards', async () => {
     const look: Lookup = { task: async () => null, hasList: async () => true, firstList: async () => ID(9), listName: async () => 'Home', scheduleItem: async () => null, reminder: async () => null }
     const built = await buildProposal('propose_create_tasks', { tasks: [{ text: 'Buy milk' }, { text: 'Call Sam' }] }, look)
     expect(built).toMatchObject({ ok: true, summary: 'Add 2 tasks' })
-    expect(recordedReply([(built as { reply: string }).reply])).toBe('Done: Add 2 tasks.')
+    expect(recordedReply([(built as { reply: string }).reply])).toBe("Ok, I've added 2 tasks: “Buy milk”, “Call Sam”.")
+    const one = await buildProposal('propose_create_tasks', { tasks: [{ text: 'Call mum.' }] }, look)
+    expect(one).toMatchObject({ ok: true, summary: 'Add 1 task' }) // the card keeps its short summary
+    expect(recordedReply([(one as { reply: string }).reply], 'Ada')).toBe('Ok Ada, I\'ve added “Call mum”.')
+  })
+})
+
+describe('a moment, said the way a person says it', () => {
+  const now = '2026-12-21T10:00:00Z' // a Monday
+  it('says today, tomorrow and the weekday for the coming week, and the date after that, in their own zone', () => {
+    expect(saidWhen('2026-12-21T17:00:00Z', 'Europe/London', now)).toBe('today at 5 pm')
+    expect(saidWhen('2026-12-22T09:30:00Z', 'Europe/London', now)).toBe('tomorrow at 9:30 am')
+    expect(saidWhen('2026-12-25T17:00:00Z', 'Europe/London', now)).toBe('Friday at 5 pm')
+    expect(saidWhen('2026-12-28T08:00:00Z', 'Europe/London', now)).toBe('on 28 December at 8 am')
+    expect(saidWhen('2027-01-12T12:00:00Z', 'Europe/London', now)).toBe('on 12 January 2027 at noon')
+    expect(saidWhen('2026-12-20T15:00:00Z', 'Europe/London', now)).toBe('yesterday at 3 pm')
+  })
+  it('goes by the person’s zone, so late in the evening in Lagos is already tomorrow', () => {
+    expect(saidWhen('2026-12-21T23:30:00Z', 'Africa/Lagos', now)).toBe('tomorrow at 12:30 am')
+    expect(saidWhen('2026-12-21T23:30:00Z', 'America/New_York', now)).toBe('today at 6:30 pm')
+  })
+  it('leaves out the time for a day without one, falls back to UTC for a zone it does not know, and is empty for what is not a date', () => {
+    expect(saidWhen('2026-12-23T00:00:00Z', 'Europe/London', now)).toBe('Wednesday')
+    expect(saidWhen('2026-12-22T09:00:00Z', 'Mars/Base', now)).toBe('tomorrow at 9 am')
+    for (const bad of [null, undefined, '', 'soon', 5]) expect(saidWhen(bad, 'UTC', now)).toBe('')
+    expect(saidWhen('2026-12-22T09:00:00Z', 'UTC', 'nonsense')).toBe('')
+  })
+})
+
+describe('a reply that is going to be spoken', () => {
+  it('is one run of plain sentences: no line breaks in the middle of one, no markup, no bullets', () => {
+    expect(forTheEar("Ok Ada, I've put \n Call the plumber on your list for tomorrow.")).toBe("Ok Ada, I've put Call the plumber on your list for tomorrow.")
+    expect(forTheEar("It's easy for things to pile up when you're /  busy.".replace('/', '\n'))).toBe("It's easy for things to pile up when you're busy.")
+    expect(forTheEar('**Two** things:\n- Buy bread\n- Pay rent\n1. Call Sam')).toBe('Two things: Buy bread Pay rent Call Sam')
+    expect(forTheEar('  already fine  ')).toBe('already fine')
+  })
+})
+
+describe('what is told when the model wrote no words with its changes: with the time', () => {
+  const ctx = { tz: 'Europe/London', now: '2026-12-21T10:00:00Z' }
+  const look: Lookup = { task: async (id) => (id === ID(1) ? { id: ID(1), text: 'Call the plumber' } : null), hasList: async () => true, firstList: async () => ID(9), listName: async () => 'Home', scheduleItem: async () => null, reminder: async () => null }
+  const said = async (name: string, input: Record<string, unknown>, who = 'Ada') => recordedReply([((await buildProposal(name, input, look, ctx)) as { reply: string }).reply], who)
+
+  it('says a task’s name and when it is for', async () => {
+    expect(await said('propose_create_tasks', { tasks: [{ text: 'Call mum.', due_at: '2026-12-22T17:00:00Z' }] })).toBe('Ok Ada, I\'ve added “Call mum” for tomorrow at 5 pm.')
+    expect(await said('propose_create_tasks', { tasks: [{ text: 'Call mum' }] }, '')).toBe('Ok, I\'ve added “Call mum”.')
+  })
+  it('says a reminder’s title and time, an edited date, and an event’s time', async () => {
+    expect(await said('propose_reminder', { title: 'Pay rent', remind_at: '2026-12-22T10:00:00Z' })).toBe('Ok Ada, I\'ve set a reminder “Pay rent” for tomorrow at 10 am.')
+    expect(await said('propose_update_task', { task_id: ID(1), due_at: '2026-12-25T09:00:00Z' })).toBe('Ok Ada, I\'ve updated “Call the plumber”, now due Friday at 9 am.')
+    expect(await said('propose_create_event', { events: [{ title: 'Dentist', starts_at: '2026-12-22T14:00:00Z', ends_at: '2026-12-22T15:00:00Z' }] })).toBe('Ok Ada, I\'ve added “Dentist” to your schedule for tomorrow at 2 pm.')
+  })
+  it('keeps the short summary for the card, and works without a zone and time', async () => {
+    expect(await buildProposal('propose_create_tasks', { tasks: [{ text: 'Call mum', due_at: '2026-12-22T17:00:00Z' }] }, look, ctx)).toMatchObject({ ok: true, summary: 'Add 1 task' })
+    expect(recordedReply([((await buildProposal('propose_create_tasks', { tasks: [{ text: 'Call mum', due_at: '2026-12-22T17:00:00Z' }] }, look)) as { reply: string }).reply])).toBe('Ok, I\'ve added “Call mum”.')
+  })
+})
+
+describe('what the person is told when the model could not answer', () => {
+  it('is in plain words and says what to do, whichever way it failed', () => {
+    expect(failureMessage(new BrainError('timeout', 'gemini'))).toMatch(/took too long.*nothing was changed/)
+    expect(failureMessage(new BrainError('server', 'gemini', 503))).toBe('The AI service is busy right now, so I could not answer. Try again in a moment')
+    expect(failureMessage(new BrainError('network', 'gemini'))).toMatch(/busy right now/)
+    expect(failureMessage(new Error('anything else'))).toMatch(/busy right now/)
+  })
+
+  it('tells the owner, and only the owner’s situation, when a key was turned down', () => {
+    expect(failureMessage(new BrainError('auth', 'gemini', 401))).toMatch(/turned down the key on the server.*function secrets/)
+    expect(failureMessage(new BrainError('auth', 'gemini', 401), 'computer')).toMatch(/turned down the key on this computer.*\.env\.local/)
+  })
+
+  it('says how long to wait for a limit when it is known, never less than five seconds, and never mentions keys or quotas', () => {
+    expect(failureMessage(new BrainError('rate', 'gemini', 429, 23_000))).toMatch(/limiting how many requests it takes.*about 23 seconds/)
+    expect(failureMessage(new BrainError('rate', 'gemini', 429, 400))).toMatch(/about 5 seconds/)
+    expect(failureMessage(new BrainError('rate', 'gemini', 429))).toMatch(/in a minute/)
+    expect(failureMessage(new BrainError('rate', 'gemini', 429))).not.toMatch(/key|quota/i)
   })
 })
 
@@ -415,9 +497,10 @@ describe('how long a question to the model may take', () => {
   }
   const settle = async <T,>(p: Promise<T>, ms: number) => { const r = p.then((v) => ({ v }), (e) => ({ e })); await vi.advanceTimersByTimeAsync(ms); return r }
 
-  it('has a limit of 5 seconds, and asks again after 1.2 for a call that has not answered', () => {
-    expect(BUDGET_MS).toBe(5_000)
-    expect(HEDGE_MS).toBe(1_200)
+  it('has a limit of 8 seconds, and asks again after 1 for a call that has not answered', () => {
+    expect(BUDGET_MS).toBe(8_000)
+    expect(BUDGET_MS).toBeLessThan(10_000) // the chat itself waits 10 seconds for something said aloud
+    expect(HEDGE_MS).toBe(1_000)
   })
 
   it('lets the server settings change the limit, but only to something sensible', () => {
@@ -433,7 +516,7 @@ describe('how long a question to the model may take', () => {
     expect(await settle(converse({ providers: [provider('openai')], system: 's', history, runTool: run, fetchImpl: f, budgetMs: 9_000, hedgeMs: 100_000 }), 7_000)).toEqual({ v: { reply: 'slow but in time', provider: 'openai' } })
   })
 
-  it('stops at the default limit of 5 seconds when nothing has answered', async () => {
+  it('stops at the default limit of 8 seconds when nothing has answered', async () => {
     vi.useFakeTimers()
     const { f, calls } = slow([[60_000, ok('never')], [60_000, ok('never')]])
     const began = Date.now()
@@ -456,11 +539,80 @@ describe('how long a question to the model may take', () => {
   it('asks a second time when a call is slow, uses whichever answers first, and stops the other', async () => {
     vi.useFakeTimers()
     const { f, calls } = slow([[30_000, ok('late')], [1_000, ok('quick')]])
-    const out = await settle(converse({ providers: [provider('openai')], system: 's', history, runTool: run, fetchImpl: f }), HEDGE_MS + 1_000) // asked again at 1.2 s, answered at 2.2 s
+    const out = await settle(converse({ providers: [provider('openai')], system: 's', history, runTool: run, fetchImpl: f }), HEDGE_MS + 1_000) // asked again at 1 s, answered a second later
     expect(out).toEqual({ v: { reply: 'quick', provider: 'openai' } })
     expect(calls.map((c) => c.aborted)).toEqual([true, false])
     expect(sent).toHaveLength(2)
     expect(JSON.stringify(sent[0]!.body)).toBe(JSON.stringify(sent[1]!.body)) // the very same question
+  })
+
+  it('asks again after a short pause when every try met a busy server, so a brief outage is a slower answer and not an error', async () => {
+    vi.useFakeTimers()
+    const { f } = slow([[100, refuse(503)], [100, refuse(503)], [200, ok('second round')]])
+    const out = await settle(converse({ providers: [provider('openai')], system: 's', history, runTool: run, fetchImpl: f, budgetMs: TYPED_BUDGET_MS }), 2_000)
+    expect(out).toEqual({ v: { reply: 'second round', provider: 'openai' } })
+    expect(sent).toHaveLength(3)
+  })
+
+  it('does not ask again once a tool has run, so nothing is ever done twice', async () => {
+    vi.useFakeTimers()
+    const { f } = slow([[10, readCall], [10, refuse(503)], [10, refuse(503)], [10, ok('would be a second round')]])
+    const out = (await settle(converse({ providers: [provider('openai')], system: 's', history, runTool: run, fetchImpl: f, budgetMs: TYPED_BUDGET_MS }), 5_000)) as { e: BrainError }
+    expect(out.e.kind).toBe('server')
+    expect(tools).toHaveLength(1)
+    expect(sent).toHaveLength(3)
+  })
+
+  it('does not ask again for a refused key, a bad request or a limit on requests: asking again only uses more of the limit', async () => {
+    for (const status of [401, 400, 429]) {
+      vi.useFakeTimers()
+      sent = []
+      forgetRefusals()
+      const { f } = slow([[10, refuse(status)], [10, ok('never')]])
+      const out = (await settle(converse({ providers: [provider('openai')], system: 's', history, runTool: run, fetchImpl: f, budgetMs: TYPED_BUDGET_MS }), 5_000)) as { e: BrainError }
+      expect(out.e.kind, String(status)).toBe(status === 401 ? 'auth' : status === 429 ? 'rate' : 'request')
+      expect(sent, String(status)).toHaveLength(1)
+      vi.useRealTimers()
+    }
+  })
+
+  const limited = (delay?: string, header?: string) => ({ ok: false, status: 429, headers: { get: (k: string) => (k.toLowerCase() === 'retry-after' ? header ?? null : null) }, json: async () => ({ error: { message: 'Quota exceeded for key SECRET-KEY-1234', details: delay ? [{ '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: delay }] : [] } }) }) as unknown as Response
+
+  it('waits out a limit on requests when the provider says it is a few seconds, then asks again, instead of telling the person to wait', async () => {
+    vi.useFakeTimers()
+    const { f } = slow([[10, limited('3s')], [200, ok('after the wait')]])
+    const out = await settle(converse({ providers: [provider('openai')], system: 's', history, runTool: run, fetchImpl: f, budgetMs: TYPED_BUDGET_MS }), 4_000)
+    expect(out).toEqual({ v: { reply: 'after the wait', provider: 'openai' } })
+    expect(sent).toHaveLength(2)
+  })
+
+  it('reads the wait from a Retry-After header too', async () => {
+    vi.useFakeTimers()
+    const { f } = slow([[10, limited(undefined, '2')], [200, ok('after the wait')]])
+    expect(await settle(converse({ providers: [provider('openai')], system: 's', history, runTool: run, fetchImpl: f, budgetMs: TYPED_BUDGET_MS }), 3_000)).toEqual({ v: { reply: 'after the wait', provider: 'openai' } })
+  })
+
+  it('does not wait out a long limit, or one that does not say how long: it says how long to wait, in plain words', async () => {
+    for (const [res, said] of [[limited('45s'), /about 45 seconds/], [limited(), /in a minute/], [limited('90000s'), /in a minute/]] as const) {
+      vi.useFakeTimers()
+      sent = []
+      forgetRefusals()
+      const { f } = slow([[10, res], [10, ok('never')]])
+      const out = (await settle(converse({ providers: [provider('openai')], system: 's', history, runTool: run, fetchImpl: f, budgetMs: TYPED_BUDGET_MS }), 12_000)) as { e: BrainError }
+      expect(out.e.kind).toBe('rate')
+      expect(sent).toHaveLength(1)
+      expect(failureMessage(out.e)).toMatch(said)
+      expect(failureMessage(out.e)).not.toMatch(/SECRET|key can make|quota/i)
+      vi.useRealTimers()
+    }
+  })
+
+  it('gives up when there is no time left for another round', async () => {
+    vi.useFakeTimers()
+    const { f } = slow([[100, refuse(503)], [100, refuse(503)], [100, ok('too late')]])
+    const out = (await settle(converse({ providers: [provider('openai')], system: 's', history, runTool: run, fetchImpl: f, budgetMs: 2_400 }), 3_000)) as { e: BrainError }
+    expect(out.e.kind).toBe('server')
+    expect(sent).toHaveLength(2)
   })
 
   it('never runs a tool twice because a call was asked twice', async () => {
@@ -557,10 +709,13 @@ describe('putting a slow first call to a second model as well', () => {
 
   it('is chosen from the server settings: a default, another one, or none', () => {
     const env = (vars: Record<string, string>) => (k: string) => vars[k]
-    expect(pickProviders(env({ GEMINI_API_KEY: 'g' })).usable[0]!.alt).toBe('gemini-3.5-flash-lite')
+    expect(pickProviders(env({ GEMINI_API_KEY: 'g' })).usable[0]!.alt).toBe('gemini-3-flash-preview')
+    expect(pickProviders(env({ GEMINI_API_KEY: 'g' })).usable[0]!.more).toEqual(['gemini-3.1-flash-lite'])
+    expect(pickProviders(env({ GEMINI_API_KEY: 'g', GEMINI_HEDGE_MODEL: 'gemini-x, gemini-y, gemini-z' })).usable[0]).toMatchObject({ alt: 'gemini-x', more: ['gemini-y', 'gemini-z'] })
     expect(pickProviders(env({ GEMINI_API_KEY: 'g', GEMINI_HEDGE_MODEL: 'gemini-x' })).usable[0]!.alt).toBe('gemini-x')
     for (const off of ['none', 'OFF']) expect(pickProviders(env({ GEMINI_API_KEY: 'g', GEMINI_HEDGE_MODEL: off })).usable[0]!.alt).toBeUndefined()
-    expect(pickProviders(env({ GEMINI_API_KEY: 'g', GEMINI_MODEL: 'gemini-3.5-flash-lite' })).usable[0]!.alt).toBeUndefined() // never the same model twice
+    expect(pickProviders(env({ GEMINI_API_KEY: 'g', GEMINI_MODEL: 'gemini-3.5-flash-lite', GEMINI_HEDGE_MODEL: 'gemini-3.5-flash-lite' })).usable[0]!.alt).toBeUndefined() // never the same model twice
+    expect(pickProviders(env({ GEMINI_API_KEY: 'g', GEMINI_MODEL: 'gemini-3-flash-preview' })).usable[0]).toMatchObject({ alt: 'gemini-3.1-flash-lite' }) // it is left out of its own list
     expect(pickProviders(env({ OPENAI_API_KEY: 'o' })).usable[0]!.alt).toBeUndefined()
   })
 
@@ -593,9 +748,91 @@ describe('putting a slow first call to a second model as well', () => {
 
   it('does not let the other model’s refusal spoil a slow first model that then answers', async () => {
     vi.useFakeTimers()
-    const { f } = byModel({ 'main-model': [[2_500, said('from main')]], 'other-model': [[100, refuse(404)]] })
-    const out = await settle(converse({ providers: [both], system: 's', history, runTool: run, fetchImpl: f }), 2_500)
+    const { f } = byModel({ 'main-model': [[1_900, said('from main')]], 'other-model': [[100, refuse(404)]] })
+    const out = await settle(converse({ providers: [both], system: 's', history, runTool: run, fetchImpl: f }), 1_900)
     expect(out).toEqual({ v: { reply: 'from main', provider: 'gemini' } })
+  })
+
+  it('puts the question to the other model at once when the first is busy, without waiting to ask the busy one again', async () => {
+    vi.useFakeTimers()
+    const { f, asked } = byModel({ 'main-model': [[100, refuse(503)]], 'other-model': [[300, said('from other')]] })
+    const began = Date.now()
+    const out = await settle(converse({ providers: [both], system: 's', history, runTool: run, fetchImpl: f }), 400)
+    expect(out).toEqual({ v: { reply: 'from other', provider: 'gemini' } })
+    expect(asked).toEqual(['main-model', 'other-model'])
+    expect(Date.now() - began).toBe(400) // 100 ms for the refusal and 300 ms for the answer: no pause in between
+  })
+
+  it('does the same when the first model has run out of its allowance, as its limit is not the other model’s', async () => {
+    vi.useFakeTimers()
+    const { f, asked } = byModel({ 'main-model': [[100, refuse(429)]], 'other-model': [[300, said('from other')]] })
+    const out = await settle(converse({ providers: [both], system: 's', history, runTool: run, fetchImpl: f }), 400)
+    expect(out).toEqual({ v: { reply: 'from other', provider: 'gemini' } })
+    expect(asked).toEqual(['main-model', 'other-model'])
+  })
+
+  it('does not hand a refused key to the other model, which would only be refused too', async () => {
+    vi.useFakeTimers()
+    const { f, asked } = byModel({ 'main-model': [[100, refuse(401)]], 'other-model': [[100, said('never')]] })
+    const out = (await settle(converse({ providers: [both], system: 's', history, runTool: run, fetchImpl: f }), 2_000)) as { e: BrainError }
+    expect(out.e.kind).toBe('auth')
+    expect(asked).toEqual(['main-model'])
+  })
+
+  it('asks a third model after two delays when the first two are both slow, and the fastest of them wins', async () => {
+    vi.useFakeTimers()
+    const three = provider('gemini', { model: 'main-model', alt: 'other-model', more: ['third-model'] })
+    const { f, asked } = byModel({ 'main-model': [[30_000, said('from main')]], 'other-model': [[30_000, said('from other')]], 'third-model': [[600, said('from third')]] })
+    const steps: Array<{ model: string }> = []
+    const out = await settle(converse({ providers: [three], system: 's', history, runTool: run, fetchImpl: f, onStep: (s) => steps.push(s) }), 2 * HEDGE_MS + 600)
+    expect(out).toEqual({ v: { reply: 'from third', provider: 'gemini' } })
+    expect(asked).toEqual(['main-model', 'other-model', 'third-model'])
+    expect(steps.map((s) => s.model)).toEqual(['third-model'])
+  })
+
+  it('goes down the list at once when each model is turned away, and says so only when all of them were', async () => {
+    vi.useFakeTimers()
+    const three = provider('gemini', { model: 'main-model', alt: 'other-model', more: ['third-model'] })
+    const first = byModel({ 'main-model': [[50, refuse(503)]], 'other-model': [[50, refuse(429)]], 'third-model': [[200, said('from third')]] })
+    expect(await settle(converse({ providers: [three], system: 's', history, runTool: run, fetchImpl: first.f }), 300)).toEqual({ v: { reply: 'from third', provider: 'gemini' } })
+    expect(first.asked).toEqual(['main-model', 'other-model', 'third-model'])
+    const none = byModel({ 'main-model': [[50, refuse(503)], [50, refuse(503)]], 'other-model': [[50, refuse(503)]], 'third-model': [[50, refuse(503)]] })
+    const out = (await settle(converse({ providers: [three], system: 's', history, runTool: run, fetchImpl: none.f, budgetMs: 2_000 }), 3_000)) as { e: BrainError }
+    expect(out.e.kind).toBe('server')
+  })
+
+  it('asks the first model again when it is slow, because a request that sticks does not stick twice, and the quicker one wins', async () => {
+    vi.useFakeTimers()
+    const alone = provider('gemini', { model: 'main-model' })
+    const { f, asked } = byModel({ 'main-model': [[30_000, said('stuck')], [700, said('second try')]] })
+    const out = await settle(converse({ providers: [alone], system: 's', history, runTool: run, fetchImpl: f }), HEDGE_MS + 700)
+    expect(out).toEqual({ v: { reply: 'second try', provider: 'gemini' } })
+    expect(asked).toEqual(['main-model', 'main-model'])
+  })
+
+  it('brings the next one forward the moment one is turned away, even while another is still on its way', async () => {
+    vi.useFakeTimers()
+    const three = provider('gemini', { model: 'main-model', alt: 'other-model', more: ['third-model'] })
+    const { f, asked } = byModel({ 'main-model': [[30_000, said('stuck')], [300, said('again')]], 'other-model': [[50, refuse(429)]], 'third-model': [[50, refuse(503)]] })
+    const began = Date.now()
+    const out = await settle(converse({ providers: [three], system: 's', history, runTool: run, fetchImpl: f }), HEDGE_MS + 50 + 50 + 300)
+    expect(out).toEqual({ v: { reply: 'again', provider: 'gemini' } })
+    expect(asked).toEqual(['main-model', 'other-model', 'third-model', 'main-model'])
+    expect(Date.now() - began).toBe(HEDGE_MS + 400) // the other at 1 s, its refusal, the third, its refusal, then the first model again: no waiting for 2 and 3 seconds
+  })
+
+  it('leaves out a model that has just said it is out of allowance or busy, so the next question does not wait for that refusal', async () => {
+    vi.useFakeTimers()
+    const two = provider('gemini', { model: 'main-model', alt: 'limited-model' })
+    const first = byModel({ 'main-model': [[30_000, said('stuck')], [200, said('again')]], 'limited-model': [[50, refuse(429)]] })
+    await settle(converse({ providers: [two], system: 's', history, runTool: run, fetchImpl: first.f }), 2 * HEDGE_MS + 300) // the other model at 1 s, refused at once, the first model again at 2 s
+    expect(first.asked).toContain('limited-model')
+    const second = byModel({ 'main-model': [[30_000, said('stuck')], [200, said('again')]], 'limited-model': [[50, said('would answer')]] })
+    await settle(converse({ providers: [two], system: 's', history, runTool: run, fetchImpl: second.f }), HEDGE_MS + 300)
+    expect(second.asked).not.toContain('limited-model') // it is left alone for a minute
+    await vi.advanceTimersByTimeAsync(61_000)
+    const third = byModel({ 'main-model': [[30_000, said('stuck')]], 'limited-model': [[50, said('back')]] })
+    expect(await settle(converse({ providers: [two], system: 's', history, runTool: run, fetchImpl: third.f }), HEDGE_MS + 100)).toEqual({ v: { reply: 'back', provider: 'gemini' } })
   })
 
   it('waits for the other model when the first one fails for good, rather than giving up', async () => {
@@ -660,6 +897,19 @@ describe('what it is told about being with the person', () => {
     expect(prompt).toMatch(/Their tone and length preferences at the end come first/)
   })
 
+  it('never offers "Anything else?" as the way to end, in its own examples either', () => {
+    expect(prompt.match(/Anything else\?/g)).toHaveLength(1) // only in the rule that forbids it
+    expect(prompt).toMatch(/never "Anything else\?"/)
+    expect(prompt).toMatch(/Say it once and stop: no question after it/)
+  })
+
+  it('shows it how to sound: texting a friend, no stock openers, no stiff report of what it did', () => {
+    expect(prompt).toMatch(/the way a person texts a friend, with contractions/)
+    expect(prompt).toMatch(/Never open with "Certainly", "Sure", "Of course"/)
+    expect(prompt).toMatch(/do not end on a question unless you cannot go on without the answer/)
+    expect(prompt).toMatch(/Stiff, so not like this/)
+  })
+
   it('asks one short natural question back only when they are just chatting, never "Anything else?", and needs no tool to chat', () => {
     expect(prompt).toMatch(/one short, natural question back/)
     expect(prompt).toMatch(/never "Anything else\?"/)
@@ -676,7 +926,7 @@ describe('what it is told about being with the person', () => {
   it('keeps the brand form, and nothing that belongs only to a spoken answer', () => {
     expect(prompt).toContain('Taskflo AI (ORA)')
     expect(prompt.replaceAll('Taskflo AI (ORA)', '')).not.toMatch(/\bORA\b/)
-    expect(prompt).not.toMatch(/read out loud/)
+    expect(prompt).not.toMatch(/spoken back in a voice/)
   })
 })
 
@@ -762,13 +1012,13 @@ describe('keeping and dropping notes about the person', () => {
     expect(isRecorded('Error: nothing was kept. too short')).toBe(false)
     script = [reply({ candidates: [{ content: { parts: [{ functionCall: { name: 'remember', args: { facts: ['Prefers mornings'] }, id: 'r1' } }] } }] })]
     const out = await converse({ providers: [provider('gemini')], system: 's', history, tools: [...TOOLS, ...MEMORY_TOOLS], runTool: async () => 'Remembering for the user: "Prefers mornings".', fetchImpl: stand })
-    expect(out.reply).toBe('Noted: Prefers mornings.')
+    expect(out.reply).toBe("I'll remember that: Prefers mornings.")
     expect(sent).toHaveLength(1)
   })
 
   it('writes what was dropped in a few words when the model wrote none', () => {
-    expect(recordedReply(['Remembering for the user: "Prefers mornings"; "Runs on Tuesdays". Not kept: "x" (too short).'])).toBe('Noted: Prefers mornings; Runs on Tuesdays.')
-    expect(recordedReply(['Forgetting for the user: "Prefers mornings".'])).toBe('Forgot: Prefers mornings.')
+    expect(recordedReply(['Remembering for the user: "Prefers mornings"; "Runs on Tuesdays". Not kept: "x" (too short).'])).toBe("I'll remember that: Prefers mornings; Runs on Tuesdays.")
+    expect(recordedReply(['Forgetting for the user: "Prefers mornings".'])).toBe("I've forgotten: Prefers mornings.")
   })
 
   it('does not take a refused note for a kept one', () => {
@@ -871,7 +1121,9 @@ describe('choosing providers from the server settings', () => {
   it('uses whichever keys are set, Anthropic first, with each one’s own model', () => {
     const { usable } = pickProviders(env({ GEMINI_API_KEY: 'g', OPENAI_API_KEY: 'o', ANTHROPIC_API_KEY: 'a', GEMINI_MODEL: 'gemini-x' }))
     expect(usable.map((p) => [p.name, p.model])).toEqual([['anthropic', 'claude-sonnet-5-5'], ['openai', 'gpt-4.1'], ['gemini', 'gemini-x']])
-    expect(pickProviders(env({ GEMINI_API_KEY: 'g' })).usable[0]!.model).toBe('gemini-3.1-flash-lite') // a named model, not the "-latest" alias that moves
+    expect(pickProviders(env({ GEMINI_API_KEY: 'g' })).usable[0]!.model).toBe('gemini-3.5-flash-lite') // a named model, not the "-latest" alias that moves
+    expect(pickProviders(env({ GEMINI_API_KEY: 'g' })).usable.map((p) => p.model)).toEqual(['gemini-3.5-flash-lite']) // one entry: the others are asked alongside it, not after it
+    expect(pickProviders(env({ GEMINI_API_KEY: 'g', GEMINI_MODEL: 'gemini-x' })).usable.map((p) => p.model)).toEqual(['gemini-x']) // a model set on the server is the only one tried
   })
 
   it('tries each model in a list, in order, with the same key', () => {
@@ -892,7 +1144,7 @@ describe('choosing providers from the server settings', () => {
 
   it('does not use a key that was cut short when it was copied, and says which provider it was', () => {
     const r = pickProviders(env({ ANTHROPIC_API_KEY: 'sk-ant-api03-abc...wxyz', GEMINI_API_KEY: 'good' }))
-    expect(r.usable.map((p) => p.name)).toEqual(['gemini'])
+    expect([...new Set(r.usable.map((p) => p.name))]).toEqual(['gemini'])
     expect(r.truncated).toEqual(['anthropic'])
     expect(JSON.stringify(r)).not.toContain('abc')
   })

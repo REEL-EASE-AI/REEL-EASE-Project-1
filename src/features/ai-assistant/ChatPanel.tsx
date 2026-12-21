@@ -22,7 +22,8 @@ import { applyLearned, factId, firstName, isLearned } from '../../../supabase/fu
 import { recognizerCtor, type Recognizer } from '../../lib/speech'
 import { recognitionLang, spokenLang, useOraAccount, useOraDevice, useOraSaver } from '../ora/oraSettings'
 import { processDictation } from '../ora/dictation'
-import { canSpeak, playCue, speak, stopSpeaking, trimFollowUp, useSpeaking } from '../ora/voice'
+import { canSpeak, playCue, speak, stopSpeaking, takeCutShort, trimFollowUp, useSpeaking } from '../ora/voice'
+import { WAIT_WORD_MS, lineFor, markCutOff } from '../ora/spokenLines'
 import { CHAT_CLEARED, CHAT_IDLE_CHECK_MS, CHAT_IDLE_MINUTES, archiveChat, chatTitle, deleteChat, loadChat, loadHistory, saveChat, type PastChat } from './chatMemory'
 import { deletedBetween, forgetDeleted, recordDeleted } from '../tasks/taskHistory'
 
@@ -254,6 +255,7 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
     const t = text.trim()
     if (!t || thinking) return
     stopSpeaking()
+    const cutOff = takeCutShort() // what it was saying when it was stopped, if it was: the model is told, so it does not say it all again
     const epoch = voiceEpoch?.() ?? 0
     const wanted = () => via !== 'called' || (voiceEpoch?.() ?? 0) === epoch // the person has not stopped the conversation since
     // Something that changed tasks can always be answered here ("undo", or that it is too late). Something that only kept a note can be taken back for 30 seconds too;
@@ -273,22 +275,26 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
     const aloud = via === 'called' || (via === 'dictated' && live.current.device.readAloud)
     const wait = aloud ? ANSWER_WAIT_SECONDS.spoken : ANSWER_WAIT_SECONDS.typed
     let late = false
-    // Stop waiting after a little while (the server itself gives up on the model after 5 seconds). The request itself cannot be called back, so a late answer is still shown if it comes:
+    // Stop waiting after a little while (the server itself gives up on the model after 8 seconds when it was spoken). The request itself cannot be called back, so a late answer is still shown if it comes:
     // whatever it changed is real and would otherwise have nothing in the chat to show it.
     const timer = window.setTimeout(() => {
       late = true
       setThinking(false)
       setError(`${twin.full} has not answered in ${wait} seconds. If it answers late, the answer will still appear here.`)
       if (live.current.device.soundEffects) playCue('problem', live.current.device.volume)
-      if (via === 'called' && named && wanted()) speak('Sorry, that is taking too long.', live.current.device, spokenLang(live.current.account))
+      window.clearTimeout(word)
+      if (via === 'called' && named && wanted()) speak(lineFor('slow'), live.current.device, spokenLang(live.current.account))
     }, wait * 1000)
+    // A conversation by voice does not go quiet while the answer is slow: after a moment it says a word, which the answer replaces when it comes.
+    const word = via === 'called' && named ? window.setTimeout(() => { if (!late && wanted()) speak(lineFor('wait'), live.current.device, spokenLang(live.current.account)) }, WAIT_WORD_MS) : 0
     try {
       // Said aloud: only the latest few messages go along (all of the conversation by voice, while there is one), and the answer is asked for short, because it will be spoken.
-      const sent = next.filter((m) => !m.local) // what it knows about the person is told to the model by the server, from the notes themselves, and only while learning is on
+      const sent = markCutOff(next.filter((m) => !m.local), aloud ? cutOff : null) // what it knows about the person is told to the model by the server, from the notes themselves, and only while learning is on
       const res = await (via === 'called' ? assistant.send(spokenContext(sent, thread.current?.from ?? null), store, { spoken: true }) : aloud ? assistant.send(sent, store, { spoken: true }) : assistant.send(sent, store))
       setEngine(assistant.kind)
       runUi(res.ui)
       window.clearTimeout(timer)
+      window.clearTimeout(word)
       // What it was asked to change is changed now, before its answer appears, so the answer never shows a change that has not happened.
       let made: Made = { proposals: res.proposals, undo: null, notes: [] }
       if (res.proposals.length) {
@@ -321,11 +327,12 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
       else announce({ reply, proposals: made.proposals }, via === 'dictated')
     } catch (e) {
       window.clearTimeout(timer)
+      window.clearTimeout(word)
       if (late) return // already told them
       setError(e instanceof Error ? e.message : 'The assistant could not answer')
       if (live.current.device.soundEffects) playCue('problem', live.current.device.volume)
       // A sentence it took for a request that was not meant for it is not worth an apology out loud: it is only told when it was called by name.
-      if ((via === 'called' && named && wanted()) || (via === 'dictated' && live.current.device.spokenUpdates)) speak('Something went wrong. Please try again.', live.current.device, spokenLang(live.current.account))
+      if ((via === 'called' && named && wanted()) || (via === 'dictated' && live.current.device.spokenUpdates)) speak(lineFor('failed'), live.current.device, spokenLang(live.current.account))
     } finally {
       if (!late) setThinking(false)
     }

@@ -16,7 +16,7 @@
 
 import { MEMORY_TOOLS, firstName, learningNote, normaliseOra, promptNotes, spokenNote } from '../supabase/functions/_shared/ora'
 import { TAKEN, itemsFrom, toolsFor, understand } from '../supabase/functions/_shared/dialogue'
-import { BrainError, SYSTEM, TOOLS, buildSnapshot, clip, converse, isIso, limitsFor, pickProviders, type Json, type StepInfo, type UiAction } from '../supabase/functions/_shared/brain'
+import { BrainError, SYSTEM, failureMessage, forTheEar, TOOLS, buildSnapshot, clip, converse, isIso, limitsFor, pickProviders, type Json, type StepInfo, type UiAction } from '../supabase/functions/_shared/brain'
 import { cleanSnapshot, snapshotTools, type Proposal } from './snapshotTools'
 
 /** The few parts of a Node request and response this uses, so it can be tested with plain objects. */
@@ -99,7 +99,7 @@ export function createOraHandler(opts: OraDevOptions): (req: Req, res: Res) => P
 
     if (path === '/api/ora/status') {
       if (req.method !== 'GET') { send(res, 405, { error: 'Method not allowed' }); return true }
-      send(res, 200, { configured: usable.length > 0, providers: usable.map((p) => p.name), truncated })
+      send(res, 200, { configured: usable.length > 0, providers: [...new Set(usable.map((p) => p.name))], truncated })
       return true
     }
 
@@ -141,13 +141,14 @@ export function createOraHandler(opts: OraDevOptions): (req: Req, res: Res) => P
     const proposals: Proposal[] = []
     const ui: UiAction[] = []
     try {
-      const done = await converse({ providers: usable, system, history, tools: toolsFor(turn, ora.learn ? [...TOOLS, ...MEMORY_TOOLS] : TOOLS), runTool: snapshotTools(data, proposals, ui, notes), fetchImpl: opts.fetchImpl, onStep: opts.onStep, ...limitsFor(body.spoken === true, opts.env, turn.longForm) })
-      send(res, 200, { reply: done.reply || 'I could not put an answer together. Try rephrasing.', proposals, ui })
+      const done = await converse({ providers: usable, system, history, name: firstName(body.name), tools: toolsFor(turn, ora.learn ? [...TOOLS, ...MEMORY_TOOLS] : TOOLS), runTool: snapshotTools(data, proposals, ui, notes, { tz: zone, now: when }), fetchImpl: opts.fetchImpl, onStep: opts.onStep, ...limitsFor(body.spoken === true, opts.env, turn.longForm) })
+      const said = body.spoken === true ? forTheEar(done.reply) : done.reply
+      send(res, 200, { reply: said || 'I could not put an answer together. Try rephrasing.', proposals, ui })
     } catch (e) {
       // Only the provider and the kind of failure are logged: never a key, a message or the provider's own reply.
       console.error('[ora] model call failed:', e instanceof BrainError ? `${e.provider} ${e.kind} ${e.status || ''}`.trim() : 'unknown')
       if (proposals.length) send(res, 200, { reply: 'I made the changes below, but I could not finish my answer.', proposals, ui })
-      else send(res, 502, { error: e instanceof BrainError && e.kind === 'auth' ? 'The AI provider turned down the key on this computer. Check .env.local' : e instanceof BrainError && e.kind === 'rate' ? 'The AI provider is limiting how many requests this key can make (its quota). Wait a minute and try again' : e instanceof BrainError && e.kind === 'timeout' ? 'The AI model took too long to answer, so nothing was changed. Try again, or ask for less at once' : 'The AI model could not answer right now' })
+      else send(res, 502, { error: failureMessage(e, 'computer') })
     }
     return true
   }

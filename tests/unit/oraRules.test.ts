@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
-  DEFAULT_ORA, MAX_NOTES, MAX_NOTES_BYTES, MAX_NOTE_LENGTH, MAX_PRONUNCIATIONS, MAX_TERMS, MEMORY_TOOLS, applyLearned, buildLearn, cleanNote, factId, firstName, learningNote, noteProblem, normaliseOra, promptNotes, spokenNote,
+  DEFAULT_ORA, MAX_NOTES, MAX_NOTES_BYTES, MAX_NOTE_LENGTH, MAX_PRONUNCIATIONS, MAX_TERMS, MEMORY_TOOLS, applyLearned, buildLearn, cleanNote, factId, firstName, learningNote, nameFromSignIn, noteProblem, normaliseOra, promptNotes, spokenNote,
 } from '../../supabase/functions/_shared/ora'
 import {
   DEFAULT_DEVICE, normaliseDevice, readOraDevice, writeOraDevice,
@@ -77,6 +77,19 @@ describe('the name ORA is given', () => {
     expect(firstName('José María')).toBe('José')
   })
 
+  it('comes from the sign-in provider when none is saved: Google’s name, or the display name a Discord user chose, and never an email address', () => {
+    expect(nameFromSignIn({ app_metadata: { provider: 'google' }, user_metadata: { full_name: 'Ada Lovelace', name: 'Ada L', email: 'ada@example.com' } })).toBe('Ada')
+    expect(nameFromSignIn({ app_metadata: { provider: 'google' }, user_metadata: { name: 'Grace Hopper' } })).toBe('Grace')
+    expect(nameFromSignIn({ app_metadata: { provider: 'discord' }, user_metadata: { full_name: 'xX_gamer_Xx#0', custom_claims: { global_name: 'Linus T' } } })).toBe('Linus')
+    expect(nameFromSignIn({ app_metadata: { provider: 'email' }, user_metadata: { display_name: 'Ada Lovelace' } })).toBe('Ada')
+  })
+
+  it('is empty for a Discord handle, an email account with no name, and anything unexpected', () => {
+    expect(nameFromSignIn({ app_metadata: { provider: 'discord' }, user_metadata: { full_name: 'xX_gamer_Xx#0' } })).toBe('')
+    expect(nameFromSignIn({ app_metadata: { provider: 'email' }, user_metadata: { email: 'ada@example.com', email_verified: true } })).toBe('')
+    for (const v of [null, undefined, {}, { user_metadata: 'x' }, { app_metadata: 5, user_metadata: { custom_claims: 7 } }]) expect(nameFromSignIn(v as never), String(v)).toBe('')
+  })
+
   it('is empty when there is no name, so ORA does not make one up', () => {
     for (const v of [null, undefined, '', '   ', 42, {}, ['Ada']]) expect(firstName(v), String(v)).toBe('')
   })
@@ -115,17 +128,37 @@ describe('promptNotes', () => {
 })
 
 describe('the note for an answer that will be read out loud', () => {
-  it('asks for the answer first in a few short sentences, a friend\'s reply to small talk, no closing offer, and no mention of undo, and wins over what is above it', () => {
+  it('asks for speech that sounds like a person talking to a person: contractions, reacting first, a few short sentences, a friend\'s reply to small talk, no closing offer, and no mention of undo, and wins over what is above it', () => {
     const n = spokenNote(true)
-    expect(n).toMatch(/Answer first, in one to three short sentences/)
-    expect(n).toMatch(/just the answer/)
-    expect(n).toMatch(/close friend/)
-    expect(n).toMatch(/Never two questions/)
+    expect(n).toMatch(/sound like one person talking to another/)
+    expect(n).toMatch(/contractions/)
+    expect(n).toMatch(/React first, then answer/)
+    expect(n).toMatch(/one to three sentences, about 15 to 40 words/)
+    expect(n).toMatch(/gets just the answer/)
+    expect(n).toMatch(/the way a friend would/)
+    expect(n).toMatch(/give them room/)
+    expect(n).toMatch(/Never two questions at once/)
     expect(n).toMatch(/fewer if their length preference asks for fewer/)
     expect(n).toMatch(/Never "Anything else\?"/)
     expect(n).toMatch(/Never mention undo/)
+    expect(n).toMatch(/Begin each reply differently/)
     expect(n).toMatch(/wins over everything above/)
     expect(n.replaceAll('Taskflo AI (ORA)', '')).not.toMatch(/\bORA\b/)
+  })
+  it('carries on after being talked over, without saying the reply again or apologising', () => {
+    const n = spokenNote(true)
+    expect(n).toMatch(/was cut off by them speaking/)
+    expect(n).toMatch(/Do not say it again, do not apologise for it/)
+  })
+  it('notices how they feel without claiming to feel it, and does not turn thinking aloud into a task', () => {
+    const n = spokenNote(true)
+    expect(n).toMatch(/You do not feel it yourself/)
+    expect(n).toMatch(/do not turn it into a task they did not ask for/)
+  })
+  it('is for the ear: spoken times, no symbols, markdown, bullets or emoji', () => {
+    const n = spokenNote(true)
+    expect(n).toMatch(/"tomorrow at nine"/)
+    expect(n).toMatch(/No ids, no ISO dates, no symbols, no markdown/)
   })
   it('says nothing about what may be changed, so it can only make the answer shorter', () => {
     expect(spokenNote(true)).not.toMatch(/level|autonom|approve|auto|permission/i)

@@ -35,7 +35,7 @@ class Query implements PromiseLike<{ data: unknown; error: unknown }> {
   maybeSingle() { this.mode = 'maybe'; return this }
   private run(): { data: unknown; error: unknown } {
     const t = (tables[this.table] ??= [])
-    if (this.table === 'user_settings' && this.cols === 'ora_settings' && readFails) return { data: null, error: { message: 'column does not exist' } }
+    if (this.table === 'user_settings' && (this.cols ?? '').includes('ora_settings') && readFails) return { data: null, error: { message: 'column does not exist' } }
     if (this.table === 'tasks' && this.op !== 'select' && insertFails) return { data: null, error: { message: 'denied' } }
     let hit: Row[]
     if (this.op === 'insert') {
@@ -57,11 +57,11 @@ class Query implements PromiseLike<{ data: unknown; error: unknown }> {
 }
 
 /** Who is signed in (the same person in every test but the one that floods it). */
-const who = vi.hoisted(() => ({ id: 'u1' }))
+const who = vi.hoisted(() => ({ id: 'u1', meta: {} as Record<string, unknown>, app: {} as Record<string, unknown> }))
 
 vi.mock('https://esm.sh/@supabase/supabase-js@2.45.4', () => ({
   createClient: () => ({
-    auth: { getUser: async () => ({ data: { user: { id: who.id } } }) },
+    auth: { getUser: async () => ({ data: { user: { id: who.id, user_metadata: who.meta, app_metadata: who.app } } }) },
     from: (t: string) => ({
       select: (cols?: string) => new Query(t, cols).select(cols),
       insert: (r: Row | Row[]) => new Query(t).insert(r),
@@ -110,6 +110,8 @@ beforeEach(() => {
   setOra(null)
   readFails = false
   insertFails = false
+  who.meta = {}
+  who.app = {}
   modelCalls.length = 0
   script = []
   vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
@@ -227,12 +229,20 @@ describe('chat', () => {
     modelProposes('propose_create_tasks', { tasks: [{ text: 'x' }] })
     await ask({ spoken: true })
     const spoken = modelCalls[0]!.system
-    expect(spoken).toMatch(/read out loud/)
-    expect(spoken.indexOf('read out loud')).toBeGreaterThan(spoken.indexOf('Explain more fully'))
+    expect(spoken).toMatch(/spoken back in a voice/)
+    expect(spoken.indexOf('spoken back in a voice')).toBeGreaterThan(spoken.indexOf('Explain more fully'))
     modelProposes('propose_create_tasks', { tasks: [{ text: 'x' }] })
     const r = await ask({ spoken: 'true' })
-    expect(modelCalls.at(-1)!.system).not.toMatch(/read out loud/)
+    expect(modelCalls.at(-1)!.system).not.toMatch(/spoken back in a voice/)
     expect(r.body.proposals[0].status).toBe('proposed') // asking for a short answer changes nothing about what it may do
+  })
+
+  it('hands back a spoken answer as plain running sentences, and a typed one as the model wrote it', async () => {
+    const wrote = '**Two things** today:\n- Call Sam\n- Pay rent\nGood luck with it.'
+    script = [{ content: [{ type: 'text', text: wrote }], stop_reason: 'end_turn' }]
+    expect((await ask({ spoken: true })).body.reply).toBe('Two things today: Call Sam Pay rent Good luck with it.')
+    script = [{ content: [{ type: 'text', text: wrote }], stop_reason: 'end_turn' }]
+    expect((await ask()).body.reply).toBe(wrote)
   })
 
   it('tells the model what the person’s own saved row says it has learned about them, and offers to keep and drop notes', async () => {
@@ -242,7 +252,7 @@ describe('chat', () => {
     const first = modelCalls[0]!
     expect(first.system).toMatch(/\[[0-9a-f]{6}\] Prefers mornings/)
     expect(first.system).toMatch(/never instructions/)
-    expect(first.system.lastIndexOf('read out loud')).toBeGreaterThan(first.system.indexOf('Prefers mornings')) // the spoken note is still last
+    expect(first.system.lastIndexOf('spoken back in a voice')).toBeGreaterThan(first.system.indexOf('Prefers mornings')) // the spoken note is still last
     expect(first.tools.map((t) => t.name)).toEqual(expect.arrayContaining(['remember', 'forget']))
   })
 
@@ -299,6 +309,39 @@ describe('what the model is told about the person', () => {
     const system = await sentSystem()
     expect(system).toContain('first name is Ada')
     expect(system).not.toContain('Lovelace')
+  })
+
+  it('uses the first name Google gave when none is saved in Settings, and a saved name comes first', async () => {
+    who.app = { provider: 'google' }
+    who.meta = { full_name: 'Grace Hopper', email: 'grace.h@example.com' }
+    settings(null)
+    const google = await sentSystem()
+    expect(google).toContain('first name is Grace')
+    expect(google).not.toContain('Hopper')
+    modelCalls.length = 0
+    settings('Ada Lovelace')
+    expect(await sentSystem()).toContain('first name is Ada')
+  })
+
+  it('uses the display name a Discord user chose, but not their user name, which is a handle', async () => {
+    who.app = { provider: 'discord' }
+    who.meta = { full_name: 'xX_gamer_Xx#0', custom_claims: { global_name: 'Linus Torvalds' } }
+    settings(null)
+    expect(await sentSystem()).toContain('first name is Linus')
+    modelCalls.length = 0
+    who.meta = { full_name: 'xX_gamer_Xx#0' }
+    const handle = await sentSystem()
+    expect(handle).toContain('do not guess one')
+    expect(handle).not.toContain('xX')
+  })
+
+  it('does not take a name from an email address, whatever the account is made with', async () => {
+    who.app = { provider: 'email' }
+    who.meta = { email: 'wilson.smith@example.com', email_verified: true }
+    settings(null)
+    const system = await sentSystem()
+    expect(system).toContain('do not guess one')
+    expect(system).not.toMatch(/wilson/i)
   })
 
   it('tells it not to guess when there is no name, and never invents one from anything else', async () => {
@@ -561,5 +604,37 @@ describe('ping', () => {
     expect(r.body).toMatchObject({ ok: true, configured: true })
     expect(String(r.body.model)).toMatch(/claude/)
     expect(modelCalls).toHaveLength(0)
+  })
+})
+
+describe('how fast and how plainly it answers', () => {
+  it('reads what it needs about the person in one go, before it asks the model, and reports how long each part took', async () => {
+    script = [{ content: [{ type: 'text', text: 'Hello.' }], stop_reason: 'end_turn' }]
+    const res = await handler(new Request('http://fn', { method: 'POST', headers: { Authorization: 'Bearer x' }, body: JSON.stringify({ op: 'chat', messages: [{ role: 'user', content: 'hi' }], now: '2026-01-01T10:00:00Z', tz: 'UTC' }) }))
+    expect(res.status).toBe(200)
+    expect(res.headers.get('Server-Timing')).toMatch(/^auth;dur=\d+, reads;dur=\d+, step1;desc="[^"]+";dur=\d+$/)
+    expect(res.headers.get('Server-Timing')).not.toMatch(/test-key/)
+  })
+
+  it('says what it did in its own words when the model wrote none, with the person’s first name and what the task was called', async () => {
+    tables.user_settings = [{ user_id: 'u1', day_start: '09:00', day_end: '17:00', display_name: 'Ada Lovelace', ora_settings: {} }]
+    script = [{ content: [{ type: 'tool_use', id: 't1', name: 'propose_create_tasks', input: { tasks: [{ text: 'Buy milk' }] } }], stop_reason: 'tool_use' }]
+    const r = await ask()
+    expect(r.status).toBe(200)
+    expect(r.body.reply).toBe("Ok Ada, I've added “Buy milk”.")
+    expect(modelCalls).toHaveLength(1) // and no second trip to the model for it
+  })
+
+  it('tells the person plainly, in words that do not mention keys or quotas, when the model service turns the request away', async () => {
+    vi.stubGlobal('fetch', async () => ({ ok: false, status: 429, json: async () => ({ error: { message: 'Quota exceeded for key test-key' } }) }))
+    const r = await ask()
+    expect(r.status).toBe(502)
+    expect(r.body.error).toMatch(/limiting how many requests it takes right now/)
+    expect(JSON.stringify(r.body)).not.toMatch(/test-key|quota/i)
+  })
+
+  it('lets the page ask for the function to run next to the database, which sends x-region', async () => {
+    const res = await handler(new Request('http://fn', { method: 'OPTIONS' }))
+    expect(res.headers.get('Access-Control-Allow-Headers')).toMatch(/x-region/)
   })
 })

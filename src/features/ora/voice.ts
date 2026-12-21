@@ -25,6 +25,13 @@ export function useSpeaking(): boolean {
   return useSyncExternalStore((cb) => { subs.add(cb); return () => void subs.delete(cb) }, () => speaking)
 }
 export const lastSpokenText = () => lastSpoken
+let cutShort: { text: string; at: number } | null = null // what was being said when something stopped it (the person talked over it, or stopped it)
+/** What ORA was saying when it was stopped before it had finished, once; null when it was not, or when that was a while ago. */
+export function takeCutShort(now = Date.now()): string | null {
+  const c = cutShort
+  cutShort = null
+  return c && now - c.at < 120_000 ? c.text : null
+}
 /** When ORA last stopped speaking (milliseconds since 1970), or 0 if it has not spoken. */
 export const lastSpeechEnd = () => lastEnd
 
@@ -102,6 +109,7 @@ export function speak(text: string, device: Pick<OraDevice, 'voiceURI' | 'voiceG
   s.cancel()
   const mine = ++generation
   lastSpoken = text
+  cutShort = null // something new is being said: what was cut off before is not what they will answer
   const voice = pickVoice(s.getVoices(), device.voiceURI, lang, device.voiceGender)
   const parts = chunks(words)
   set(true)
@@ -146,6 +154,7 @@ export function trimFollowUp(text: string): string {
 }
 
 export function stopSpeaking() {
+  if (speaking) cutShort = { text: lastSpoken, at: Date.now() }
   generation++
   synth()?.cancel()
   set(false)

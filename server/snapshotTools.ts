@@ -53,7 +53,7 @@ const byDue = (a: DemoTask, b: DemoTask) => (a.due_at ?? '9999').localeCompare(b
  * `proposals`; nothing is changed, here or anywhere. The model can also ask the page to keep or drop notes about the person, which go
  * back in `ui`. Like the online version, it never throws.
  */
-export function snapshotTools(data: DemoData, proposals: Proposal[], ui: UiAction[] = [], notes?: Notes): (name: string, input: Json) => Promise<string> {
+export function snapshotTools(data: DemoData, proposals: Proposal[], ui: UiAction[] = [], notes?: Notes, when?: { tz: string; now: string }): (name: string, input: Json) => Promise<string> {
   const look: Lookup = {
     task: async (id) => data.tasks.find((t) => t.id === id) ?? null,
     hasList: async (id) => data.lists.some((l) => l.id === id),
@@ -95,7 +95,7 @@ export function snapshotTools(data: DemoData, proposals: Proposal[], ui: UiActio
             if (shown.ok) ui.push(shown.ui)
             return shown.reply
           }
-          const built = await buildProposal(name, input, look)
+          const built = await buildProposal(name, input, look, when)
           if (!built) return 'Error: unknown tool'
           if (!built.ok) return built.reply
           proposals.push({ id: crypto.randomUUID(), kind: built.kind, summary: built.summary.slice(0, 300), payload: built.payload, status: 'proposed', error: null, created_at: new Date().toISOString() })

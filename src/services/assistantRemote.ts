@@ -1,12 +1,29 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
+import { FunctionRegion, type SupabaseClient } from '@supabase/supabase-js'
 import type { AiAction, ChatMessage, Snapshot } from '../types'
 import type { AssistantReply, AssistantService, SendOptions } from './types'
 import { activeZone } from '../lib/dates'
 import { ServiceError } from './types'
 import { clipHistory } from '../../supabase/functions/_shared/dialogue'
 
+/**
+ * Where the function runs: next to the database (Europe, Ireland). By default it runs wherever is nearest to the person's network,
+ * which for some connections is the other side of the world from the database, and every read and write then crosses it. Measured from
+ * Nigeria this halved the time of a bare call (about 760 ms to 400 ms) and the answer to the page's pre-flight request (575 ms to 270).
+ */
+const REGION = FunctionRegion.EuWest1
+
+/** A request that never got any answer (the connection dropped, or the gateway could not start the function), as opposed to one the function answered with an error. */
+const noAnswer = (e: unknown) => ['FunctionsFetchError', 'FunctionsRelayError'].includes((e as { name?: string } | null)?.name ?? '')
+
 async function call<T>(client: SupabaseClient, body: Record<string, unknown>): Promise<T> {
-  const { data, error } = await client.functions.invoke('ai-assistant', { body })
+  const invoke = () => client.functions.invoke('ai-assistant', { body, region: REGION })
+  let { data, error } = await invoke()
+  // A chat message that got no answer at all is sent once more: nothing was done by it, so nothing can be done twice. Changes are never
+  // repeated this way (a lost answer to "apply" would only be told "already handled"), and neither is a reply the function did give.
+  if (error && body.op === 'chat' && noAnswer(error)) {
+    await new Promise((r) => setTimeout(r, 600))
+    ;({ data, error } = await invoke())
+  }
   if (error) {
     // A reply with an error status (refused, expired, not found) arrives here, with the server's own words inside the response.
     // Only when there are none is it a failure to reach the service at all.
