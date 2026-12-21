@@ -4,6 +4,7 @@ import { useAuth } from '../../app/AuthProvider'
 import { Button } from '../../components/ui/Button'
 import { Field } from '../../components/ui/Field'
 import { Notice } from '../../components/ui/Notice'
+import { providerErrorFrom } from '../../lib/providerError'
 import { checkEmail, checkPassword } from '../../lib/validation'
 import { DEMO_EMAIL, DEMO_PASSWORD } from '../../services/demoService'
 import { AuthLayout } from './AuthLayout'
@@ -12,16 +13,6 @@ import { ResetPasswordDialog } from './ResetPasswordDialog'
 import { SocialButtons } from './SocialButtons'
 import { ServiceError } from '../../services/types'
 
-/** When a provider sends the person back without signing them in, it says why in the address. */
-function providerErrorFromUrl(): string | null {
-  const params = new URLSearchParams(window.location.search)
-  const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''))
-  const text = params.get('error_description') ?? hash.get('error_description')
-  const code = params.get('error') ?? hash.get('error')
-  if (!text && !code) return null
-  return /denied|cancel/i.test(`${code} ${text}`) ? 'The sign-in was cancelled, so you are not signed in' : 'The sign-in did not work. Try again, or use your email and password'
-}
-
 export function LoginPage() {
   const { login, resendCode, mode } = useAuth()
   const nav = useNavigate()
@@ -29,7 +20,7 @@ export function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({})
-  const [formError, setFormError] = useState<string | null>(providerErrorFromUrl)
+  const [formError, setFormError] = useState<string | null>(() => providerErrorFrom(window.location.search, window.location.hash))
   const [busy, setBusy] = useState(false)
   const [confirming, setConfirming] = useState<string | null>(null)
   const closeConfirm = useCallback(() => setConfirming(null), [])
