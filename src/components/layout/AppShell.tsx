@@ -7,9 +7,9 @@ import { normalisePreferences } from '../../lib/preferences'
 import { Logo } from '../ui/Logo'
 import { Avatar } from '../ui/Avatar'
 import { PageUnavailable } from '../../features/notfound/NotFoundPage'
-import { DotLoader } from '../ui/DotLoader'
 import { AppHeader, TopBar } from './TopBar'
 import { cn } from '../../lib/cn'
+import { useLoadingHold } from '../../lib/loading'
 import { ThemeToggle } from '../ui/ThemeToggle'
 import { useReminderNotifier } from '../../features/reminders/useReminderNotifier'
 
@@ -31,6 +31,7 @@ function Body() {
   const zone = normalisePreferences(settings.preferences).timeZone // pages start afresh when the time zone changes, so none is left on the old one
   const myName = settings.display_name || user?.email.split('@')[0] || 'You'
   const isDashboard = !!useMatch({ path: '/app', end: true })
+  useLoadingHold(loading && !loadError) // the one loading screen stays up while the data comes in
   useReminderNotifier()
 
   // Every page opens at its top. The area that scrolls is the same element from one page to the next, so without this a page
@@ -50,9 +51,8 @@ function Body() {
 
   const content = loadError ? (
     <PageUnavailable reason={loadError} onRetry={() => void reload()} />
-  ) : loading ? (
-    <div className="grid place-items-center py-16"><DotLoader size={180} /></div>
-  ) : (
+  ) : loading ? null : ( // while the data loads, the one loading screen is over the page (see lib/loading.ts)
+
     <Outlet key={zone} />
   )
 

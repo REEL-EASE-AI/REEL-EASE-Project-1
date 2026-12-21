@@ -12,6 +12,20 @@
     <meta name="theme-color" content="#f7f8fb" />
     <meta name="description" content="Taskflo keeps your lists, schedule and reminders in one notebook, with Taskflo AI (ORA) to help you decide what to do next." />
     <title>Taskflo</title>
+    <!-- Before anything else is loaded: the page colour of the chosen theme (the same choice as hooks/useTheme.ts), so a refresh does not flash white before the loading screen. -->
+    <script>
+      try {
+        var t = localStorage.getItem('taskflow.theme');
+        if (t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)) {
+          document.documentElement.classList.add('dark');
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0f1219');
+        }
+      } catch (e) {}
+    </script>
+    <style>
+      html { background: #e8ebf1; }
+      html.dark { background: #080a0f; }
+    </style>
   </head>
   <body>
     <div id="root"></div>

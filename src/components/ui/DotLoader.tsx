@@ -1,29 +1,25 @@
-import { useEffect, useRef, useState } from 'react'
-import { RING_COLOURS } from '../../features/ai-assistant/ringColours'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { cn } from '../../lib/cn'
+import { isLoading, loadingAtOnce, subscribeLoading } from '../../lib/loading'
 import { BALL_DOTS, STILL_MARK_MS, dotsAt, type Dot } from './dotSphere'
 
 /** Brightness steps the dots are drawn in: dots of one step are drawn together, so a frame is a handful of fills and not hundreds. */
 const STEPS = 8
 /** A load that is over this quickly shows nothing at all, so the picture never flashes. */
-const SHOW_AFTER_MS = 150
-/** The colours turn once round in this time, as the outline round the assistant button does while its chat is open. */
-const SPIN_MS = 3200
-
-const rgb = ([r, g, b]: readonly [number, number, number]) => `rgb(${r} ${g} ${b})`
-
+export const SHOW_AFTER_MS = 150
 /**
- * The loading picture (see dotSphere.ts), drawn on a canvas. In the dark theme the ball carries the live gradient of the outline round the
- * assistant button (yellow, pink, purple, blue, cyan), turning the same way, and the dots that become the assistant's mark turn white as they
- * gather; in the light theme everything is the brand blue. With reduced motion it is the mark, still.
+ * The loading picture (see dotSphere.ts), drawn on a canvas: the ball of dots that gathers into the assistant's mark. The dots are filled white
+ * in the dark theme and the brand blue in the light theme, ball and mark alike. With reduced motion it is the mark, still.
  */
-export function DotLoader({ size = 300, label = 'Loading' }: { size?: number; label?: string }) {
+export function DotLoader({ size = 300, label = 'Loading', atOnce = false }: { size?: number; label?: string; atOnce?: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null)
-  const [shown, setShown] = useState(false)
+  const [shown, setShown] = useState(atOnce)
 
   useEffect(() => {
+    if (atOnce) return
     const id = window.setTimeout(() => setShown(true), SHOW_AFTER_MS)
     return () => window.clearTimeout(id)
-  }, [])
+  }, [atOnce])
 
   useEffect(() => {
     const el = canvas.current
@@ -63,38 +59,21 @@ export function DotLoader({ size = 300, label = 'Loading' }: { size?: number; la
       ctx.globalAlpha = 1
       return any
     }
-    const paint = (ms: number, spin: number) => {
+    const paint = (ms: number) => {
       dotsAt(ms, dots)
       ctx.clearRect(0, 0, size, size)
       ctx.globalCompositeOperation = 'source-over'
-      if (!dark) {
-        ctx.fillStyle = blue
-        drawDots((d) => d.a)
-        return
-      }
-      // The ball first, in any colour, and then the gradient laid only where it has dots, keeping how bright each one is. The dots that are
-      // becoming the mark leave this layer as they go (their share of it is what they have not yet become)...
-      ctx.fillStyle = '#fff'
-      if (drawDots((d) => d.a * (1 - d.w))) {
-        const gradient = typeof ctx.createConicGradient === 'function' ? ctx.createConicGradient(spin, half, half) : ctx.createLinearGradient(0, 0, size, size)
-        RING_COLOURS.forEach((c, i) => gradient.addColorStop(i / (RING_COLOURS.length - 1), rgb(c)))
-        ctx.globalCompositeOperation = 'source-in'
-        ctx.fillStyle = gradient
-        ctx.fillRect(0, 0, size, size)
-        ctx.globalCompositeOperation = 'source-over'
-      }
-      // ...and come in as white, on top, by as much as they have become the mark.
-      ctx.fillStyle = '#fff'
-      drawDots((d) => d.a * d.w)
+      ctx.fillStyle = dark ? '#fff' : blue // white in the dark theme, the brand blue in the light one: the ball and the mark alike
+      drawDots((d) => d.a)
     }
     readTheme()
-    if (still) { paint(STILL_MARK_MS, 0); return }
+    if (still) { paint(STILL_MARK_MS); return }
     const start = performance.now()
     let frames = 0
     let raf = 0
     const frame = (now: number) => {
       if (frames++ % 60 === 0) readTheme() // the theme may change while it is showing
-      paint(now - start, ((now - start) / SPIN_MS) * Math.PI * 2)
+      paint(now - start)
       raf = requestAnimationFrame(frame)
     }
     raf = requestAnimationFrame(frame)
@@ -108,7 +87,37 @@ export function DotLoader({ size = 300, label = 'Loading' }: { size?: number; la
   )
 }
 
-/** The whole screen, while the page is loading again (a reload, or opening a page that needs the person's account). */
-export function LoadingScreen() {
-  return <div className="grid min-h-app place-items-center bg-backdrop"><DotLoader /></div>
+/**
+ * The picture on the whole-screen version. It first had 300; that was made 1.2 times smaller (250), and then 40% smaller again (150).
+ * The one number to change to make it bigger or smaller.
+ */
+export const SCREEN_SIZE = 150
+
+/** The whole screen, while the page is loading again (a reload, or opening a page that needs the person's account). `atOnce` skips the short wait before it shows. */
+export function LoadingScreen({ label, atOnce }: { label?: string; atOnce?: boolean }) {
+  return <div className="grid min-h-app place-items-center bg-backdrop"><DotLoader size={SCREEN_SIZE} label={label} atOnce={atOnce} /></div>
+}
+
+/**
+ * The loading screen of the whole app: the one picture, over everything, for as long as anything holds it (see lib/loading.ts). It lives in its
+ * own root, so the app underneath can change as much as it likes without it being replaced or started over. A load that ends in a moment
+ * shows nothing, and a refresh shows it at once.
+ */
+export function LoadingOverlay() {
+  return useSyncExternalStore(subscribeLoading, isLoading) ? <Cover /> : null
+}
+
+function Cover() {
+  const atOnce = useSyncExternalStore(subscribeLoading, loadingAtOnce)
+  const [visible, setVisible] = useState(atOnce)
+  useEffect(() => {
+    if (atOnce) { setVisible(true); return }
+    const id = window.setTimeout(() => setVisible(true), SHOW_AFTER_MS)
+    return () => window.clearTimeout(id)
+  }, [atOnce])
+  return (
+    <div className={cn('fixed inset-0 z-[100] overflow-hidden transition-opacity duration-300 ease-calm', visible ? 'opacity-100' : 'pointer-events-none opacity-0')}>
+      <LoadingScreen atOnce />
+    </div>
+  )
 }
