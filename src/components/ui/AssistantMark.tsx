@@ -47,10 +47,13 @@ const dots = (cells: Array<[number, number]>) =>
 export const MARK_COLS = FRAME[0].length
 export const MARK_ROWS = FRAME.length
 export const MARK_DOT_RATIO = RADIUS / PITCH
-export const MARK_DOTS: ReadonlyArray<readonly [number, number]> = [
-  ...FRAME.flatMap((row, j) => [...row].flatMap((c, i): Array<[number, number]> => (c === '#' ? [[i, j]] : []))),
-  ...BARS,
-].sort((p, q) => p[1] - q[1] || p[0] - q[0])
+/** The dots of the rounded square, and the dots of the two eyes inside it (the idle face), each as [column, row]. */
+export const MARK_FRAME_DOTS: ReadonlyArray<readonly [number, number]> = FRAME.flatMap((row, j) => [...row].flatMap((c, i): Array<[number, number]> => (c === '#' ? [[i, j]] : [])))
+export const MARK_EYE_DOTS: ReadonlyArray<readonly [number, number]> = BARS
+export const MARK_DOTS: ReadonlyArray<readonly [number, number]> = [...MARK_FRAME_DOTS, ...MARK_EYE_DOTS].sort((p, q) => p[1] - q[1] || p[0] - q[0])
+/** An SVG path of round dots, one for each [column, row] cell, on the mark's own grid (a cell is `MARK_PITCH` across, a dot `2 * MARK_DOT_RADIUS`). */
+export const markDotsPath = (cells: ReadonlyArray<readonly [number, number]>): string => dots(cells as Array<[number, number]>)
+export const MARK_PITCH = PITCH
 
 const FRAME_PATH = dots(FRAME.flatMap((row, j) => [...row].flatMap((c, i): Array<[number, number]> => (c === '#' ? [[i, j]] : []))))
 const BARS_PATH = dots(BARS)

@@ -3,8 +3,8 @@ import { expect, test, type Page } from '@playwright/test'
 // Runs against demo mode (no Supabase env), on every screen in playwright.config.ts: nothing may be wider than the screen, and nothing may be
 // cut off. (Pages of the app need the demo account; against a real project only the public pages are checked.)
 
-const PUBLIC = ['/', '/terms', '/about', '/blog', '/blog/plan-your-day-in-five-minutes', '/login', '/register']
-const APP = ['/app', '/app/tasks', '/app/schedule', '/app/productivity', '/app/settings', '/app/settings/ora/conversation']
+const PUBLIC = ['/', '/terms', '/about', '/blog', '/blog/plan-your-day-in-five-minutes', '/login', '/register', '/no-such-page']
+const APP = ['/app', '/app/tasks', '/app/schedule', '/app/productivity', '/app/settings', '/app/settings/ora/conversation', '/app/no-such-page']
 
 /** Everything that sticks out past the side of the screen and is not inside something that scrolls or clips it on purpose. */
 async function wider(page: Page) {

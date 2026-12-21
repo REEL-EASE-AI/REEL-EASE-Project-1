@@ -18,6 +18,7 @@ import { SchedulePage } from '../features/schedule/SchedulePage'
 import { ProductivityPage } from '../features/productivity/ProductivityPage'
 import { OraSettingsPage } from '../features/ora/OraSettingsPage'
 import { SettingsPage } from '../features/settings/SettingsPage'
+import { NotFoundInApp, NotFoundPage } from '../features/notfound/NotFoundPage'
 import { ScrollToTop } from './ScrollToTop'
 
 export function App() {
@@ -50,9 +51,10 @@ export function App() {
               <Route path="profile" element={<Navigate to="/app/settings" replace />} />
               <Route path="settings" element={<SettingsPage />} />
               <Route path="settings/ora/:section?" element={<OraSettingsPage />} />
+              <Route path="*" element={<NotFoundInApp />} />
             </Route>
           </Route>
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
         </AssistantProvider>
         </DataProvider>

@@ -6,8 +6,7 @@ import { useStore } from '../../app/DataProvider'
 import { normalisePreferences } from '../../lib/preferences'
 import { Logo } from '../ui/Logo'
 import { Avatar } from '../ui/Avatar'
-import { Notice } from '../ui/Notice'
-import { Button } from '../ui/Button'
+import { PageUnavailable } from '../../features/notfound/NotFoundPage'
 import { DotLoader } from '../ui/DotLoader'
 import { AppHeader, TopBar } from './TopBar'
 import { cn } from '../../lib/cn'
@@ -50,7 +49,7 @@ function Body() {
   const expanded = hover || keys
 
   const content = loadError ? (
-    <Notice tone="error" action={<Button size="sm" variant="secondary" onClick={() => void reload()}>Try again</Button>}>{loadError}</Notice>
+    <PageUnavailable reason={loadError} onRetry={() => void reload()} />
   ) : loading ? (
     <div className="grid place-items-center py-16"><DotLoader size={180} /></div>
   ) : (

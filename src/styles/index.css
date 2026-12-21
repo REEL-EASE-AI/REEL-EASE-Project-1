@@ -148,6 +148,12 @@ button:enabled:hover .x-turn, button:enabled:focus-visible .x-turn { color: rgb(
   .nuzzle { animation: nuzzle 0.8s ease-in-out infinite; }
 }
 
+/* The eyes of the 0 in the 404 picture close for a moment and open again, every few seconds. Declared only for no-preference: with less motion they stay open. */
+@keyframes eyes-blink { 0%, 90%, 100% { transform: scaleY(1); } 94%, 96% { transform: scaleY(0.08); } }
+@media (prefers-reduced-motion: no-preference) {
+  .mark-eyes { transform-box: fill-box; transform-origin: center; animation: eyes-blink 4s ease-in-out infinite; }
+}
+
 /* A live gradient ring around the assistant button while its chat is open. It is a 5px band cut out of a
    spinning conic gradient. Under reduced motion it stays still (the global rule above would otherwise
    turn an endless animation into a flicker, so the spin is only declared for no-preference). */
