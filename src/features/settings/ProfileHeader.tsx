@@ -18,7 +18,7 @@ import { coverById } from './covers'
 import { PhoneField } from './PhoneField'
 
 const NAME_MAX = 80
-const PROVIDER_NAMES: Record<string, string> = { google: 'Google', github: 'GitHub', discord: 'Discord' }
+const PROVIDER_NAMES: Record<string, string> = { google: 'Google', discord: 'Discord' }
 
 /** The two parts of a saved phone number as the edit form shows them: the country, and the rest. A number saved before country codes is shown whole. */
 function phoneParts(saved: string | null | undefined): { country: Country; number: string } {

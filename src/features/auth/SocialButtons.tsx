@@ -1,14 +1,13 @@
 import { LoaderCircle } from 'lucide-react'
 import { useState } from 'react'
 import { useAuth } from '../../app/AuthProvider'
-import { DiscordIcon, GitHubIcon, GoogleIcon } from '../../components/ui/BrandIcons'
+import { DiscordIcon, GoogleIcon } from '../../components/ui/BrandIcons'
 import { Notice } from '../../components/ui/Notice'
 import { cn } from '../../lib/cn'
 import type { SocialProvider } from '../../services/types'
 
 const PROVIDERS: Array<{ id: SocialProvider; name: string; Icon: typeof GoogleIcon }> = [
   { id: 'google', name: 'Google', Icon: GoogleIcon },
-  { id: 'github', name: 'GitHub', Icon: GitHubIcon },
   { id: 'discord', name: 'Discord', Icon: DiscordIcon },
 ]
 

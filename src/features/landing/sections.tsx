@@ -146,7 +146,7 @@ export function InControl() {
       <div className="mt-12 grid gap-4 lg:grid-cols-2">
         <article id="sign-in" {...reveal(0)} className={CARD}>
           <h3 className="flex items-center gap-2.5 text-[15px] font-medium"><LogIn size={16} strokeWidth={1.5} className="text-ink2" aria-hidden="true" />Sign in your way</h3>
-          <p className="mt-3 text-[14px] leading-[22px] text-ink2">Email and password, with a 6-digit code sent to your email, or <strong className="font-medium text-ink">Google, GitHub or Discord</strong>.</p>
+          <p className="mt-3 text-[14px] leading-[22px] text-ink2">Email and password, with a 6-digit code sent to your email, or <strong className="font-medium text-ink">Google or Discord</strong>.</p>
           <SignInArt />
         </article>
 

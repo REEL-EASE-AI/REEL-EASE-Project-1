@@ -6,15 +6,16 @@ import hero from '../../assets/auth-hero.png'
 export function AuthLayout({ title, sub, children, footer }: { title: string; sub: string; children: ReactNode; footer: ReactNode }) {
   return (
     <div className="grid min-h-screen lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      {/* Beside the picture the form side scrolls by itself, so its scroll bar sits on the line between the two sides, not at the
-          edge of the window. On a phone there is one column and the page scrolls. */}
-      <div className="rail-scroll flex flex-col px-5 py-6 sm:px-10 lg:h-screen lg:overflow-y-auto">
+      {/* Beside the picture the form side is exactly the height of the window and draws no scroll bar: on a short window its spacing
+          tightens until the whole form fits. Only a window too short even for that lets it scroll, and then with no bar drawn.
+          On a phone there is one column and the page scrolls. */}
+      <div className="auth-side no-scrollbar flex flex-col px-5 py-6 sm:px-10 lg:h-screen lg:overflow-y-auto">
         <Link to="/" aria-label="Taskflo home"><Logo /></Link>
-        <div className="mx-auto flex w-full max-w-[380px] flex-1 flex-col justify-center py-12">
-          <h1 className="text-[34px] font-semibold leading-[1.15]">{title}</h1>
-          <p className="mt-2 text-ink2">{sub}</p>
-          <div className="mt-8">{children}</div>
-          <p className="mt-6 text-center text-[14px] text-ink2">{footer}</p>
+        <div className="auth-body mx-auto flex w-full max-w-[380px] flex-1 flex-col justify-center py-12">
+          <h1 className="auth-title text-[34px] font-semibold leading-[1.15]">{title}</h1>
+          <p className="auth-sub mt-2 text-ink2">{sub}</p>
+          <div className="auth-form mt-8">{children}</div>
+          <p className="auth-foot mt-6 text-center text-[14px] text-ink2">{footer}</p>
         </div>
       </div>
       <aside aria-hidden="true" className="relative hidden overflow-hidden border-l border-line bg-raised lg:sticky lg:top-0 lg:block lg:h-screen lg:self-start">

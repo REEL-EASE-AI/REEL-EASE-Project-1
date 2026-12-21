@@ -268,8 +268,8 @@ const auth: AuthService = {
     writeResets(all) // the link is spent
   },
   async signInWithProvider(provider) {
-    // There is no server here to talk to Google, GitHub or Discord, and pretending would be a lie.
-    const name = { google: 'Google', github: 'GitHub', discord: 'Discord' }[provider]
+    // There is no server here to talk to Google or Discord, and pretending would be a lie.
+    const name = { google: 'Google', discord: 'Discord' }[provider]
     throw new ServiceError(`Signing in with ${name} needs the online version of Taskflo (Supabase). In demo mode, use your email and password or the demo account.`)
   },
   async logout() {

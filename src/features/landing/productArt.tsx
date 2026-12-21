@@ -1,6 +1,6 @@
 import { AlarmClock, Check, ShieldCheck } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { DiscordIcon, GitHubIcon, GoogleIcon } from '../../components/ui/BrandIcons'
+import { DiscordIcon, GoogleIcon } from '../../components/ui/BrandIcons'
 import { cn } from '../../lib/cn'
 import { glow } from './styles'
 
@@ -215,8 +215,8 @@ export function SignInArt() {
         <div className="h-9 rounded-control border border-ink/[0.12] px-3 text-[12px] leading-9 text-ink3">Email</div>
         <div className="h-9 rounded-control border border-ink/[0.12] px-3 text-[12px] leading-9 text-ink3">Password</div>
         <div className="grid h-9 place-items-center rounded-md bg-accent text-[13px] font-medium text-white">Log in</div>
-        <div className="grid grid-cols-3 gap-2 pt-1">
-          {[GoogleIcon, GitHubIcon, DiscordIcon].map((Icon, i) => <div key={i} className="grid h-9 place-items-center rounded-md border border-ink/[0.12]"><Icon size={16} /></div>)}
+        <div className="grid grid-cols-2 gap-2 pt-1">
+          {[GoogleIcon, DiscordIcon].map((Icon, i) => <div key={i} className="grid h-9 place-items-center rounded-md border border-ink/[0.12]"><Icon size={16} /></div>)}
         </div>
       </div>
     </Stage>

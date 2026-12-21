@@ -20,7 +20,7 @@ export class ServiceError extends Error {
 /** How many digits the code that is emailed at sign-up has. */
 export const CODE_LENGTH = 6
 
-export type SocialProvider = 'google' | 'github' | 'discord'
+export type SocialProvider = 'google' | 'discord'
 
 export interface AuthService {
   getUser(): Promise<User | null>
@@ -56,7 +56,7 @@ export interface AuthService {
    */
   changeEmail(password: string, newEmail: string): Promise<'pending' | 'done'>
   /**
-   * Deletes the account and everything in it, for good. Checks the password first (an account made with Google, GitHub or Discord
+   * Deletes the account and everything in it, for good. Checks the password first (an account made with Google or Discord
    * has none, so pass an empty one). Resolves only once the account is gone, and signs this browser out.
    */
   deleteAccount(password: string): Promise<void>

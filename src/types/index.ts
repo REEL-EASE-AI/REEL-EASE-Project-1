@@ -8,7 +8,7 @@ export interface User {
   email: string
   /** When the account was created, if the backend knows. */
   created_at?: string
-  /** How they sign in: 'email' for a password, or 'google', 'github', 'discord'. Absent means a password (demo mode). */
+  /** How they sign in: 'email' for a password, or 'google', 'discord'. Absent means a password (demo mode). */
   provider?: string
   /** The version of the Terms of Service they agreed to, and when. Absent until they have agreed. */
   terms_version?: string

@@ -13,9 +13,10 @@ function show(page: React.ReactNode, path: string) {
 afterEach(() => cleanup())
 
 describe('signing in with an outside account', () => {
-  it('shows Google, GitHub and Discord as icon buttons on the log-in page', async () => {
+  it('shows Google and Discord as icon buttons on the log-in page, and no GitHub', async () => {
     show(<LoginPage />, '/login')
-    for (const name of ['Google', 'GitHub', 'Discord']) {
+    expect(screen.queryByRole('button', { name: /GitHub/ })).not.toBeInTheDocument()
+    for (const name of ['Google', 'Discord']) {
       const button = await screen.findByRole('button', { name: `Continue with ${name}` })
       expect(button).toBeEnabled()
       // Just the logo: no visible name and no box of text next to it.
@@ -33,10 +34,10 @@ describe('signing in with an outside account', () => {
   it('says plainly that it needs the online version in demo mode, and signs nobody in', async () => {
     const user = userEvent.setup()
     show(<LoginPage />, '/login')
-    await user.click(await screen.findByRole('button', { name: 'Continue with GitHub' }))
-    await waitFor(() => expect(screen.getByText(/Signing in with GitHub needs the online version/)).toBeInTheDocument())
+    await user.click(await screen.findByRole('button', { name: 'Continue with Google' }))
+    await waitFor(() => expect(screen.getByText(/Signing in with Google needs the online version/)).toBeInTheDocument())
     expect(localStorage.getItem('taskflow.demo.session')).toBeNull()
-    expect(screen.getByRole('button', { name: 'Continue with GitHub' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeEnabled()
   })
 })
 
@@ -44,11 +45,11 @@ describe('account page for someone who signs in through a provider', () => {
   it('shows the provider instead of a password to change', async () => {
     vi.resetModules()
     vi.doMock('../../src/app/AuthProvider', () => ({
-      useAuth: () => ({ user: { id: 'u1', email: 'sam@example.com', provider: 'github' }, mode: 'supabase', logout: async () => {}, deleteAccount: async () => {}, changePassword: async () => {} }),
+      useAuth: () => ({ user: { id: 'u1', email: 'sam@example.com', provider: 'google' }, mode: 'supabase', logout: async () => {}, deleteAccount: async () => {}, changePassword: async () => {} }),
     }))
     const { AccountCard } = await import('../../src/features/settings/AccountCard')
     render(<MemoryRouter><AccountCard /></MemoryRouter>)
-    expect(screen.getByText('You sign in with GitHub, so there is no password here to change.')).toBeInTheDocument()
+    expect(screen.getByText('You sign in with Google, so there is no password here to change.')).toBeInTheDocument()
     expect(screen.queryByText('Account type')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Change' })).not.toBeInTheDocument()
     vi.doUnmock('../../src/app/AuthProvider')
@@ -58,7 +59,7 @@ describe('account page for someone who signs in through a provider', () => {
     vi.resetModules()
     const deleteAccount = vi.fn(async () => {})
     vi.doMock('../../src/app/AuthProvider', () => ({
-      useAuth: () => ({ user: { id: 'u1', email: 'sam@example.com', provider: 'github' }, mode: 'supabase', logout: async () => {}, deleteAccount, changePassword: async () => {} }),
+      useAuth: () => ({ user: { id: 'u1', email: 'sam@example.com', provider: 'google' }, mode: 'supabase', logout: async () => {}, deleteAccount, changePassword: async () => {} }),
     }))
     const { AccountCard } = await import('../../src/features/settings/AccountCard')
     const user = userEvent.setup()

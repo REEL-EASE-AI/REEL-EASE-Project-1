@@ -43,7 +43,7 @@ export const TOPICS: Topic[] = [
         answer: ['On the log-in page choose Forgot password and enter your email. Open the link we send: it works once, and only for a short time. If it says “This link has expired”, ask for a new one.'],
       },
       {
-        id: 'social', question: 'Google, GitHub or Discord sign-in did not work',
+        id: 'social', question: 'Google or Discord sign-in did not work',
         answer: ['Try again, or log in with your email and password. If the provider’s own page shows an error, the error comes from the provider.'],
       },
     ],

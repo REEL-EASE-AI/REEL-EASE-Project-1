@@ -12,6 +12,8 @@ export default defineConfig({
     setupFiles: ['./tests/setup.ts'],
     include: ['tests/unit/**/*.test.{ts,tsx}'],
     css: false,
+    // The tests run the demo backend. Without this they would read the real project's address from .env.local and talk to it.
+    env: { VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '' },
     // Sign-up and password tests walk whole flows; under parallel load they can pass 5s.
     testTimeout: 20000,
   },

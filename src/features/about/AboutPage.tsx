@@ -31,7 +31,7 @@ export function AboutPage() {
             Taskflo is a notebook for your <strong className="font-medium text-ink">lists, tasks and schedule</strong>. Lists and tasks are <strong className="font-medium text-ink">saved online</strong>, so what you wrote on your laptop is there on your phone.
             Put time blocks and events on a <strong className="font-medium text-ink">week calendar</strong>, set a <strong className="font-medium text-ink">reminder at a time you give</strong>, and see your week based on the tasks you have actually completed.
             Tell Taskflo AI (ORA) what you need to do in plain words, typed or spoken, and it adds the tasks, the order and the time blocks.
-            Sign in with email and password, with a <span className="whitespace-nowrap">6-digit</span> code sent to your email, or with Google, GitHub or Discord.
+            Sign in with email and password, with a <span className="whitespace-nowrap">6-digit</span> code sent to your email, or with Google or Discord.
           </p>
           <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {POINTS.map(({ Icon, title, text }, i) => (

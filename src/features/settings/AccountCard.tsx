@@ -8,7 +8,7 @@ import { useAction } from '../../hooks/useAction'
 import { checkPassword } from '../../lib/validation'
 import { Line, Lines, SettingsCard } from './ui'
 
-const PROVIDER_NAMES: Record<string, string> = { google: 'Google', github: 'GitHub', discord: 'Discord' }
+const PROVIDER_NAMES: Record<string, string> = { google: 'Google', discord: 'Discord' }
 /** Password, logging out, and deleting the account. */
 export function AccountCard() {
   const { user, logout } = useAuth()
@@ -82,7 +82,7 @@ function ChangePassword() {
 }
 
 /**
- * Deleting the account: a button, then a short warning and the password (someone who signs in with Google, GitHub or Discord has none, so
+ * Deleting the account: a button, then a short warning and the password (someone who signs in with Google or Discord has none, so
  * for them the confirmation is the button). Nothing is deleted until that, and if it cannot be done the reason is shown and the account stays.
  */
 function DeleteAccount() {
