@@ -130,7 +130,7 @@ export function MobileMenu() {
       <button ref={button} type="button" aria-expanded={open} aria-controls="mobile-menu" aria-label={open ? 'Close menu' : 'Open menu'}
         onClick={() => setOpen((v) => !v)}
         className="ml-2 grid h-8 w-8 shrink-0 place-items-center rounded-md text-ink2 transition-colors hover:text-ink min-[360px]:ml-3 md:hidden">
-        {open ? <X size={18} strokeWidth={1.5} aria-hidden="true" /> : <Menu size={18} strokeWidth={1.5} aria-hidden="true" />}
+        {open ? <X className="x-turn" size={18} strokeWidth={1.5} aria-hidden="true" /> : <Menu size={18} strokeWidth={1.5} aria-hidden="true" />}
       </button>
       {open && (
         <div ref={panel} id="mobile-menu" className="absolute inset-x-0 top-full max-h-[calc(100dvh-3rem)] overflow-y-auto border-b border-ink/[0.09] bg-page shadow-float md:hidden">
