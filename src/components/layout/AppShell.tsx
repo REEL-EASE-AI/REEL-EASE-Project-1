@@ -11,6 +11,7 @@ import { AppHeader, TopBar } from './TopBar'
 import { cn } from '../../lib/cn'
 import { useLoadingHold } from '../../lib/loading'
 import { ThemeToggle } from '../ui/ThemeToggle'
+import { usePushSync } from '../../features/reminders/usePushSync'
 import { useReminderNotifier } from '../../features/reminders/useReminderNotifier'
 
 const NAV = [
@@ -33,6 +34,7 @@ function Body() {
   const isDashboard = !!useMatch({ path: '/app', end: true })
   useLoadingHold(loading && !loadError) // the one loading screen stays up while the data comes in
   useReminderNotifier()
+  usePushSync()
 
   // Every page opens at its top. The area that scrolls is the same element from one page to the next, so without this a page
   // would open at wherever the last one was scrolled to (ORA settings, opened from the bottom of Settings, started halfway down).

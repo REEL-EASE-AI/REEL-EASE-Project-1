@@ -9,7 +9,7 @@ export const MENUS: Array<{ id: string; label: string; items: Array<[string, str
 
 const LINK = 'flex h-8 items-center gap-1 rounded-md px-3 text-[14px] text-ink2 transition-colors hover:text-ink'
 
-/** A link along the top that goes to a page of its own (Blog, About us), not to a menu. */
+/** A link along the top that goes to a page of its own (Blog, About us, Our team), not to a menu. */
 const TOP = (here: boolean) => `flex h-8 items-center rounded-md px-3 text-[14px] transition-colors ${here ? 'text-ink' : 'text-ink2 hover:text-ink'}`
 
 const ITEM = 'block rounded-lg px-3 py-2 text-[14px] text-ink2 transition-colors hover:bg-raised hover:text-ink'
@@ -28,6 +28,7 @@ export function SiteNav() {
   const onHome = pathname === '/' // the menu goes to places on this page; from any other page it goes to them on the home page
   const onBlog = pathname === '/blog' || pathname.startsWith('/blog/')
   const onAbout = pathname === '/about'
+  const onTeam = pathname === '/team'
   const root = useRef<HTMLElement>(null)
   const leaving = useRef<number>()
   const close = () => { setOpen(null); setPinned(false) }
@@ -78,6 +79,7 @@ export function SiteNav() {
       ))}
       <Link to="/blog" aria-current={onBlog ? 'page' : undefined} className={TOP(onBlog)}>Blog</Link>
       <Link to="/about" aria-current={onAbout ? 'page' : undefined} className={TOP(onAbout)}>About us</Link>
+      <Link to="/team" aria-current={onTeam ? 'page' : undefined} className={TOP(onTeam)}>Our team</Link>
     </nav>
   )
 }

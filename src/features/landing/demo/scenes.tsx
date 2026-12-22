@@ -3,6 +3,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import { cn } from '../../../lib/cn'
 import { useDemo, type Stage } from './engine'
 import { AppBar, BLUE_BUTTON, Box, Caret, DemoWindow, SideRail } from './frame'
+import { LIGHT_BLUE_BLOCK } from '../styles'
 
 // Four scenes, one for each place in the app. What is drawn is the app's own: its labels, its demo lists and tasks, and the words
 // Taskflo AI (ORA) really uses ("Done", "Ok, I’ve undone that."). Each scene is a
@@ -349,8 +350,8 @@ export function OraScene({ play, still }: SceneProps) {
                     <div key={h} className="absolute left-0 right-0 border-t border-line" style={{ top: (h - 9) * HOUR }}><span className="absolute -top-[7px] left-0 w-9 bg-page text-[10px] text-ink3">{h}:00</span></div>
                   ))}
                   <Block at={13} hours={1} colour="#6c4cf0" title="Dentist" time="13:00" />
-                  {planned && <Block at={9} hours={1.5} colour="#2fbf71" title="Finish the pricing page copy" time="9:00" fresh />}
-                  {planned && <Block at={11.5} hours={1} colour="#2fbf71" title="Send the invoice to Marlow Studio" time="11:30" fresh />}
+                  {planned && <Block at={9} hours={1.5} colour={LIGHT_BLUE_BLOCK} title="Finish the pricing page copy" time="9:00" fresh />}
+                  {planned && <Block at={11.5} hours={1} colour={LIGHT_BLUE_BLOCK} title="Send the invoice to Marlow Studio" time="11:30" fresh />}
                 </div>
               </div>
             )}

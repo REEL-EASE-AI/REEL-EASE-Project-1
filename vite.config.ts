@@ -12,6 +12,8 @@ export default defineConfig({
     setupFiles: ['./tests/setup.ts'],
     include: ['tests/unit/**/*.test.{ts,tsx}'],
     css: false,
+    // The send-reminders function (it runs on Deno) imports web-push with an npm: address that only Deno understands; the tests give it a stand-in.
+    alias: { 'npm:web-push@3.6.7': '/tests/stubs/web-push.ts' },
     // The tests run the demo backend. Without this they would read the real project's address from .env.local and talk to it.
     env: { VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '' },
     // Sign-up and password tests walk whole flows; under parallel load they can pass 5s.

@@ -41,6 +41,41 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(loadFile(request))
 })
 
+// A reminder arrives from the server (web push), whether or not Taskflo is open. It is always shown: a browser that is sent something and shows
+// nothing may stop allowing it. The reminder's id is the tag, so the one the open page shows for the same reminder is the same notification.
+self.addEventListener('push', (event) => {
+  let data = {}
+  try { data = event.data ? event.data.json() : {} } catch { data = {} }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) data = {}
+  const text = (v, max) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '')
+  const options = {
+    body: text(data.body, 300),
+    icon: '/icon-192.png',
+    data: { url: typeof data.url === 'string' && data.url.startsWith('/') && !data.url.startsWith('//') ? data.url : '/app' },
+  }
+  if (text(data.tag, 100)) options.tag = text(data.tag, 100)
+  event.waitUntil(self.registration.showNotification(text(data.title, 80) || 'Taskflo', options))
+})
+
+// Pressing the notification opens Taskflo: the window that is already open, or a new one.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  // Only ever somewhere on this site.
+  let target = new URL('/app', self.location.origin)
+  try {
+    const wanted = new URL((event.notification.data && event.notification.data.url) || '/app', self.location.origin)
+    if (wanted.origin === self.location.origin) target = wanted
+  } catch { /* the default */ }
+  target = target.href
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+      const mine = windows.find((w) => new URL(w.url).origin === self.location.origin)
+      if (mine) return mine.focus()
+      return self.clients.openWindow(target)
+    }),
+  )
+})
+
 // The page says which files it has loaded, so they are here the next time there is no network, even those it loaded before this worker took over.
 self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'keep' && Array.isArray(event.data.urls)) event.waitUntil(keepFiles(event.data.urls))

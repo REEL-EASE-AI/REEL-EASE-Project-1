@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { forgetPush } from '../lib/push'
 import { backend } from '../services'
 import type { User } from '../types'
 import type { SocialProvider } from '../services/types'
@@ -64,7 +65,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     requestPasswordReset: (email) => backend.auth.requestPasswordReset(email),
     checkResetLink: (token) => backend.auth.checkResetLink(token),
     resetPassword: (newPassword, token) => backend.auth.resetPassword(newPassword, token),
-    async logout() { await backend.auth.logout(); setUser(null) },
+    // This browser stops being sent the person's reminders before they are signed out (the server only lets people remove their own).
+    async logout() { await forgetPush(); await backend.auth.logout(); setUser(null) },
     signInWithProvider: (provider) => backend.auth.signInWithProvider(provider),
     changePassword: (current, next) => backend.auth.changePassword(current, next),
     changeEmail: (password, newEmail) => backend.auth.changeEmail(password, newEmail),

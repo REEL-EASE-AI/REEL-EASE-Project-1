@@ -133,6 +133,16 @@ export interface NotifyService {
    * for something that would not happen.
    */
   emailReady(): Promise<boolean>
+  /**
+   * The public key a browser subscribes to notifications with, when this server can send notifications to a computer or phone that has
+   * Taskflo closed. Null when it cannot (demo mode has no server; or the server has no key pair yet): reminders are then shown only
+   * while Taskflo is open in a tab.
+   */
+  pushKey(): Promise<string | null>
+  /** Remembers this browser's subscription for the signed-in person, so reminders can be sent to it. Saving the same one again changes nothing. */
+  savePush(subscription: { endpoint: string; p256dh: string; auth: string }): Promise<void>
+  /** Forgets a browser's subscription (turned off, or signed out on it). */
+  removePush(endpoint: string): Promise<void>
 }
 
 export interface Backend {

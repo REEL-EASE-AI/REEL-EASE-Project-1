@@ -18,6 +18,10 @@ vi.mock('../../src/lib/avatarImage', () => ({
   },
 }))
 
+// What a browser does to be sent notifications with the page closed is replaced here; tests/unit/pushLib.test.ts checks it with a pretend browser.
+const pushLib = vi.hoisted(() => ({ ensurePush: vi.fn(async (_key: string) => undefined), forgetPush: vi.fn(async () => undefined), supported: true }))
+vi.mock('../../src/lib/push', () => ({ ensurePush: pushLib.ensurePush, forgetPush: pushLib.forgetPush, pushSupported: () => pushLib.supported }))
+
 const SAM = 'sam@example.com'
 const PASSWORD = 'correct-horse-1'
 
@@ -66,10 +70,18 @@ const card = (name: string) => within(screen.getByRole('region', { name }))
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 describe('the page', () => {
-  it('is the profile header, one way in to ORA, and two cards: Account settings and Notifications', async () => {
+  it('is the profile header, one way in to ORA, and three cards: Account settings, Policies and guide, and Notifications', async () => {
     await open()
-    expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual(['Personal information', 'Taskflo AI (ORA)', 'Account settings', 'Notifications'])
+    expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual(['Personal information', 'Taskflo AI (ORA)', 'Account settings', 'Policies and guide', 'Notifications'])
     expect(card('Taskflo AI (ORA)').getByRole('link', { name: /ORA settings/ })).toHaveAttribute('href', '/app/settings/ora/voice')
+  })
+
+  it('lists the user guide and the policies under Account settings, each a link to read it', async () => {
+    await open()
+    const policies = card('Policies and guide')
+    expect(policies.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['User guideRead', 'Privacy PolicyRead', 'Security PolicyRead', 'Terms of ServiceRead'])
+    const links = policies.getAllByRole('link').map((a) => [a.getAttribute('aria-label'), a.getAttribute('href')])
+    expect(links).toEqual([['Read the User guide', '/guide'], ['Read the Privacy Policy', '/privacy'], ['Read the Security Policy', '/security'], ['Read the Terms of Service', '/terms']])
   })
 
   it('has nothing of what was taken out: no work numbers, no connections, no preferences, appearance, or privacy and security', async () => {
@@ -384,6 +396,12 @@ describe('Notifications', () => {
     return ask
   }
 
+  beforeEach(() => {
+    pushLib.ensurePush.mockReset().mockResolvedValue(undefined)
+    pushLib.forgetPush.mockReset().mockResolvedValue(undefined)
+    pushLib.supported = true
+  })
+
   it('has the three switches in order, and nothing marked as not available', async () => {
     browser('granted')
     await open()
@@ -420,6 +438,76 @@ describe('Notifications', () => {
       await user.click(screen.getByRole('switch', { name: 'Email notifications' }))
       await waitFor(async () => expect((await stored(me.id)).preferences).toEqual({ emailNotify: false }))
       expect(ready).toHaveBeenCalledTimes(1) // turning it off needs nothing from the server
+    })
+
+    it('subscribes this browser to the server\'s notifications when push is turned on, so reminders arrive with Taskflo closed, and lets go of it when it is turned off', async () => {
+      const user = userEvent.setup()
+      online(true)
+      vi.spyOn(backend.notify, 'pushKey').mockResolvedValue('server-key')
+      const me = await open()
+      await user.click(screen.getByRole('switch', { name: 'Push notifications' }))
+      await waitFor(async () => expect((await stored(me.id)).browser_notifications).toBe(true))
+      expect(pushLib.ensurePush).toHaveBeenCalledWith('server-key')
+      await user.click(screen.getByRole('switch', { name: 'Push notifications' }))
+      await waitFor(async () => expect((await stored(me.id)).browser_notifications).toBe(false))
+      expect(pushLib.forgetPush).toHaveBeenCalledTimes(1)
+    })
+
+    it('stays on, and says what will and will not happen, when this browser would not set up notifications for when Taskflo is closed', async () => {
+      const user = userEvent.setup()
+      online(true)
+      vi.spyOn(backend.notify, 'pushKey').mockResolvedValue('server-key')
+      pushLib.ensurePush.mockRejectedValue(new Error('push service error'))
+      const me = await open()
+      await user.click(screen.getByRole('switch', { name: 'Push notifications' }))
+      expect(await screen.findByText('Reminders will show while Taskflo is open, but this browser would not set up notifications for when it is closed.')).toBeInTheDocument()
+      expect((await stored(me.id)).browser_notifications).toBe(true) // they do show while the page is open, so it is on
+    })
+
+    it('does not set up notifications for when Taskflo is closed when the server has no key for them, or when this browser cannot', async () => {
+      const user = userEvent.setup()
+      online(true)
+      const key = vi.spyOn(backend.notify, 'pushKey').mockResolvedValue(null)
+      const me = await open()
+      await user.click(screen.getByRole('switch', { name: 'Push notifications' }))
+      await waitFor(async () => expect((await stored(me.id)).browser_notifications).toBe(true))
+      expect(pushLib.ensurePush).not.toHaveBeenCalled()
+      expect(screen.queryByText(/would not set up/)).not.toBeInTheDocument() // nothing to complain about: they show while it is open
+      await user.click(screen.getByRole('switch', { name: 'Push notifications' }))
+      await waitFor(async () => expect((await stored(me.id)).browser_notifications).toBe(false))
+      key.mockResolvedValue('server-key')
+      pushLib.supported = false
+      await user.click(screen.getByRole('switch', { name: 'Push notifications' }))
+      expect(await screen.findByText(/would not set up notifications/)).toBeInTheDocument()
+      expect(pushLib.ensurePush).not.toHaveBeenCalled()
+    })
+
+    it('does not ask the server, or the browser for permission, when push is turned off', async () => {
+      const user = userEvent.setup()
+      const ask = browser('granted')
+      ;(backend as { mode: string }).mode = 'supabase'
+      const key = vi.spyOn(backend.notify, 'pushKey').mockResolvedValue('server-key')
+      const me = await open()
+      await user.click(screen.getByRole('switch', { name: 'Push notifications' }))
+      await waitFor(async () => expect((await stored(me.id)).browser_notifications).toBe(true))
+      ask.mockClear(); key.mockClear()
+      await user.click(screen.getByRole('switch', { name: 'Push notifications' }))
+      await waitFor(async () => expect((await stored(me.id)).browser_notifications).toBe(false))
+      expect(ask).not.toHaveBeenCalled()
+      expect(key).not.toHaveBeenCalled()
+    })
+
+    it('does not leave what the email switch said on the screen once another switch has worked', async () => {
+      const user = userEvent.setup()
+      online(false)
+      await open()
+      await user.click(screen.getByRole('switch', { name: 'Email notifications' }))
+      expect(await screen.findByText(/Email reminders are not set up on this server yet/)).toBeInTheDocument()
+      await user.click(screen.getByRole('switch', { name: 'Task reminders' }))
+      await waitFor(() => expect(screen.queryByText(/Email reminders are not set up on this server yet/)).not.toBeInTheDocument())
+      await user.click(screen.getByRole('switch', { name: 'Push notifications' }))
+      await waitFor(() => expect(screen.getByRole('switch', { name: 'Push notifications' })).toBeChecked())
+      expect(screen.queryByText(/not set up/)).not.toBeInTheDocument()
     })
 
     it('stays off, and says why, when the server cannot send email yet: it is never on for something that would not happen', async () => {

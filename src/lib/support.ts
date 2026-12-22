@@ -8,4 +8,4 @@ export function supportEmail(): string {
 }
 
 /** A new message to that address with a subject, and nothing about the person or their account: they write what they want to say. */
-export const supportMailto = (to: string): string => `mailto:${to}?subject=${encodeURIComponent('Taskflo support')}`
+export const supportMailto = (to: string, subject = 'Taskflo support'): string => `mailto:${to}?subject=${encodeURIComponent(subject)}`

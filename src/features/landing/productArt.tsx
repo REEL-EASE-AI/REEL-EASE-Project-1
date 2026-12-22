@@ -2,14 +2,14 @@ import { AlarmClock, Check, ShieldCheck } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { DiscordIcon, GoogleIcon } from '../../components/ui/BrandIcons'
 import { cn } from '../../lib/cn'
-import { glow } from './styles'
+import { LIGHT_BLUE_BLOCK, glow } from './styles'
 
 // The four in "What is in it" can be played with (tick a task, pick a block, read a reminder, look at a day), with sample data that goes
 // nowhere: they are real buttons, so they have names and can be reached by keyboard. The others are plain drawings, hidden from screen readers:
 // the card's heading and sentence say what it is.
 //
 // The pictures at the foot of the cards on the home page (the three at the top, the four in "What is in it" and the two about staying in control): one plain drawing each, made of the app's own parts and colours (the
-// purple appointments and green time blocks, the blue unread dot), over a soft glow that rises from the bottom edge. They are hidden
+// purple appointments and light blue time blocks, the blue unread dot), over a soft glow that rises from the bottom edge. They are hidden
 // from screen readers: the card's heading and sentence say what it is.
 
 /** The picture at the foot of a card: it runs to the card's edges and is cut off there. */
@@ -63,7 +63,7 @@ export function TasksArt() {
 /** My Schedule: the week as columns, with three blocks on it: a time block and two appointments. Pick a block and its day is the one lit. */
 export function ScheduleArt() {
   const blocks: Array<[number, number, string, string, string]> = [
-    [0, 30, 'Pricing', '9:00', '#2fbf71'],
+    [0, 30, 'Pricing', '9:00', LIGHT_BLUE_BLOCK],
     [1, 74, 'Dentist', '13:00', '#6c4cf0'],
     [2, 118, 'Bank', '15:00', '#6c4cf0'],
   ]

@@ -556,5 +556,6 @@ export const demoBackend: Backend = {
     return withDemoModel(localAssistant(userId, demoData(userId), store), store)
   },
   // There is no server here to send an email, and saying otherwise would be a lie.
-  notify: { emailReady: async () => false },
+  // No server in demo mode: no email, and no notifications once the page is closed (those shown while it is open need none of this).
+  notify: { emailReady: async () => false, pushKey: async () => null, savePush: async () => undefined, removePush: async () => undefined },
 }

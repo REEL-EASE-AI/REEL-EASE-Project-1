@@ -323,5 +323,17 @@ export const supabaseBackend: Backend = {
       const { data, error } = await client().functions.invoke('send-reminders', { body: { op: 'status' } })
       return !error && data?.configured === true
     },
+    // The same function holds the key pair for notifications; the public half is all a browser is given.
+    async pushKey() {
+      const { data, error } = await client().functions.invoke('send-reminders', { body: { op: 'push' } })
+      return !error && typeof data?.publicKey === 'string' && data.publicKey ? data.publicKey : null
+    },
+    async savePush(s) {
+      const { error } = await client().rpc('save_push_subscription', { p_endpoint: s.endpoint, p_p256dh: s.p256dh, p_auth: s.auth })
+      if (error) throw new Error('Could not save this browser for notifications')
+    },
+    async removePush(endpoint) {
+      await client().from('push_subscriptions').delete().eq('endpoint', endpoint)
+    },
   },
 }

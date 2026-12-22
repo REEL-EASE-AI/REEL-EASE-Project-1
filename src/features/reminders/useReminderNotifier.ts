@@ -3,9 +3,10 @@ import { useStore } from '../../app/DataProvider'
 import { normalisePreferences } from '../../lib/preferences'
 
 /**
- * Delivers due reminders as browser notifications, but only while Taskflo is open in a tab
- * and the user has turned notifications on and granted permission. There is no background push
- * or email delivery yet, and the Settings page says so.
+ * Delivers due reminders as browser notifications while Taskflo is open in a tab, when the user has turned notifications on and granted
+ * permission. This is the whole of it in demo mode, which has no server. Online, the server also sends the notification to the browser
+ * (it arrives with Taskflo closed: see usePushSync and public/sw.js); both use the reminder's id as the notification's tag, so a
+ * browser that has the page open and gets both shows one.
  */
 export function useReminderNotifier(intervalMs = 30_000) {
   const { reminders, tasks, settings, updateReminder } = useStore()

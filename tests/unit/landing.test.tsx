@@ -284,7 +284,7 @@ describe('landing page', () => {
     await show()
     const foot = within(screen.getByRole('contentinfo'))
     const hrefs = foot.getAllByRole('link').map((a) => a.getAttribute('href'))
-    expect(hrefs).toEqual(['/app', '/app/tasks', '/app/schedule', '/app/productivity', '/register', '/login', '/about', '/blog', '/terms'])
+    expect(hrefs).toEqual(['/app', '/app/tasks', '/app/schedule', '/app/productivity', '/guide', '/register', '/login', '/about', '/team', '/blog', '/terms', '/privacy', '/security'])
     expect(document.documentElement).not.toHaveClass('dark') // nothing is forced dark
     await user.click(foot.getByRole('button', { name: 'Dark' }))
     expect(document.documentElement).toHaveClass('dark')
@@ -294,14 +294,14 @@ describe('landing page', () => {
   })
 
   describe('the menus along the top', () => {
-    it('is the Product menu, a Blog link and an About us link, and nothing else along the top (no Assistant or Your data menus): no Terms link, and nothing that does not exist, such as pricing or docs', async () => {
+    it('is the Product menu, a Blog link, an About us link and an Our team link, and nothing else along the top (no Assistant or Your data menus): no Terms link, and nothing that does not exist, such as pricing or docs', async () => {
       await show()
       const nav = within(screen.getByRole('navigation', { name: 'Main' }))
       expect(nav.getAllByRole('button').map((b) => b.textContent)).toEqual(['Product'])
       expect(nav.queryByRole('button', { name: 'Assistant' })).not.toBeInTheDocument()
       expect(nav.queryByRole('button', { name: 'Your data' })).not.toBeInTheDocument()
       expect(nav.queryByRole('link', { name: 'Terms' })).not.toBeInTheDocument() // the Terms are in the footer
-      expect(nav.getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([['Blog', '/blog'], ['About us', '/about']]) // pages of their own, not menus
+      expect(nav.getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')])).toEqual([['Blog', '/blog'], ['About us', '/about'], ['Our team', '/team']]) // pages of their own, not menus
       expect(nav.getByRole('link', { name: 'Blog' })).not.toHaveAttribute('aria-current') // this is the home page
       expect(nav.getByRole('link', { name: 'About us' })).not.toHaveAttribute('aria-current')
       expect(nav.queryByText(/pricing|docs|developers|solutions/i)).not.toBeInTheDocument()
@@ -345,7 +345,7 @@ describe('landing page', () => {
       expect(product).toHaveAttribute('aria-expanded', 'false')
       await user.click(product)
       expect(product).toHaveAttribute('aria-expanded', 'true')
-      expect(nav.getAllByRole('link').map((a) => a.textContent)).toEqual(['Lists and tasks', 'Schedule', 'Reminders', 'Productivity', 'Blog', 'About us'])
+      expect(nav.getAllByRole('link').map((a) => a.textContent)).toEqual(['Lists and tasks', 'Schedule', 'Reminders', 'Productivity', 'Blog', 'About us', 'Our team'])
       await user.keyboard('{Escape}')
       expect(product).toHaveAttribute('aria-expanded', 'false')
       expect(nav.queryByRole('link', { name: 'Schedule' })).not.toBeInTheDocument()

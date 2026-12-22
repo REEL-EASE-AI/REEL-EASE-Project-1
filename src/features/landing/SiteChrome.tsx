@@ -37,9 +37,9 @@ export function SiteHeader() {
 export function SiteFooter() {
   const { user } = useAuth()
   const columns: Array<{ title: string; links: Array<[string, string]> }> = [
-    { title: 'Product', links: [['Dashboard', '/app'], ['My Tasks', '/app/tasks'], ['My Schedule', '/app/schedule'], ['Productivity', '/app/productivity']] },
+    { title: 'Product', links: [['Dashboard', '/app'], ['My Tasks', '/app/tasks'], ['My Schedule', '/app/schedule'], ['Productivity', '/app/productivity'], ['User guide', '/guide']] },
     { title: 'Account', links: user ? [['Profile and settings', '/app/settings']] : [['Create account', '/register'], ['Log in', '/login']] },
-    { title: 'Company', links: [['About us', '/about'], ['Blog', '/blog'], ['Terms of Service', '/terms']] },
+    { title: 'Company', links: [['About us', '/about'], ['Our team', '/team'], ['Blog', '/blog'], ['Terms of Service', '/terms'], ['Privacy Policy', '/privacy'], ['Security Policy', '/security']] },
   ]
   return (
     <footer className="border-t border-ink/[0.09]">

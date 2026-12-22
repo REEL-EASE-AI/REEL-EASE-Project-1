@@ -9,7 +9,11 @@ import { LoginPage } from '../features/auth/LoginPage'
 import { RegisterPage } from '../features/auth/RegisterPage'
 import { ResetPasswordPage } from '../features/auth/ResetPasswordPage'
 import { TermsPage } from '../features/legal/TermsPage'
+import { PrivacyPage } from '../features/legal/PrivacyPage'
+import { SecurityPage } from '../features/legal/SecurityPage'
+import { GuidePage } from '../features/guide/GuidePage'
 import { AboutPage } from '../features/about/AboutPage'
+import { TeamPage } from '../features/team/TeamPage'
 import { BlogPage } from '../features/blog/BlogPage'
 import { BlogPostPage } from '../features/blog/BlogPostPage'
 import { DashboardPage } from '../features/dashboard/DashboardPage'
@@ -31,7 +35,11 @@ export function App() {
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/terms" element={<TermsPage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
+          <Route path="/security" element={<SecurityPage />} />
+          <Route path="/guide" element={<GuidePage />} />
           <Route path="/about" element={<AboutPage />} />
+          <Route path="/team" element={<TeamPage />} />
           <Route path="/blog" element={<BlogPage />} />
           <Route path="/blog/:slug" element={<BlogPostPage />} />
           {/* Where the link in the reset email lands. Not under the signed-out or signed-in guards: the link may sign the person in for a moment. */}

@@ -13,6 +13,8 @@ export const OUTLINE = 'inline-flex items-center justify-center rounded-md borde
 export const glow = (a: string, b: string): CSSProperties => ({
   backgroundImage: `radial-gradient(120% 100% at ${a}, rgb(var(--accent) / var(--glow-main)), transparent 55%), radial-gradient(90% 80% at ${b}, rgb(var(--accent) / var(--glow-side)), transparent 60%)`,
 })
+/** The fill of a time block in the pictures: a light blue, about as light as the green it replaced, so the white text on it reads as it did. */
+export const LIGHT_BLUE_BLOCK = '#7aa7ff'
 /** A faint grid of dots that fades out from the middle, over the glow. */
 export const DOTS: CSSProperties = {
   backgroundImage: 'radial-gradient(rgb(var(--ink) / 0.18) 1px, transparent 1.3px)',

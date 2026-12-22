@@ -60,11 +60,19 @@ function loadWorker(fetchImpl: (url: string, init?: unknown) => Promise<Response
   const listeners: Record<string, Listener> = {}
   const caches = fakeCaches()
   const calls: string[] = []
+  const shown: Array<{ title: string; options: Record<string, any> }> = []
+  const windows: Array<{ url: string; focus: ReturnType<typeof vi.fn> }> = []
+  const opened: string[] = []
   const self = {
     location: { origin: ORIGIN },
     addEventListener: (type: string, fn: Listener) => { listeners[type] = fn },
     skipWaiting: vi.fn(),
-    clients: { claim: vi.fn(async () => {}) },
+    registration: { showNotification: vi.fn(async (title: string, options: Record<string, any>) => { shown.push({ title, options }) }) },
+    clients: {
+      claim: vi.fn(async () => {}),
+      matchAll: vi.fn(async () => windows),
+      openWindow: vi.fn(async (url: string) => { opened.push(url) }),
+    },
   }
   const fetchSpy = (input: string | { url: string }) => { const url = typeof input === 'string' ? input : input.url; calls.push(url); return fetchImpl(url) }
   runInNewContext(workerSource, {
@@ -85,7 +93,21 @@ function loadWorker(fetchImpl: (url: string, init?: unknown) => Promise<Response
     listeners.message!({ data: message, waitUntil: (p: Promise<unknown>) => waits.push(p) })
     await Promise.all(waits)
   }
-  return { listeners, caches, calls, self, request, tell }
+  /** A message arrives from the server (web push); `data` is what it carried, as text, or nothing. */
+  async function pushed(data?: string) {
+    const waits: Array<Promise<unknown>> = []
+    listeners.push!({ data: data === undefined ? null : { json: () => JSON.parse(data), text: () => data }, waitUntil: (p: Promise<unknown>) => waits.push(p) })
+    await Promise.all(waits)
+  }
+  /** Somebody presses a notification that carried `data`. */
+  async function clicked(data: unknown) {
+    const waits: Array<Promise<unknown>> = []
+    const notification = { close: vi.fn(), data }
+    listeners.notificationclick!({ notification, waitUntil: (p: Promise<unknown>) => waits.push(p) })
+    await Promise.all(waits)
+    return notification
+  }
+  return { listeners, caches, calls, self, request, tell, pushed, clicked, shown, windows, opened }
 }
 
 describe('the offline worker', () => {
@@ -209,6 +231,69 @@ describe('the offline worker', () => {
       const w = loadWorker(async () => reply('nope', 'text/plain', 404))
       await w.request(`${ORIGIN}/assets/missing.js`)
       expect(await (await w.caches.api.open('taskflo-files-1')).keys()).toEqual([])
+    })
+  })
+
+  describe('a reminder sent by the server', () => {
+    const worker = () => loadWorker(async () => reply('x'))
+
+    it('is shown at once as a notification from Taskflo, with the reminder as its text, its id as its tag, and the app as where it leads', async () => {
+      const w = worker()
+      await w.pushed(JSON.stringify({ title: 'Taskflo', body: 'Call Sandra', tag: 'r-1', url: '/app' }))
+      expect(w.shown).toEqual([{ title: 'Taskflo', options: { body: 'Call Sandra', icon: '/icon-192.png', data: { url: '/app' }, tag: 'r-1' } }])
+    })
+
+    it('is always shown, even when it carried nothing readable: a browser that is sent something and shows nothing may stop allowing it', async () => {
+      for (const data of [undefined, 'not json at all', '{}', '[]', 'null']) {
+        const w = worker()
+        await w.pushed(data)
+        expect(w.shown).toHaveLength(1)
+        expect(w.shown[0]!.title).toBe('Taskflo')
+        expect(w.shown[0]!.options.data).toEqual({ url: '/app' })
+        expect(w.shown[0]!.options.body).toBe('')
+        expect('tag' in w.shown[0]!.options).toBe(false)
+      }
+    })
+
+    it('keeps it to a line and a reasonable length, and never trusts the address it leads to: only a place on this site', async () => {
+      const w = worker()
+      await w.pushed(JSON.stringify({ title: 'T'.repeat(500), body: 'a\n\n   b ' + 'x'.repeat(900), tag: 't'.repeat(500), url: 'https://evil.example/steal' }))
+      const { title, options } = w.shown[0]!
+      expect(title.length).toBe(80)
+      expect(options.body.startsWith('a b x')).toBe(true)
+      expect(options.body.length).toBe(300)
+      expect(options.tag.length).toBe(100)
+      expect(options.data.url).toBe('/app')
+      for (const url of ['//evil.example', 'javascript:alert(1)', 42, null, '']) {
+        const v = worker()
+        await v.pushed(JSON.stringify({ body: 'x', url }))
+        expect(v.shown[0]!.options.data.url).toBe('/app')
+      }
+      const ok = worker()
+      await ok.pushed(JSON.stringify({ body: 'x', url: '/app/settings' }))
+      expect(ok.shown[0]!.options.data.url).toBe('/app/settings')
+    })
+
+    it('opens Taskflo when pressed: the window that is already open if there is one, a new one if not, and closes the notification either way', async () => {
+      const none = worker()
+      const n1 = await none.clicked({ url: '/app' })
+      expect(n1.close).toHaveBeenCalled()
+      expect(none.opened).toEqual([`${ORIGIN}/app`])
+      const open = worker()
+      open.windows.push({ url: 'https://elsewhere.example/', focus: vi.fn() }, { url: `${ORIGIN}/app/schedule`, focus: vi.fn(async () => {}) })
+      await open.clicked({ url: '/app' })
+      expect(open.windows[0]!.focus).not.toHaveBeenCalled() // another site's window is not ours to bring forward
+      expect(open.windows[1]!.focus).toHaveBeenCalled()
+      expect(open.opened).toEqual([])
+    })
+
+    it('opens the app even when the notification carries no address, and keeps to this site when it does', async () => {
+      const w = worker()
+      await w.clicked(undefined)
+      expect(w.opened).toEqual([`${ORIGIN}/app`])
+      const v = worker()
+      await v.clicked({ url: 'https://evil.example/x' })
+      expect(v.opened).toEqual([`${ORIGIN}/app`]) // an address on another site is not taken at its word...
     })
   })
 
