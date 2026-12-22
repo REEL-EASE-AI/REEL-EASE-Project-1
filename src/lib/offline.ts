@@ -11,8 +11,13 @@ type Flagged = { __taskfloOffline?: boolean }
  */
 export const openedOffline = (): boolean => (window as unknown as Flagged).__taskfloOffline === true || navigator.onLine === false
 
-/** Asks this site for its own small picture, straight from the network (the worker lets a request marked like this through untouched). */
+/**
+ * Asks this site for its own small picture, straight from the network (the worker lets a request marked like this through untouched).
+ * When the browser says it has no connection at all (Wi-Fi off, cable out, aeroplane mode) the answer is no without asking: the site's own
+ * address can still answer from the same computer (the development server does), and that is not the network being back.
+ */
 export async function networkReachable(): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return false
   const stop = new AbortController()
   const timer = window.setTimeout(() => stop.abort(), PROBE_TIMEOUT_MS)
   try {

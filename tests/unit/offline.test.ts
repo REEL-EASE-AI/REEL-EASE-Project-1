@@ -31,6 +31,13 @@ describe('finding out whether the network is there', () => {
     expect(url).toMatch(/^\/favicon-32\.png\?taskflo-probe=\d+$/)
     expect(init.cache).toBe('no-store')
   })
+  it('is no, without asking, when the browser says it has no connection, even though the site would answer (it can answer from the same computer)', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true })
+    vi.stubGlobal('fetch', fetchMock)
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    expect(await networkReachable()).toBe(false)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
   it('is no when the request fails, or the site answers with an error', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
     expect(await networkReachable()).toBe(false)
@@ -62,6 +69,21 @@ describe('waiting for the network', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3)
     await vi.advanceTimersByTimeAsync(10000) // and it stops asking
     expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+  it('is not done while the browser says it has no connection, even though the site answers, and is done once it says it is back', async () => {
+    vi.useFakeTimers()
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true })
+    vi.stubGlobal('fetch', fetchMock)
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    let done = false
+    void untilNetwork().then(() => { done = true })
+    await vi.advanceTimersByTimeAsync(30000)
+    expect(done).toBe(false)
+    expect(fetchMock).not.toHaveBeenCalled()
+    onLine.mockReturnValue(true)
+    window.dispatchEvent(new Event('online'))
+    await vi.advanceTimersByTimeAsync(10)
+    expect(done).toBe(true)
   })
   it('asks at once when the browser says it is back online', async () => {
     vi.useFakeTimers()
