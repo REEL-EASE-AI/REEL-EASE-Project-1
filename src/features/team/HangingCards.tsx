@@ -1,9 +1,7 @@
-import { BookOpen, ShieldCheck, Undo2 } from 'lucide-react'
-import { useRef, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
-import { AssistantMark } from '../../components/ui/AssistantMark'
+import { useRef, type CSSProperties, type PointerEvent } from 'react'
 import { Logo } from '../../components/ui/Logo'
 import { cn } from '../../lib/cn'
-import { TEAM, type Art, type Member } from './teamContent'
+import { TEAM, type Member } from './teamContent'
 import './team.css'
 
 /** How each card hangs: how far below the string its clip is, how it leans at rest, how far and how fast it sways. They differ so the row never moves as one. */
@@ -21,25 +19,18 @@ const STRING_H = 40
 /** Where the string is at `x` (0 at its left end, 1 at its right): the same curve the line is drawn with. */
 const stringY = (x: number) => 2 + 4 * SAG * x * (1 - x)
 
-/** What is drawn on a card with no photo: a tile in one of the brand's blues, and the mark of what the card is about. */
-function Portrait({ art, className }: { art: Art; className?: string }) {
-  const icon = { size: 38, strokeWidth: 1.4, 'aria-hidden': true, className: 'text-accent' } as const
-  let mark: ReactNode
-  if (art === 'logo') mark = <Logo mark size={52} />
-  else if (art === 'assistant') mark = <AssistantMark size={44} className="text-accent" aria-hidden="true" />
-  else if (art === 'notebook') mark = <BookOpen {...icon} />
-  else if (art === 'undo') mark = <Undo2 {...icon} />
-  else mark = <ShieldCheck {...icon} />
+/** What is drawn on a card with no photo: the Taskflo mark on a tile in the brand's blue. */
+function Portrait({ className }: { className?: string }) {
   return (
-    <div aria-hidden="true" className={cn('team-art grid place-items-center', `team-art-${art}`, className)}>
-      <span className="team-tile relative z-[1] h-[84px] w-[84px]">{mark}</span>
+    <div aria-hidden="true" className={cn('team-art team-art-logo grid place-items-center', className)}>
+      <span className="team-tile relative z-[1] h-[84px] w-[84px]"><Logo mark size={52} /></span>
     </div>
   )
 }
 
 function Face({ m, className }: { m: Member; className?: string }) {
-  if (m.photo) return <img src={m.photo} alt="" aria-hidden="true" draggable={false} className={cn('team-art object-cover', className)} />
-  return <Portrait art={m.art} className={className} />
+  if (m.photo) return <img src={m.photo} alt="" aria-hidden="true" draggable={false} className={cn('team-art object-cover object-[50%_22%] outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/15', className)} />
+  return <Portrait className={className} />
 }
 
 /**
@@ -82,10 +73,10 @@ function Card({ m, i, count }: { m: Member; i: number; count: number }) {
         <span aria-hidden="true" className="team-clip absolute -top-[11px] left-1/2 z-[3] h-[16px] w-[18px] -translate-x-1/2 rounded-[5px]" />
         <div className="team-tilt" onPointerMove={lean} onPointerLeave={rest}>
           <div className="team-face team-front flex flex-col p-3">
-            <Face m={m} className="h-[158px] w-full shrink-0" />
+            <Face m={m} className={cn('w-full', m.about ? 'h-[158px] shrink-0' : 'min-h-0 flex-1')} />
             <h2 className="mt-3.5 text-[18px] font-medium leading-[1.15] tracking-[-0.01em]">{m.name}</h2>
             <p className="mt-1 text-[12px] leading-4 text-ink2">{m.role}</p>
-            <p className="mt-auto border-t border-line pt-3 text-[12px] leading-[17px] text-ink2">{m.about}</p>
+            {m.about && <p className="mt-auto border-t border-line pt-3 text-[12px] leading-[17px] text-ink2">{m.about}</p>}
             <span aria-hidden="true" className="team-sheen" />
           </div>
         </div>

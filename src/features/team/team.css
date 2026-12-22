@@ -50,7 +50,8 @@
 }
 .dark .team-front { box-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 20px 36px -16px rgb(0 0 0 / 0.7); }
 
-/* The shine that follows the pointer over the front: a soft white spot and a band of the brand's blues. */
+/* The shine that follows the pointer over the front, like light on a glossy card. In light mode it is a bright spot under the pointer and a
+   band of the assistant button's six colours (yellow, pink, purple, indigo, cyan, pale cyan) that slides across the card as the pointer moves. */
 .team-sheen {
   position: absolute;
   inset: 0;
@@ -58,9 +59,9 @@
   opacity: 0;
   transition: opacity 300ms ease-out;
   background:
-    radial-gradient(170px circle at var(--mx, 50%) var(--my, 30%), rgb(255 255 255 / 0.6), transparent 62%),
-    linear-gradient(115deg, transparent 14%, rgb(92 136 255 / 0.2) 32%, rgb(165 243 252 / 0.36) 46%, rgb(177 190 255 / 0.3) 58%, transparent 76%);
-  background-size: 100% 100%, 240% 240%;
+    radial-gradient(170px circle at var(--mx, 50%) var(--my, 30%), rgb(255 255 255 / 0.22), transparent 60%),
+    linear-gradient(115deg, transparent 24%, rgb(255 213 74 / 0.12) 32%, rgb(255 93 143 / 0.14) 40%, rgb(177 75 244 / 0.14) 47%, rgb(91 77 240 / 0.12) 54%, rgb(34 211 238 / 0.15) 61%, rgb(165 243 252 / 0.17) 67%, transparent 77%);
+  background-size: 100% 100%, 260% 260%;
   background-position: 0 0, var(--bx, 50%) var(--by, 50%);
 }
 .dark .team-sheen { mix-blend-mode: screen; opacity: 0; background:
@@ -69,7 +70,7 @@
   background-size: 100% 100%, 240% 240%; background-position: 0 0, var(--bx, 50%) var(--by, 50%); }
 .team-card:hover .team-sheen { opacity: 1; }
 
-/* What is drawn on the front when a card has no photo: a tile in one of the brand's blues, with the mark of what the card is about. */
+/* What is drawn on the front when a card has no photo: a tile in the brand's blue, with the Taskflo mark. */
 .team-art { position: relative; overflow: hidden; border-radius: 16px; }
 .team-art::after {
   content: '';
@@ -79,15 +80,7 @@
   pointer-events: none;
 }
 .team-art-logo { background: linear-gradient(160deg, #dbe7ff, #b6cbfb); }
-.team-art-assistant { background: linear-gradient(160deg, #e6edff, #c6d5ff); }
-.team-art-notebook { background: linear-gradient(160deg, #d8ecff, #b9dcff); }
-.team-art-undo { background: linear-gradient(160deg, #e8e5ff, #cdcfff); }
-.team-art-private { background: linear-gradient(160deg, #d3f3fb, #b2e4f4); }
 .dark .team-art-logo { background: linear-gradient(160deg, #2b3d73, #1d2a55); }
-.dark .team-art-assistant { background: linear-gradient(160deg, #2f3b78, #212b5c); }
-.dark .team-art-notebook { background: linear-gradient(160deg, #1f4670, #173553); }
-.dark .team-art-undo { background: linear-gradient(160deg, #38357a, #272760); }
-.dark .team-art-private { background: linear-gradient(160deg, #1a4b5c, #133a47); }
 .dark .team-art::after { background: radial-gradient(90% 70% at 30% 10%, rgb(255 255 255 / 0.16), transparent 60%); }
 
 .team-tile {
