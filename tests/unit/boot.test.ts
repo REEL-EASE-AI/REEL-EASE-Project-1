@@ -15,7 +15,6 @@ function steps(over: Partial<BootSteps<string>> = {}) {
   const app = gate<string>()
   const s: BootSteps<string> = {
     refreshed: false,
-    waitForNetwork: false,
     showLoader: (atOnce) => log.push(`loader${atOnce ? ' at once' : ''}`),
     loadApp: () => app.promise,
     showApp: async (a) => { log.push(`app ${a}`) },
@@ -79,18 +78,6 @@ describe('starting the page', () => {
     app.resolve('App')
     await done
     expect(log).toEqual(['loader at once', 'sleep 900', 'app App', 'loader lifted'])
-  })
-
-  it('opened with no network, keeps the loading screen up with the app under it until the network is back', async () => {
-    const net = gate()
-    const { s, log, app } = steps({ waitForNetwork: true, untilNetwork: () => { log.push('wait for network'); return net.promise } })
-    const done = boot(s)
-    app.resolve('App')
-    await flush()
-    expect(log).toEqual(['loader at once', 'wait for network', 'app App'])
-    net.resolve()
-    await done
-    expect(log).toEqual(['loader at once', 'wait for network', 'app App', 'loader lifted'])
   })
 
   it('when the rest of the app cannot be fetched, waits for the network and loads the page again, and shows no app', async () => {

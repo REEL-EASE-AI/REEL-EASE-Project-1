@@ -3,7 +3,7 @@ import { useAuth } from '../../app/AuthProvider'
 import { AccountMenu } from '../../components/layout/AccountMenu'
 import { Logo } from '../../components/ui/Logo'
 import { ThemeToggle } from '../../components/ui/ThemeToggle'
-import { SiteNav } from './Nav'
+import { MobileMenu, SiteNav } from './Nav'
 import { OUTLINE } from './styles'
 
 /** The bar along the top of the public pages (the home page and the blog): the logo, the menus, and Log in or the account. */
@@ -17,7 +17,8 @@ export function SiteHeader() {
         <nav aria-label="Account" className="ml-auto flex items-center gap-2 whitespace-nowrap min-[360px]:gap-4">
           {user ? (
             <>
-              <Link to="/app" className={`${OUTLINE} h-8 px-3 text-[13px]`}>Dashboard</Link>
+              {/* On a narrow screen the dashboard is in the menu list instead (see MobileMenu). */}
+              <Link to="/app" className={`${OUTLINE} hidden h-8 px-3 text-[13px] md:inline-flex`}>Dashboard</Link>
               <AccountMenu withLinks={false} />
             </>
           ) : (
@@ -28,6 +29,7 @@ export function SiteHeader() {
             </>
           )}
         </nav>
+        <MobileMenu />
       </div>
     </header>
   )

@@ -1,6 +1,6 @@
 /*
- * Taskflo's offline shell. After a first visit, a refresh with no network still opens the app (and says so to the page, which holds the loading
- * screen until the network is back) instead of the browser's own "no internet" page.
+ * Taskflo's offline shell. After a first visit, a refresh with no network still opens the app (and says so to the page, which keeps the loading
+ * screen up for seven seconds and then shows its 404 page: see src/lib/connection.ts) instead of the browser's own "no internet" page.
  *
  * It only ever touches this site's own files: the pages, and what they load. Nothing from another address (the account service, the model) and
  * nothing but GET is kept or answered, so no one's data is stored here.

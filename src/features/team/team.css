@@ -69,6 +69,10 @@
     linear-gradient(115deg, transparent 18%, rgb(92 136 255 / 0.2) 36%, rgb(165 243 252 / 0.18) 46%, rgb(177 190 255 / 0.2) 55%, transparent 72%);
   background-size: 100% 100%, 240% 240%; background-position: 0 0, var(--bx, 50%) var(--by, 50%); }
 .team-card:hover .team-sheen { opacity: 1; }
+/* No reflection on a phone: on a touch screen a tap leaves the card "hovered", so the shine would stay on it. */
+@media (hover: none), (max-width: 767px) {
+  .team-sheen { display: none; }
+}
 
 /* What is drawn on the front when a card has no photo: a tile in the brand's blue, with the Taskflo mark. */
 .team-art { position: relative; overflow: hidden; border-radius: 16px; }

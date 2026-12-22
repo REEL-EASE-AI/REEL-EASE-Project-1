@@ -1,6 +1,7 @@
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, Menu, X } from 'lucide-react'
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { useAuth } from '../../app/AuthProvider'
 
 /** Where each menu goes: the sections further down this page. Every address here is the id of something on the page. */
 export const MENUS: Array<{ id: string; label: string; items: Array<[string, string]> }> = [
@@ -81,5 +82,93 @@ export function SiteNav() {
       <Link to="/about" aria-current={onAbout ? 'page' : undefined} className={TOP(onAbout)}>About us</Link>
       <Link to="/team" aria-current={onTeam ? 'page' : undefined} className={TOP(onTeam)}>Our team</Link>
     </nav>
+  )
+}
+
+const ROW = (here: boolean) => `flex h-11 items-center rounded-lg px-3 text-[15px] transition-colors ${here ? 'text-ink' : 'text-ink2 hover:bg-raised hover:text-ink'}`
+
+/**
+ * The same links as the bar above, for a screen too narrow to lay them out in a row: a button at the right end of the bar that opens
+ * them as a list under it, with the dashboard first for someone who is signed in (its button leaves the bar on a narrow screen). It closes when a choice is made, on Escape, on a press anywhere else, and when the page changes.
+ */
+export function MobileMenu() {
+  const [open, setOpen] = useState(false)
+  const [expanded, setExpanded] = useState<string | null>(null) // which group of the list is opened (none to start with)
+  const { pathname } = useLocation()
+  const { user } = useAuth()
+  const onHome = pathname === '/'
+  const button = useRef<HTMLButtonElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  const close = () => setOpen(false)
+
+  useEffect(() => { setOpen(false) }, [pathname])
+  useEffect(() => { if (!open) setExpanded(null) }, [open]) // each time the menu opens, the groups are closed
+
+  useEffect(() => {
+    if (!open) return
+    const outside = (e: Event) => {
+      const t = e.target as Node
+      if (!panel.current?.contains(t) && !button.current?.contains(t)) setOpen(false)
+    }
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setOpen(false)
+      button.current?.focus() // back to where the person was
+    }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('keydown', escape)
+    return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape) }
+  }, [open])
+
+  const pages: Array<[string, string, boolean]> = [
+    ['Blog', '/blog', pathname === '/blog' || pathname.startsWith('/blog/')],
+    ['About us', '/about', pathname === '/about'],
+    ['Our team', '/team', pathname === '/team'],
+  ]
+  return (
+    <>
+      <button ref={button} type="button" aria-expanded={open} aria-controls="mobile-menu" aria-label={open ? 'Close menu' : 'Open menu'}
+        onClick={() => setOpen((v) => !v)}
+        className="ml-2 grid h-8 w-8 shrink-0 place-items-center rounded-md text-ink2 transition-colors hover:text-ink min-[360px]:ml-3 md:hidden">
+        {open ? <X size={18} strokeWidth={1.5} aria-hidden="true" /> : <Menu size={18} strokeWidth={1.5} aria-hidden="true" />}
+      </button>
+      {open && (
+        <div ref={panel} id="mobile-menu" className="absolute inset-x-0 top-full max-h-[calc(100dvh-3rem)] overflow-y-auto border-b border-ink/[0.09] bg-page shadow-float md:hidden">
+          <nav aria-label="Menu" className="mx-auto max-w-[1200px] px-3 py-2 min-[380px]:px-4 sm:px-7">
+            {user && (
+              <ul className="mb-1 border-b border-ink/[0.09] pb-1">
+                <li><Link to="/app" onClick={close} className={ROW(false)}>Dashboard</Link></li>
+              </ul>
+            )}
+            {MENUS.map((m) => (
+              <div key={m.id}>
+                <button type="button" aria-expanded={expanded === m.id} aria-controls={`mobile-menu-${m.id}`}
+                  onClick={() => setExpanded(expanded === m.id ? null : m.id)}
+                  className={`${ROW(false)} w-full justify-between ${expanded === m.id ? 'text-ink' : ''}`}>
+                  {m.label}
+                  <ChevronDown size={16} strokeWidth={1.5} aria-hidden="true" className={`transition-transform duration-200 ease-calm motion-reduce:transition-none ${expanded === m.id ? 'rotate-180' : ''}`} />
+                </button>
+                {expanded === m.id && (
+                  <ul id={`mobile-menu-${m.id}`}>
+                    {m.items.map(([label, href]) => (
+                      <li key={href}>
+                        {onHome
+                          ? <a href={href} onClick={close} className={`${ROW(false)} pl-6`}>{label}</a>
+                          : <Link to={`/${href}`} onClick={close} className={`${ROW(false)} pl-6`}>{label}</Link>}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ))}
+            <ul className="mt-1 border-t border-ink/[0.09] pt-1">
+              {pages.map(([label, to, here]) => (
+                <li key={to}><Link to={to} onClick={close} aria-current={here ? 'page' : undefined} className={ROW(here)}>{label}</Link></li>
+              ))}
+            </ul>
+          </nav>
+        </div>
+      )}
+    </>
   )
 }

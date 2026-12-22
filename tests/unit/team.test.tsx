@@ -112,6 +112,8 @@ describe('Our team', () => {
     for (const [r, g, b] of RING_COLOURS.slice(0, 6)) expect(light).toContain(`rgb(${r} ${g} ${b} /`)
     expect(light).toMatch(/opacity: 0/)
     expect(css).toMatch(/\.team-card:hover \.team-sheen \{ opacity: 1; \}/)
+    // and none at all on a phone: on a touch screen, or a narrow one
+    expect(css).toMatch(/@media \(hover: none\), \(max-width: 767px\) \{\s*\.team-sheen \{ display: none; \}\s*\}/)
   })
 
   it('keeps still for anyone who asked their system for less motion, and has no card that turns over', async () => {

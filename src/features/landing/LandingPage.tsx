@@ -30,7 +30,7 @@ export function LandingPage() {
             <span className="relative block"><span aria-hidden="true" className="relative top-[0.22em] text-[1.4em] font-extrabold leading-[0] text-accent xl:absolute xl:right-full xl:top-0 xl:leading-[1.1]">“</span>Write/Say it.</span>{' '}
             <span className="block text-accent">Let ORA sort the day.<span aria-hidden="true" className="relative top-[0.22em] text-[1.4em] font-extrabold leading-[0]">”</span></span>
           </h1>
-          <p {...reveal(1)} className="max-w-[28rem] text-[16px] leading-6 text-ink2 lg:col-start-2 lg:row-start-1 lg:pt-5">
+          <p {...reveal(1)} className="max-w-[28rem] text-justify text-[16px] leading-6 text-ink2 lg:col-start-2 lg:row-start-1 lg:pt-5">
             Taskflo is a notebook for your lists, tasks and schedule. Tell Taskflo AI (ORA) what you need to do in plain words, and it adds the tasks, the order and the time blocks. If it gets something wrong, say “undo” within 30 seconds and it puts it back.
           </p>
           <div {...reveal(2)} className="flex flex-wrap gap-3 lg:col-start-1 lg:row-start-2">

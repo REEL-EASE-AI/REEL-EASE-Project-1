@@ -1,9 +1,11 @@
 import { StrictMode, useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
+import { ConnectionLost } from './components/ui/ConnectionLost'
 import { LoadingOverlay } from './components/ui/DotLoader'
 import './styles/index.css'
 import { applyTheme, readTheme } from './hooks/useTheme'
 import { boot, openedByRefresh } from './lib/boot'
+import { watchNetwork } from './lib/connection'
 import { hold, release } from './lib/loading'
 import { openedOffline, registerOfflineShell, untilNetwork } from './lib/offline'
 import { installThinScroll } from './lib/thinScroll'
@@ -16,10 +18,11 @@ installThinScroll()
 // Keeps a copy of the app, so that a refresh with no network still opens it (built app only).
 registerOfflineShell()
 
-// The loading screen has a root of its own, so nothing the app does can replace it or start it over (see lib/loading.ts).
+// The loading screen, and the 404 page that follows it when there is no network, have a root of their own, so nothing the app does can replace them or
+// start them over (see lib/loading.ts and lib/connection.ts).
 const cover = document.createElement('div')
 document.body.appendChild(cover)
-createRoot(cover).render(<LoadingOverlay />)
+createRoot(cover).render(<><LoadingOverlay /><ConnectionLost /></>)
 
 const root = createRoot(document.getElementById('root')!)
 
@@ -29,11 +32,13 @@ function Mounted({ done }: { done: () => void }) {
   return null
 }
 
-// The loading screen comes up first, from this small file, while the rest of the app is fetched behind it (see lib/boot.ts). The landing page,
-// opened with no network, keeps it up until the network is back; every other address opens as usual and says so itself if it cannot load.
+// With no network, at any address, the loading screen stays up for seven seconds and then the 404 page takes its place; it does the same if the
+// network goes while the page is open. When the network is back the page is loaded again (see lib/connection.ts).
+watchNetwork(openedOffline())
+
+// The loading screen comes up first, from this small file, while the rest of the app is fetched behind it (see lib/boot.ts).
 void boot({
   refreshed: openedByRefresh(),
-  waitForNetwork: window.location.pathname === '/' && openedOffline(),
   showLoader: (atOnce) => hold('boot', atOnce),
   loadApp: () => import('./app/App').then((m) => m.App),
   showApp: (App) => new Promise<void>((done) => root.render(<StrictMode><App /><Mounted done={done} /></StrictMode>)),

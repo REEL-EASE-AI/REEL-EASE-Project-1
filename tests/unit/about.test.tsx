@@ -54,6 +54,17 @@ describe('About us', () => {
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
   })
 
+  it('changes the background of a card under the pointer, the way the cards on the Blog page do', async () => {
+    await show()
+    const cards = within(screen.getByRole('region', { name: 'What Taskflo is about' })).getAllByRole('article')
+    expect(cards).toHaveLength(4)
+    for (const card of cards) {
+      expect(card.className).toMatch(/\bbg-card\b/)
+      expect(card.className).toMatch(/\btransition-colors\b/)
+      expect(card.className).toMatch(/\bhover:bg-raised\b/)
+    }
+  })
+
   it('opens from the link along the top of the home page, and goes back from the logo', async () => {
     const user = userEvent.setup()
     await show('/')

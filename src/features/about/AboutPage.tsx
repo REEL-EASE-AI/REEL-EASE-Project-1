@@ -16,7 +16,10 @@ const POINTS = [
   { Icon: ShieldCheck, title: 'Only yours', text: 'Every record belongs to one account and is protected at the database, not just on the screen. Audio is never recorded.' },
 ] as const
 
-/** About us: what Taskflo is about, in the brand's own words from the home page, under the same top bar and footer. */
+/**
+ * About us: what Taskflo is about, in the brand's own words from the home page, under the same top bar and footer. The cards change their
+ * background under the pointer the way the cards on the Blog page do.
+ */
 export function AboutPage() {
   const { user } = useAuth()
   useTitle('About us')
@@ -35,7 +38,7 @@ export function AboutPage() {
           </p>
           <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {POINTS.map(({ Icon, title, text }, i) => (
-              <article key={title} {...reveal(i)} className={CARD}>
+              <article key={title} {...reveal(i)} className={`${CARD} transition-colors hover:bg-raised`}>
                 <h2 className="flex items-center gap-2.5 text-[17px] font-medium"><Icon size={16} strokeWidth={1.5} className="text-ink2" aria-hidden="true" />{title}</h2>
                 <p className="mt-4 text-[14px] leading-[22px] text-ink2">{text}</p>
               </article>

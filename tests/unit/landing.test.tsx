@@ -23,6 +23,15 @@ async function show({ signedIn = false } = {}) {
 
 afterEach(cleanup)
 
+describe('landing page, introduction', () => {
+  it('is justified, like the text on the About page', async () => {
+    await show()
+    const intro = screen.getByText(/Taskflo is a notebook for your lists, tasks and schedule\. Tell/)
+    expect(intro.tagName).toBe('P')
+    expect(intro.className).toMatch(/\btext-justify\b/)
+  })
+})
+
 describe('landing page, signed in', () => {
   it('offers the dashboard and the account in the corner, instead of Log in and Create account', async () => {
     await show({ signedIn: true })
