@@ -38,21 +38,23 @@ export function SiteHeader() {
 /** The foot of the public pages. Only pages that exist: a signed-out visitor who picks one of the app's pages is asked to log in, and then taken to it. */
 export function SiteFooter() {
   const { user } = useAuth()
-  const columns: Array<{ title: string; links: Array<[string, string]> }> = [
-    { title: 'Product', links: [['Dashboard', '/app'], ['My Tasks', '/app/tasks'], ['My Schedule', '/app/schedule'], ['Productivity', '/app/productivity'], ['User guide', '/guide']] },
-    { title: 'Account', links: user ? [['Profile and settings', '/app/settings']] : [['Create account', '/register'], ['Log in', '/login']] },
-    { title: 'Company', links: [['About us', '/about'], ['Our team', '/team'], ['Blog', '/blog'], ['Terms of Service', '/terms'], ['Privacy Policy', '/privacy'], ['Security Policy', '/security']] },
+  // On a phone the groups sit in two columns: Product with Account under it, and Company beside them. From the large width they are four columns in a row.
+  // Someone who is signed in has no Account group: it is only the way in (Create account, Log in).
+  const columns: Array<{ title: string; place: string; links: Array<[string, string]> }> = [
+    { title: 'Product', place: 'col-start-1 row-start-2', links: [['Dashboard', '/app'], ['My Tasks', '/app/tasks'], ['My Schedule', '/app/schedule'], ['Productivity', '/app/productivity'], ['User guide', '/guide']] },
+    ...(user ? [] : [{ title: 'Account', place: 'col-start-1 row-start-3', links: [['Create account', '/register'], ['Log in', '/login']] as Array<[string, string]> }]),
+    { title: 'Company', place: user ? 'col-start-2 row-start-2' : 'col-start-2 row-span-2 row-start-2', links: [['About us', '/about'], ['Our team', '/team'], ['Blog', '/blog'], ['Terms of Service', '/terms'], ['Privacy Policy', '/privacy'], ['Security Policy', '/security']] },
   ]
   return (
     <footer className="border-t border-ink/[0.09]">
-      <div className="mx-auto grid max-w-[1200px] gap-10 px-5 py-12 sm:px-8 lg:grid-cols-[2fr_1fr_1fr_1fr]">
-        <div>
+      <div className="mx-auto grid max-w-[1200px] grid-cols-2 gap-x-6 gap-y-10 px-5 py-12 sm:px-8 lg:grid-cols-[2fr_1fr_1fr_1fr] lg:gap-10">
+        <div className="col-span-2 lg:col-span-1">
           <Logo size={22} />
           <p className="mt-5 max-w-[17rem] text-[14px] leading-[22px] text-ink2">A notebook for your lists, tasks and schedule.</p>
           <div className="mt-6 w-[180px]"><ThemeToggle /></div>
         </div>
         {columns.map((col) => (
-          <nav key={col.title} aria-label={col.title}>
+          <nav key={col.title} aria-label={col.title} className={`${col.place} lg:col-auto lg:row-auto lg:row-span-1`}>
             <h2 className="text-[14px] font-medium">{col.title}</h2>
             <ul className="mt-4 grid gap-2.5 text-[14px]">
               {col.links.map(([label, to]) => (

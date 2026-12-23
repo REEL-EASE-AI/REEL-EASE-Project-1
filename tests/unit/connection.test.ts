@@ -143,27 +143,21 @@ describe('a page that is open when the network goes', () => {
 })
 
 describe('the button on the 404 page', () => {
-  it('asks the network, and loads the page again if it is there', async () => {
+  it('loads the page again at once, whether or not the network is back', async () => {
     watch(true)
     await pass(LOST_AFTER_MS + 50)
-    net.up = true
-    expect(await tryAgain()).toBe(true)
+    expect(connectionPhase()).toBe('lost')
+    expect(net.up).toBe(false)
+    tryAgain()
     expect(reload).toHaveBeenCalledTimes(1)
   })
 
-  it('stays on the 404 page when the network is still not there', async () => {
+  it('loads the page again even when it was loaded again for the network a moment ago (the person asked)', async () => {
     watch(true)
     await pass(LOST_AFTER_MS + 50)
-    expect(await tryAgain()).toBe(false)
-    expect(connectionPhase()).toBe('lost')
-    expect(reload).not.toHaveBeenCalled()
-  })
-
-  it('does nothing when the 404 page is not up', async () => {
-    watch(false)
-    net.up = true
-    expect(await tryAgain()).toBe(false)
-    expect(networkReachable).not.toHaveBeenCalled()
+    sessionStorage.setItem('taskflo.reloaded-for-network', String(Date.now() - 1000))
+    tryAgain()
+    expect(reload).toHaveBeenCalledTimes(1)
   })
 })
 

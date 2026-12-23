@@ -70,12 +70,12 @@ function loadAgain(): boolean {
   return true
 }
 
-/** The one button on the 404 page: asks the network now, and goes back to the page if it is there. Resolves to whether it was. */
-export async function tryAgain(): Promise<boolean> {
-  if (phase !== 'lost') return false
-  const up = await networkReachable()
-  if (up && phase === 'lost') networkBack()
-  return up
+/**
+ * The one button on the 404 page: loads the page again, whether or not the network is back (the person pressed it, so the loop guard does not
+ * apply). With the network there the page opens as usual; without it, it opens with the loading screen and the seven seconds start again.
+ */
+export function tryAgain() {
+  reload()
 }
 
 async function check() {

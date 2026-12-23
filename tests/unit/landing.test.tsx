@@ -23,6 +23,25 @@ async function show({ signedIn = false } = {}) {
 
 afterEach(cleanup)
 
+describe('landing page, footer layout', () => {
+  it('puts the link groups in two columns on a phone (Product with Account under it, Company beside them) and in a row from the large width', async () => {
+    await show()
+    const foot = screen.getByRole('contentinfo')
+    const grid = foot.firstElementChild as HTMLElement
+    expect(grid.className).toMatch(/\bgrid-cols-2\b/)
+    expect(grid.className).toMatch(/\blg:grid-cols-\[2fr_1fr_1fr_1fr\]/)
+    const place = (name: string) => within(foot).getByRole('navigation', { name }).className
+    expect(place('Product')).toMatch(/\bcol-start-1\b.*\brow-start-2\b|\brow-start-2\b.*\bcol-start-1\b/)
+    expect(place('Account')).toMatch(/\bcol-start-1\b/)
+    expect(place('Account')).toMatch(/\brow-start-3\b/)
+    expect(place('Company')).toMatch(/\bcol-start-2\b/)
+    expect(place('Company')).toMatch(/\brow-span-2\b/)
+    for (const name of ['Product', 'Account', 'Company']) expect(place(name)).toMatch(/\blg:col-auto\b/) // back in a row from the large width
+    // the order in the page is still Product, Account, Company
+    expect(within(foot).getAllByRole('navigation').map((n) => n.getAttribute('aria-label'))).toEqual(['Product', 'Account', 'Company'])
+  })
+})
+
 describe('landing page, introduction', () => {
   it('is justified, like the text on the About page', async () => {
     await show()
@@ -90,7 +109,12 @@ describe('landing page, signed in', () => {
     expect(screen.queryByRole('link', { name: 'Create your account' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Log in' })).not.toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'Ask Taskflo AI (ORA)' })).getByRole('link', { name: 'Open your dashboard' })).toHaveAttribute('href', '/app')
-    expect(within(screen.getByRole('contentinfo')).getByRole('link', { name: 'Profile and settings' })).toHaveAttribute('href', '/app/settings')
+    // the foot has no Account group for someone who is signed in: only Product and Company
+    const foot = within(screen.getByRole('contentinfo'))
+    expect(foot.getAllByRole('navigation').map((n) => n.getAttribute('aria-label'))).toEqual(['Product', 'Company'])
+    expect(foot.queryByText('Account')).not.toBeInTheDocument()
+    expect(foot.queryByRole('link', { name: 'Profile and settings' })).not.toBeInTheDocument()
+    expect(foot.queryByRole('link', { name: 'Create account' })).not.toBeInTheDocument()
   })
 })
 

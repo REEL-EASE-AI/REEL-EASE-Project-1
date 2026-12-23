@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ConnectionLost } from '../../src/components/ui/ConnectionLost'
@@ -69,24 +69,13 @@ describe('the 404 page with no network', () => {
     expect(app).not.toHaveAttribute('aria-hidden')
   })
 
-  it('has a button that asks the network and stays put while it is still not there', async () => {
+  it('has one button, which loads the page again when it is pressed, with the network still gone', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
     show()
     act(() => { stop = watchNetwork(true, { reload }) })
     await seven()
+    expect(net.up).toBe(false)
     await user.click(screen.getByRole('button', { name: 'Try again' }))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled())
-    expect(screen.getByRole('img', { name: '404' })).toBeInTheDocument()
-    expect(reload).not.toHaveBeenCalled()
-  })
-
-  it('has a button that loads the page again when the network is there', async () => {
-    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
-    show()
-    act(() => { stop = watchNetwork(true, { reload }) })
-    await seven()
-    net.up = true
-    await user.click(screen.getByRole('button', { name: 'Try again' }))
-    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
+    expect(reload).toHaveBeenCalledTimes(1)
   })
 })
