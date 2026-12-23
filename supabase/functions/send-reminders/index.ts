@@ -20,6 +20,13 @@
 // belongs to: set EMAIL_SANDBOX_TO to that address and only it is ever told "email is ready" or sent to (and the addresses at resend.dev
 // that Resend gives for testing); verify a domain, use an address on it, and everyone can be sent to.
 // Notifications need  VAPID_PUBLIC_KEY  and  VAPID_PRIVATE_KEY  (a key pair made once for this server) and optionally  VAPID_SUBJECT.
+//
+// The same run also emails the team the feedback people have sent (the Feedback button saves it in the `feedback` table; this sends each one
+// to the support address once, with the sender's email address as the reply-to). It needs  FEEDBACK_TO  (the support address) and an email key:
+// FEEDBACK_EMAIL_API_KEY if there is one, else EMAIL_API_KEY. The sender is FEEDBACK_EMAIL_FROM if set, else EMAIL_FROM. The shared test sender
+// reaches only the address its Resend account belongs to, so FEEDBACK_EMAIL_API_KEY lets the support inbox have an account of its own. A message
+// the service will not take for now (a key or a sender not allowed yet, busy, down) is left waiting and tried again on the next run; the feedback
+// itself is already saved, and can always be read in the dashboard.
 import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4'
 import webpush from 'npm:web-push@3.6.7'
 
@@ -97,6 +104,75 @@ async function sendEmail(setup: EmailSetup, to: string, title: string, dueIso: s
   } catch {
     return 'retry'
   }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Feedback to the team
+// ---------------------------------------------------------------------------------------------------------------------
+
+interface FeedbackSetup { key: string; from: string; to: string }
+
+const PLAIN_ADDRESS = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/
+const FEEDBACK_BATCH = 20
+
+function feedbackSetup(): FeedbackSetup | null {
+  const to = (Deno.env.get('FEEDBACK_TO') ?? '').trim()
+  const key = Deno.env.get('FEEDBACK_EMAIL_API_KEY') || Deno.env.get('EMAIL_API_KEY')
+  const from = Deno.env.get('FEEDBACK_EMAIL_FROM') || Deno.env.get('EMAIL_FROM')
+  if (!PLAIN_ADDRESS.test(to) || !key || !from) return null
+  return { key, from, to }
+}
+
+/** A key or a sender that is not allowed (yet) is a thing to fix, so the message waits for it; any other refusal is final for that message. */
+const feedbackOutcome = (status: unknown): Outcome => (status === 401 || status === 403 ? 'retry' : byStatus(status))
+
+async function sendFeedbackEmail(setup: FeedbackSetup, f: Json, sender: string): Promise<Outcome> {
+  const url = Deno.env.get('FEEDBACK_EMAIL_API_URL') || Deno.env.get('EMAIL_API_URL') || 'https://api.resend.com/emails'
+  const when = new Date(String(f.created_at)).toUTCString().replace(' GMT', ' UTC')
+  const text = [
+    String(f.message ?? '').trim().slice(0, 2000),
+    '',
+    '--',
+    `From: ${sender || 'an account with no email address'}`,
+    `Page: ${oneLine(f.page, 100) || 'not known'}`,
+    `Sent: ${when}`,
+    ...(sender ? ['', 'Reply to this email to answer them.'] : []),
+  ].join('\n')
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${setup.key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        from: setup.from, to: [setup.to], subject: `Taskflo feedback: ${oneLine(f.message, 70)}`, text,
+        ...(PLAIN_ADDRESS.test(sender) ? { reply_to: [sender] } : {}),
+      }),
+      signal: AbortSignal.timeout(10_000),
+    })
+    return res.ok ? 'ok' : feedbackOutcome(res.status)
+  } catch {
+    return 'retry'
+  }
+}
+
+/**
+ * Sends the feedback that has not been sent yet, oldest first. Each is claimed before it is sent (`emailed_at`, in one statement the
+ * database makes atomic), so two runs at once cannot send it twice. When the service says to wait (a key or a sender not allowed yet, busy,
+ * down) the message is put back and the rest are left for the next run, so a setup that is not finished costs one request a minute.
+ */
+async function deliverFeedback(admin: SupabaseClient, setup: FeedbackSetup) {
+  const out = { feedbackSent: 0, feedbackFailed: 0 }
+  const { data } = await admin.from('feedback').select('id,user_id,message,page,created_at').is('emailed_at', null).order('created_at', { ascending: true }).limit(FEEDBACK_BATCH)
+  for (const f of (data ?? []) as Json[]) {
+    const id = String(f.id)
+    const { data: claimed } = await admin.from('feedback').update({ emailed_at: new Date().toISOString() }).eq('id', id).is('emailed_at', null).select('id').maybeSingle()
+    if (!claimed) continue
+    const { data: found } = await admin.auth.admin.getUserById(String(f.user_id))
+    const outcome = await sendFeedbackEmail(setup, f, found?.user?.email ?? '')
+    if (outcome === 'ok') { out.feedbackSent++; continue }
+    out.feedbackFailed++
+    if (outcome === 'retry') { await admin.from('feedback').update({ emailed_at: null }).eq('id', id); break }
+  }
+  return out
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -243,8 +319,13 @@ Deno.serve(async (req) => {
 
     if (body.op === 'run') {
       if (!service || !token || !same(token, service)) return json({ error: 'Not allowed' }, 403)
-      if (!email && !push) return json({ error: 'Email is not set up' }, 503)
-      return json(await run(createClient(url, service), email, push))
+      const feedback = feedbackSetup()
+      if (!email && !push && !feedback) return json({ error: 'Email is not set up' }, 503)
+      const admin = createClient(url, service)
+      const result: Json = email || push ? await run(admin, email, push) : { sent: 0, failed: 0 }
+      // What is said about feedback is left out until it is set up, so the answer is the same shape it always was.
+      if (feedback) Object.assign(result, await deliverFeedback(admin, feedback))
+      return json(result)
     }
 
     return json({ error: 'Unknown operation' }, 400)

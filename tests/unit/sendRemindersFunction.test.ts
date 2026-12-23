@@ -16,6 +16,7 @@ class Query implements PromiseLike<{ data: unknown; error: unknown }> {
   private patch: Row = {}
   private mode: 'many' | 'maybe' = 'many'
   private max = Infinity
+  private sort: { col: string; up: boolean } | null = null
   constructor(private table: string) {}
   select() { return this }
   update(patch: Row) { this.op = 'update'; this.patch = patch; return this }
@@ -32,9 +33,12 @@ class Query implements PromiseLike<{ data: unknown; error: unknown }> {
   lte(c: string, v: string) { this.filters.push((r) => String(r[c]) <= v); return this }
   gte(c: string, v: string) { this.filters.push((r) => String(r[c]) >= v); return this }
   limit(n: number) { this.max = n; return this }
+  order(col: string, o?: { ascending?: boolean }) { this.sort = { col, up: o?.ascending !== false }; return this }
   maybeSingle() { this.mode = 'maybe'; return this }
   private run() {
-    const hit = (tables[this.table] ??= []).filter((r) => this.filters.every((f) => f(r))).slice(0, this.max)
+    const found = (tables[this.table] ??= []).filter((r) => this.filters.every((f) => f(r)))
+    if (this.sort) { const { col, up } = this.sort; found.sort((a, b) => (String(a[col]) < String(b[col]) ? -1 : 1) * (up ? 1 : -1)) }
+    const hit = found.slice(0, this.max)
     if (this.op === 'update') hit.forEach((r) => Object.assign(r, this.patch))
     if (this.op === 'delete') tables[this.table] = tables[this.table]!.filter((r) => !hit.includes(r))
     const data = hit.map((r) => ({ ...r }))
@@ -68,6 +72,7 @@ let handler: (req: Request) => Promise<Response>
 const env: Record<string, string | undefined> = {}
 const mail = vi.fn()
 let providerOk = true
+let refusedWith = 500
 
 beforeAll(async () => {
   ;(globalThis as unknown as { Deno: unknown }).Deno = {
@@ -82,16 +87,17 @@ beforeEach(() => {
   Object.assign(env, {
     SUPABASE_URL: 'http://db', SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: SERVICE,
     EMAIL_API_KEY: 'email-key', EMAIL_FROM: 'TaskFlow <reminders@example.com>', APP_URL: 'https://app.example.com', EMAIL_API_URL: undefined,
-    EMAIL_SANDBOX_TO: undefined, VAPID_PUBLIC_KEY: undefined, VAPID_PRIVATE_KEY: undefined, VAPID_SUBJECT: undefined,
+    EMAIL_SANDBOX_TO: undefined, FEEDBACK_TO: undefined, FEEDBACK_EMAIL_API_KEY: undefined, FEEDBACK_EMAIL_FROM: undefined, FEEDBACK_EMAIL_API_URL: undefined, VAPID_PUBLIC_KEY: undefined, VAPID_PRIVATE_KEY: undefined, VAPID_SUBJECT: undefined,
   })
   push.send.mockReset().mockResolvedValue({ statusCode: 201 })
   push.setVapid.mockClear()
   for (const k of Object.keys(tables)) delete tables[k]
   mail.mockClear()
   providerOk = true
+  refusedWith = 500
   vi.stubGlobal('fetch', vi.fn(async (url: string, init: { body: string; headers: Record<string, string> }) => {
     mail({ url, headers: init.headers, body: JSON.parse(init.body) })
-    return { ok: providerOk }
+    return { ok: providerOk, status: providerOk ? 200 : refusedWith }
   }))
 })
 afterEach(() => vi.unstubAllGlobals())
@@ -461,5 +467,143 @@ describe('notifications on a computer or phone', () => {
     expect(body.startsWith('Line one line two')).toBe(true)
     expect(body.length).toBeLessThanOrEqual(200)
     expect(body).not.toMatch(/[\r\n]/)
+  })
+})
+
+describe('feedback to the team', () => {
+  const feedback = (over: Row = {}): Row => ({ id: crypto.randomUUID(), user_id: 'u1', message: 'Please add a dark mode', page: '/app/tasks', created_at: ago(2), emailed_at: null, ...over })
+  const sentAt = (id: unknown) => tables.feedback!.find((f) => f.id === id)!.emailed_at
+  beforeEach(() => { env.FEEDBACK_TO = 'team@example.org' })
+
+  it('emails each message to the support address, with the sender as the reply-to, and says how many it sent', async () => {
+    const f = feedback({ message: 'Please add a dark mode\nand a darker one' })
+    tables.feedback = [f]
+    expect((await run()).body).toEqual({ sent: 0, failed: 0, feedbackSent: 1, feedbackFailed: 0 })
+    const [m] = mail.mock.calls[0]!
+    expect(m.url).toBe('https://api.resend.com/emails')
+    expect(m.headers.Authorization).toBe('Bearer email-key')
+    expect(m.body).toMatchObject({ from: 'TaskFlow <reminders@example.com>', to: ['team@example.org'], reply_to: ['ada@example.com'], subject: 'Taskflo feedback: Please add a dark mode and a darker one' })
+    expect(m.body.text).toContain('Please add a dark mode\nand a darker one') // the message as it was written
+    expect(m.body.text).toContain('From: ada@example.com')
+    expect(m.body.text).toContain('Page: /app/tasks')
+    expect(m.body.text).toContain('Sent: ')
+    expect(sentAt(f.id)).not.toBeNull()
+  })
+
+  it('sends each message once: a second run, or two at the same moment, sends nothing more', async () => {
+    tables.feedback = [feedback(), feedback({ message: 'Second' })]
+    await Promise.all([run(), run()])
+    expect(mail).toHaveBeenCalledTimes(2)
+    expect((await run()).body.feedbackSent).toBe(0)
+    expect(mail).toHaveBeenCalledTimes(2)
+  })
+
+  it('sends the oldest first, and no more than twenty in a run', async () => {
+    tables.feedback = Array.from({ length: 25 }, (_, i) => feedback({ message: `m${i}`, created_at: ago(100 - i) }))
+    expect((await run()).body.feedbackSent).toBe(20)
+    expect(mail.mock.calls[0]![0].body.subject).toBe('Taskflo feedback: m0')
+    expect((await run()).body.feedbackSent).toBe(5)
+  })
+
+  it('cannot be tricked by what a person writes: the subject is one line, and the address of the sender is the only reply-to', async () => {
+    tables.feedback = [feedback({ message: 'hello\r\nBcc: someone@else.com\nSubject: nope', page: '/app\nBcc: x@y.com' })]
+    await run()
+    const [m] = mail.mock.calls[0]!
+    expect(m.body.subject).not.toMatch(/[\r\n]/)
+    expect(m.body.to).toEqual(['team@example.org'])
+    expect(m.body.reply_to).toEqual(['ada@example.com'])
+    expect(Object.keys(m.body).sort()).toEqual(['from', 'reply_to', 'subject', 'text', 'to'])
+    expect(m.body.text).toContain('Page: /app Bcc: x@y.com') // the page is one line too
+  })
+
+  it('cuts a long message at the two thousand characters the form allows', async () => {
+    tables.feedback = [feedback({ message: 'x'.repeat(5000) })]
+    await run()
+    expect(mail.mock.calls[0]![0].body.text.split('\n')[0]).toHaveLength(2000)
+  })
+
+  it('says it came from an account with no address, and sets no reply-to, when there is none', async () => {
+    tables.feedback = [feedback({ user_id: 'nobody' })]
+    await run()
+    const [m] = mail.mock.calls[0]!
+    expect(m.body.text).toContain('From: an account with no email address')
+    expect(m.body).not.toHaveProperty('reply_to')
+  })
+
+  it('uses its own email key and sender when they are given, so the support inbox can have an account of its own', async () => {
+    env.FEEDBACK_EMAIL_API_KEY = 'feedback-key'; env.FEEDBACK_EMAIL_FROM = 'Taskflo <onboarding@resend.dev>'
+    tables.feedback = [feedback()]
+    await run()
+    const [m] = mail.mock.calls[0]!
+    expect(m.headers.Authorization).toBe('Bearer feedback-key')
+    expect(m.body.from).toBe('Taskflo <onboarding@resend.dev>')
+  })
+
+  it('does not send reminders by that key: they keep the reminder email key', async () => {
+    env.FEEDBACK_EMAIL_API_KEY = 'feedback-key'
+    tables.reminders = [reminder()]; tables.user_settings = [person('u1', { emailNotify: true })]
+    tables.feedback = [feedback()]
+    await run()
+    const byTo = Object.fromEntries(mail.mock.calls.map(([m]) => [m.body.to[0], m.headers.Authorization]))
+    expect(byTo['ada@example.com']).toBe('Bearer email-key')
+    expect(byTo['team@example.org']).toBe('Bearer feedback-key')
+  })
+
+  it('does nothing about feedback until a support address is set, and answers as it always did', async () => {
+    env.FEEDBACK_TO = undefined
+    tables.feedback = [feedback()]
+    expect((await run()).body).toEqual({ sent: 0, failed: 0 })
+    expect(mail).not.toHaveBeenCalled()
+    expect(sentAt(tables.feedback[0]!.id)).toBeNull()
+  })
+
+  it('does not take something that is not a plain address for the support address', async () => {
+    for (const bad of ['team', 'team@example.org,other@example.org', 'team@example.org?bcc=x@y.com', '<team@example.org>']) {
+      env.FEEDBACK_TO = bad
+      tables.feedback = [feedback()]
+      expect((await run()).body).toEqual({ sent: 0, failed: 0 })
+    }
+    expect(mail).not.toHaveBeenCalled()
+  })
+
+  it('works with feedback alone, with no reminders set up', async () => {
+    env.EMAIL_API_KEY = undefined; env.EMAIL_FROM = undefined
+    env.FEEDBACK_EMAIL_API_KEY = 'feedback-key'; env.FEEDBACK_EMAIL_FROM = 'Taskflo <onboarding@resend.dev>'
+    tables.feedback = [feedback()]
+    expect((await run()).body).toEqual({ sent: 0, failed: 0, feedbackSent: 1, feedbackFailed: 0 })
+  })
+
+  it('leaves a message waiting, and does not hammer the service, when the key or sender is not allowed yet', async () => {
+    providerOk = false; refusedWith = 403
+    const a = feedback({ created_at: ago(3) }), b = feedback({ created_at: ago(2) })
+    tables.feedback = [a, b]
+    expect((await run()).body).toMatchObject({ feedbackSent: 0, feedbackFailed: 1 })
+    expect(mail).toHaveBeenCalledTimes(1) // one try, and the rest wait for the next run
+    expect(sentAt(a.id)).toBeNull()
+    expect(sentAt(b.id)).toBeNull()
+    providerOk = true // once it is fixed, both go out, in order
+    expect((await run()).body.feedbackSent).toBe(2)
+    expect(mail.mock.calls.slice(-2).map(([m]) => m.body.to[0])).toEqual(['team@example.org', 'team@example.org'])
+  })
+
+  it('tries again later when the service is busy or down, and never again when it says the message itself is wrong', async () => {
+    const a = feedback()
+    tables.feedback = [a]
+    providerOk = false; refusedWith = 503
+    await run()
+    expect(sentAt(a.id)).toBeNull() // busy: it waits
+    refusedWith = 422
+    expect((await run()).body.feedbackFailed).toBe(1)
+    expect(sentAt(a.id)).not.toBeNull() // refused for good: not tried again every minute
+    mail.mockClear()
+    await run()
+    expect(mail).not.toHaveBeenCalled()
+  })
+
+  it('keeps going past a message that can never be sent', async () => {
+    providerOk = false; refusedWith = 422
+    tables.feedback = [feedback({ created_at: ago(3) }), feedback({ created_at: ago(2) })]
+    expect((await run()).body.feedbackFailed).toBe(2)
+    expect(mail).toHaveBeenCalledTimes(2)
   })
 })

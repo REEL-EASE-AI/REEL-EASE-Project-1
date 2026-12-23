@@ -51,6 +51,43 @@ export function untilNetwork(): Promise<void> {
   })
 }
 
+const BUILD = /\/assets\/index-[\w-]+\.js/
+const RELOADED_FOR = 'taskflo.reloaded-for-build'
+
+/** The main script of a build ("/assets/index-<hash>.js"): the hash is what changes when there is a new version of the app. */
+export const buildOf = (text: string): string | null => text.match(BUILD)?.[0] ?? null
+
+/**
+ * Whether the site has a newer version than the one this page is running. It asks the network for the page, past the offline worker, and
+ * compares main scripts. It says yes once for each new version: if the reload that follows brings back the same old page (a slow network
+ * that was answered from the kept copy), the page does not reload again and again.
+ */
+export async function hasNewerVersion(): Promise<boolean> {
+  const mine = [...document.scripts].map((s) => buildOf(s.src)).find(Boolean)
+  if (!mine || openedOffline()) return false
+  try {
+    const res = await fetch(`/?taskflo-probe=${Date.now()}`, { cache: 'no-store' })
+    const latest = res.ok ? buildOf(await res.text()) : null
+    if (!latest || latest === mine) return false
+    if (sessionStorage.getItem(RELOADED_FOR) === latest) return false
+    sessionStorage.setItem(RELOADED_FOR, latest)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Loads the page again when a newer version of the app is out: just after it opens, and when the person comes back to it after a minute away. */
+function reloadWhenNewer(): void {
+  const check = () => void hasNewerVersion().then((yes) => { if (yes) window.location.reload() })
+  window.setTimeout(check, 2000)
+  let away = 0
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') away = Date.now()
+    else if (away && Date.now() - away > 60_000) check()
+  })
+}
+
 /**
  * Registers the offline worker, in the built app only (in development it would keep serving old files). Once the page has loaded it tells the
  * worker which of the site's files it used, so they are there for a refresh with no network.
@@ -58,6 +95,7 @@ export function untilNetwork(): Promise<void> {
 export function registerOfflineShell(): void {
   if (!import.meta.env.PROD || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return
   window.addEventListener('load', () => {
+    reloadWhenNewer()
     navigator.serviceWorker.register('/sw.js')
       .then(() => navigator.serviceWorker.ready)
       .then((reg) => {

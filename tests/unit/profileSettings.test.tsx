@@ -70,18 +70,17 @@ const card = (name: string) => within(screen.getByRole('region', { name }))
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 describe('the page', () => {
-  it('is the profile header, one way in to ORA, and three cards: Account settings, Policies and guide, and Notifications', async () => {
+  it('is the profile header, one way in to ORA, and two cards: Account settings and Notifications', async () => {
     await open()
-    expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual(['Personal information', 'Taskflo AI (ORA)', 'Account settings', 'Policies and guide', 'Notifications'])
+    expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual(['Personal information', 'Taskflo AI (ORA)', 'Account settings', 'Notifications'])
     expect(card('Taskflo AI (ORA)').getByRole('link', { name: /ORA settings/ })).toHaveAttribute('href', '/app/settings/ora/voice')
   })
 
-  it('lists the user guide and the policies under Account settings, each a link to read it', async () => {
+  it('has no Policies and guide card: the guide and the policies are in the footer of the public pages', async () => {
     await open()
-    const policies = card('Policies and guide')
-    expect(policies.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['User guideRead', 'Privacy PolicyRead', 'Security PolicyRead', 'Terms of ServiceRead'])
-    const links = policies.getAllByRole('link').map((a) => [a.getAttribute('aria-label'), a.getAttribute('href')])
-    expect(links).toEqual([['Read the User guide', '/guide'], ['Read the Privacy Policy', '/privacy'], ['Read the Security Policy', '/security'], ['Read the Terms of Service', '/terms']])
+    expect(screen.queryByRole('region', { name: 'Policies and guide' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Policies and guide')).not.toBeInTheDocument()
+    for (const to of ['/guide', '/privacy', '/security', '/terms']) expect(document.querySelector(`a[href="${to}"]`)).toBeNull()
   })
 
   it('has nothing of what was taken out: no work numbers, no connections, no preferences, appearance, or privacy and security', async () => {

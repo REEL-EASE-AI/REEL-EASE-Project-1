@@ -6,7 +6,7 @@ import { useId, useRef, useState, type KeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../app/AuthProvider'
 import { cn } from '../../lib/cn'
-import { supportEmail, supportMailto } from '../../lib/support'
+import { supportEmail, supportLink } from '../../lib/support'
 import { CARD, MAIN, glow, reveal } from './styles'
 import { ProductivityArt, RemindersArt, ScheduleArt, SignInArt, TasksArt, UndoArt } from './productArt'
 
@@ -185,7 +185,7 @@ export function Contact() {
         <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
           {to ? (
             <>
-              <a href={supportMailto(to)} className={`${MAIN} h-10 gap-2 px-4 text-[14px]`}><Mail size={15} strokeWidth={1.5} aria-hidden="true" />Email the team</a>
+              <a {...supportLink(to)} className={`${MAIN} h-10 gap-2 px-4 text-[14px]`}><Mail size={15} strokeWidth={1.5} aria-hidden="true" />Email the team</a>
               <span className="text-[14px] text-ink2">{to}</span>
             </>
           ) : (

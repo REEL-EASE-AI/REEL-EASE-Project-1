@@ -1,13 +1,12 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useMatch } from 'react-router-dom'
 import { CalendarDays, ChartNoAxesColumn, LayoutGrid, ListChecks, Settings } from 'lucide-react'
-import { useAuth } from '../../app/AuthProvider'
 import { useStore } from '../../app/DataProvider'
 import { normalisePreferences } from '../../lib/preferences'
 import { Logo } from '../ui/Logo'
-import { Avatar } from '../ui/Avatar'
+import { AccountMenu } from './AccountMenu'
 import { PageUnavailable } from '../../features/notfound/NotFoundPage'
-import { AppHeader, TopBar } from './TopBar'
+import { AppHeader, MobileBell, TopBar } from './TopBar'
 import { cn } from '../../lib/cn'
 import { useLoadingHold } from '../../lib/loading'
 import { ThemeToggle } from '../ui/ThemeToggle'
@@ -27,10 +26,8 @@ const row = (active: boolean) => cn(
 )
 
 function Body() {
-  const { user } = useAuth()
   const { loading, loadError, reload, settings } = useStore()
   const zone = normalisePreferences(settings.preferences).timeZone // pages start afresh when the time zone changes, so none is left on the old one
-  const myName = settings.display_name || user?.email.split('@')[0] || 'You'
   const isDashboard = !!useMatch({ path: '/app', end: true })
   useLoadingHold(loading && !loadError) // the one loading screen stays up while the data comes in
   useReminderNotifier()
@@ -95,8 +92,10 @@ function Body() {
           {/* Mobile header */}
           <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-card/95 px-4 backdrop-blur short:static short:h-12 lg:hidden">
             <Logo size={16} />
-            <div className="flex items-center gap-1">
-              <NavLink to="/app/settings" aria-label="My profile" className="grid h-10 w-10 place-items-center rounded-full"><Avatar name={myName} size={32} src={settings.avatar_url} /></NavLink>
+            {/* The bell, then the same card as on a desktop: who you are, your profile, ORA, theme, time zone and log out. */}
+            <div className="flex items-center gap-2.5">
+              <MobileBell />
+              <AccountMenu />
             </div>
           </header>
 

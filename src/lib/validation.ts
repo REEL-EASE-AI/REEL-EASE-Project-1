@@ -1,5 +1,6 @@
 export const LIST_NAME_MAX = 80
 export const TASK_TEXT_MAX = 500
+export const VENUE_MAX = 200
 
 export interface Checked {
   ok: boolean

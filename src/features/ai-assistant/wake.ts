@@ -47,9 +47,28 @@ export function setWakeOn(userId: string, on: boolean) {
     if (on) localStorage.setItem(keyFor(userId), 'on')
     else localStorage.removeItem(keyFor(userId))
   } catch { /* private mode: it just will not be remembered */ }
+  markWakeAsked(userId) // whoever has chosen, either way, is not asked
   status = 'off' // a fresh start either way; the listener says what happened next
   emit()
 }
+
+// The switch is kept per device and per web address, so a device that has never seen it starts with it off, and the person is asked once,
+// in the dashboard, whether to turn it on. Having been asked (or having chosen in Settings) is kept the same way, and is never undone.
+const askedKey = (userId: string) => `taskflow.wake.asked.${userId}`
+function readWakeAsked(userId: string | undefined): boolean {
+  if (!userId) return true
+  try {
+    return localStorage.getItem(askedKey(userId)) === '1'
+  } catch {
+    return true // nothing can be remembered here, so it must not ask again and again
+  }
+}
+/** The person has been asked once, or has chosen in Settings. */
+export function markWakeAsked(userId: string) {
+  try { localStorage.setItem(askedKey(userId), '1') } catch { /* private mode: it will not ask at all (see readWakeAsked) */ }
+  emit()
+}
+export const useWakeAsked = (userId: string | undefined) => useSyncExternalStore(subscribe, () => readWakeAsked(userId))
 
 /** Whether this person asked for it on this device, and a way to change that. */
 export function useWakeOn(userId: string | undefined) {

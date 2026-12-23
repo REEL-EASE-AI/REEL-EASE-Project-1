@@ -1,5 +1,5 @@
 import type {
-  AiAction, NewScheduleInput, NewTaskInput, Reminder, ScheduleItem, Snapshot, Task, TaskList,
+  AiAction, NewScheduleInput, NewTaskInput, Reminder, ScheduleItem, SchedulePatch, Snapshot, Task, TaskList,
   TaskPatch, User, UserSettings,
 } from '../types'
 import type { AuthService, Backend, DataService } from './types'
@@ -454,6 +454,15 @@ export function demoData(userId: string): DataService {
         const item: ScheduleItem = { id: uid(), task_id: null, source: 'user', ...input }
         s.schedule.push(item)
         return item
+      })
+    },
+    async updateScheduleItem(id, patch: SchedulePatch) {
+      return mutate((s) => {
+        const item = need(s.schedule, id, 'schedule item')
+        const next = { ...item, ...patch }
+        if (new Date(next.ends_at) <= new Date(next.starts_at)) throw new ServiceError('The end time must be after the start')
+        Object.assign(item, patch)
+        return { ...item }
       })
     },
     async deleteScheduleItem(id) {

@@ -115,7 +115,7 @@ export const TOPICS: Topic[] = [
     issues: [
       {
         id: 'name', question: 'Taskflo AI (ORA) does not respond when I say its name',
-        answer: ['Respond when I say ORA is off until you turn it on. It listens only while Taskflo is open in your browser, and it needs a browser with speech recognition, such as Chrome or Edge.', 'Say its name and what you want in one go, or say the name alone and it greets you by your first name. Then it stays with you: keep talking, and it answers out loud, at the volume set under Voice settings, if your browser can speak. You can talk over it: say stop, or say what you want instead. Say thanks, or move the pointer onto its button, to end it; it ends by itself after 50 seconds of quiet.'],
+        answer: ['Respond when I say ORA is off until you turn it on. The first time you open the dashboard on a device, Taskflo asks once whether to turn it on; if you chose Not now, turn it on under Voice & listening. It listens only while Taskflo is open in your browser, and it needs a browser with speech recognition, such as Chrome or Edge.', 'Say its name and what you want in one go, or say the name alone and it greets you by your first name. Then it stays with you: keep talking, and it answers out loud, at the volume set under Voice settings, if your browser can speak. You can talk over it: say stop, or say what you want instead. Say thanks, or move the pointer onto its button, to end it; it ends by itself after 50 seconds of quiet.'],
         link: { label: 'Open Voice & listening', to: `${SETTINGS}/voice` },
       },
       {

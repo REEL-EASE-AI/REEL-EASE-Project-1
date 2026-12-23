@@ -199,7 +199,7 @@ const auth: AuthService = {
 }
 
 const TASK_COLS = 'id,list_id,text,is_completed,completed_at,due_at,priority,created_at'
-const SCHED_COLS = 'id,title,kind,starts_at,ends_at,task_id,source'
+const SCHED_COLS = 'id,title,kind,starts_at,ends_at,task_id,source,venue'
 const REM_COLS = 'id,task_id,title,remind_at,status'
 const SET_COLS = 'display_name,avatar_url,cover_style,username,phone,browser_notifications,day_start,day_end,ora_settings,preferences'
 const ACT_COLS = 'id,kind,summary,payload,status,error,created_at'
@@ -273,6 +273,9 @@ function dataFor(userId: string): DataService {
         await db().from('schedule_items').insert({ source: 'user', ...input, user_id: userId }).select(SCHED_COLS).single(),
         'Could not save the schedule item',
       ) as ScheduleItem
+    },
+    async updateScheduleItem(id, patch) {
+      return ok(await db().from('schedule_items').update(patch).eq('id', id).select(SCHED_COLS).single(), 'Could not update the event') as ScheduleItem
     },
     async deleteScheduleItem(id) {
       const { error } = await db().from('schedule_items').delete().eq('id', id)

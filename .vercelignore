@@ -1,0 +1,10 @@
+# What is never uploaded to Vercel. Secrets stay on this computer: the build gets its settings from the project's environment variables.
+.env
+.env.local
+.env.*.local
+.mcp.json
+.vercel
+node_modules
+dist
+test-results
+*.timestamp-*.mjs

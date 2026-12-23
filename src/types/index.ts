@@ -40,6 +40,8 @@ export interface ScheduleItem {
   ends_at: string
   task_id: string | null
   source: 'user' | 'ai'
+  /** Where it takes place, when the person said. */
+  venue?: string | null
 }
 
 export interface Reminder {
@@ -129,7 +131,11 @@ export interface NewScheduleInput {
   ends_at: string
   task_id?: string | null
   source?: 'user' | 'ai'
+  venue?: string | null
 }
+
+/** What can be changed on an event that is already on the calendar. */
+export type SchedulePatch = Partial<Pick<ScheduleItem, 'title' | 'kind' | 'starts_at' | 'ends_at' | 'venue'>>
 
 export interface Snapshot {
   lists: TaskList[]

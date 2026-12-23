@@ -83,7 +83,10 @@ describe('the Help & Support panel', () => {
     const user = userEvent.setup()
     await user.click(await show())
     const mail = within(panel()).getByRole('link', { name: 'Email support' })
-    expect(mail).toHaveAttribute('href', 'mailto:help@example.org?subject=Taskflo%20support') // a blank message for them to write: nothing about them is added
+    // On a computer it opens Gmail's compose window in a new tab, so it works with no mail app set up: a blank message for them to write, nothing about them added.
+    expect(mail).toHaveAttribute('href', "https://mail.google.com/mail/?view=cm&fs=1&to=help%40example.org&su=Taskflo%20support")
+    expect(mail).toHaveAttribute('target', '_blank')
+    expect(mail).toHaveAttribute('rel', 'noopener noreferrer')
     expect(within(panel()).queryByRole('link', { name: 'Terms of Service' })).not.toBeInTheDocument()
     expect(within(panel()).queryByText(/email the support team at|no support desk yet|most problems clear up/i)).not.toBeInTheDocument() // the bar is all there is under "Still stuck?"
     expect(within(panel()).queryByRole('button', { name: /reload/i })).not.toBeInTheDocument()

@@ -37,13 +37,11 @@ export function SiteHeader() {
 
 /** The foot of the public pages. Only pages that exist: a signed-out visitor who picks one of the app's pages is asked to log in, and then taken to it. */
 export function SiteFooter() {
-  const { user } = useAuth()
-  // On a phone the groups sit in two columns: Product with Account under it, and Company beside them. From the large width they are four columns in a row.
-  // Someone who is signed in has no Account group: it is only the way in (Create account, Log in).
+  // On a phone the two groups sit side by side: Product and Company. From the large width they are in a row beside the logo.
+  // There is no Account group (Create account, Log in): the way in is the bar at the top.
   const columns: Array<{ title: string; place: string; links: Array<[string, string]> }> = [
     { title: 'Product', place: 'col-start-1 row-start-2', links: [['Dashboard', '/app'], ['My Tasks', '/app/tasks'], ['My Schedule', '/app/schedule'], ['Productivity', '/app/productivity'], ['User guide', '/guide']] },
-    ...(user ? [] : [{ title: 'Account', place: 'col-start-1 row-start-3', links: [['Create account', '/register'], ['Log in', '/login']] as Array<[string, string]> }]),
-    { title: 'Company', place: user ? 'col-start-2 row-start-2' : 'col-start-2 row-span-2 row-start-2', links: [['About us', '/about'], ['Our team', '/team'], ['Blog', '/blog'], ['Terms of Service', '/terms'], ['Privacy Policy', '/privacy'], ['Security Policy', '/security']] },
+    { title: 'Company', place: 'col-start-2 row-start-2', links: [['About us', '/about'], ['Our team', '/team'], ['Blog', '/blog'], ['Terms of Service', '/terms'], ['Privacy Policy', '/privacy'], ['Security Policy', '/security']] },
   ]
   return (
     <footer className="border-t border-ink/[0.09]">

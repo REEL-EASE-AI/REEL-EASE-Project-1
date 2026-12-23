@@ -1,44 +1,38 @@
 import { useMemo, useState } from 'react'
-import { ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react'
-import { useAuth } from '../../app/AuthProvider'
+import { MapPin, Plus, Trash2 } from 'lucide-react'
 import { useStore } from '../../app/DataProvider'
 import { Button } from '../../components/ui/Button'
-import { ConfirmDialog } from '../../components/ui/Dialog'
 import { Notice } from '../../components/ui/Notice'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { useAction } from '../../hooks/useAction'
-import { listNameOf } from '../../lib/briefing'
-import { addDays, atTime, atWall, dateText, formatTime, longDate, monthName, monthOf, sameDay, startOfDay, startOfWeek, yearOf } from '../../lib/dates'
+import { addDays, atTime, atWall, dateText, formatTime, longDate, monthName, monthOf, sameDay, yearOf } from '../../lib/dates'
 import { findConflicts } from '../../lib/plan'
 import { cn } from '../../lib/cn'
-import { recordDeleted } from '../tasks/taskHistory'
 import { EventDialog } from './EventDialog'
+import type { ScheduleItem } from '../../types'
 
+/** One thing the person has put in their schedule: an appointment or a time block. Tasks and reminders have their own places. */
 interface Entry {
-  id: string
-  at: string
-  end?: string
-  title: string
-  kind: 'Appointment' | 'Time block' | 'Task due' | 'Reminder'
-  /** Appointments, time blocks and reminders are removed at once. */
-  remove?: () => Promise<void>
-  /** A task due that day is a task: it is deleted for good, so it asks first, like My Tasks does, and goes into the task history. */
-  task?: { id: string; text: string; list: string }
-  conflict?: boolean
+  item: ScheduleItem
+  kind: 'Appointment' | 'Time block'
+  conflict: boolean
 }
 
+const sameMonth = (d: Date, m: { year: number; month: number }) => yearOf(d) === m.year && monthOf(d) === m.month
+
 export function SchedulePage() {
-  const { user } = useAuth()
-  const { schedule, tasks, lists, reminders, deleteScheduleItem, deleteReminder, deleteTask, createScheduleItem } = useStore()
-  const [anchor, setAnchor] = useState(() => startOfDay(new Date()))
+  const { schedule, deleteScheduleItem, updateScheduleItem, createScheduleItem } = useStore()
+  // The month and year that are chosen: every day of it that has something on it is shown, with all of what is on it.
+  const [shown, setShown] = useState(() => { const now = new Date(); return { year: yearOf(now), month: monthOf(now) } })
   const [adding, setAdding] = useState(false)
-  const [asking, setAsking] = useState<Entry | null>(null)
+  const [opened, setOpened] = useState<string | null>(null)
   const del = useAction()
 
   const days = useMemo(() => {
-    const s = startOfWeek(anchor)
-    return Array.from({ length: 7 }, (_, i) => addDays(s, i))
-  }, [anchor])
+    const out: Date[] = []
+    for (let d = atWall(shown.year, shown.month, 1); monthOf(d) === shown.month; d = addDays(d, 1)) out.push(d)
+    return out
+  }, [shown])
 
   const conflictIds = useMemo(() => {
     const ids = new Set<string>()
@@ -49,22 +43,19 @@ export function SchedulePage() {
     return ids
   }, [schedule])
 
-  const entriesFor = (d: Date): Entry[] => {
-    const out: Entry[] = []
-    schedule.filter((s) => sameDay(new Date(s.starts_at), d)).forEach((s) =>
-      out.push({ id: s.id, at: s.starts_at, end: s.ends_at, title: s.title, kind: s.kind === 'block' ? 'Time block' : 'Appointment', remove: () => deleteScheduleItem(s.id), conflict: conflictIds.has(s.id) }))
-    tasks.filter((t) => !t.is_completed && t.due_at && sameDay(new Date(t.due_at), d)).forEach((t) =>
-      out.push({ id: `t-${t.id}`, at: t.due_at!, title: t.text, kind: 'Task due', task: { id: t.id, text: t.text, list: listNameOf(lists, t.list_id) } }))
-    reminders.filter((r) => r.status === 'pending' && sameDay(new Date(r.remind_at), d)).forEach((r) =>
-      out.push({ id: `r-${r.id}`, at: r.remind_at, title: r.title, kind: 'Reminder', remove: () => deleteReminder(r.id) }))
-    return out.sort((a, b) => a.at.localeCompare(b.at))
-  }
+  // Only what the person scheduled: no tasks (they are in My Tasks) and no reminders (they come through the bell).
+  const entriesFor = (d: Date): Entry[] =>
+    schedule
+      .filter((s) => sameDay(new Date(s.starts_at), d))
+      .sort((a, b) => a.starts_at.localeCompare(b.starts_at))
+      .map((s) => ({ item: s, kind: s.kind === 'block' ? 'Time block' : 'Appointment', conflict: conflictIds.has(s.id) }))
 
-  const arrow = 'grid h-9 w-9 place-items-center rounded-control border border-line text-ink2 transition-colors duration-150 ease-calm hover:bg-raised'
   const thisYear = yearOf(new Date())
   const years = Array.from({ length: 16 }, (_, i) => thisYear - 10 + i)
-  const step = 7
   const today = new Date()
+  const first = days[0]
+  const dayCards = days.map((d) => ({ d, entries: entriesFor(d) })).filter((x) => x.entries.length > 0)
+  const open = opened ? schedule.find((s) => s.id === opened) : undefined
 
   return (
     <>
@@ -72,43 +63,43 @@ export function SchedulePage() {
         actions={<Button size="sm" onClick={() => setAdding(true)}><Plus size={14} strokeWidth={1.5} />Add event</Button>} />
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <button aria-label="Previous week" onClick={() => setAnchor(addDays(anchor, -step))} className={arrow}><ChevronLeft size={16} strokeWidth={1.5} /></button>
         <label className="sr-only" htmlFor="sch-month">Month</label>
-        <select id="sch-month" value={monthOf(anchor)} onChange={(e) => setAnchor(atWall(yearOf(anchor), Number(e.target.value), 1))} className="h-9 rounded-control border border-line bg-card px-2 text-[13px] font-semibold">
+        <select id="sch-month" value={shown.month} onChange={(e) => setShown({ ...shown, month: Number(e.target.value) })} className="h-9 rounded-control border border-line bg-card px-2 text-[13px] font-semibold">
           {Array.from({ length: 12 }, (_, m) => <option key={m} value={m}>{monthName(m)}</option>)}
         </select>
         <label className="sr-only" htmlFor="sch-year">Year</label>
-        <select id="sch-year" value={yearOf(anchor)} onChange={(e) => setAnchor(atWall(Number(e.target.value), monthOf(anchor), 1))} className="h-9 rounded-control border border-line bg-card px-2 text-[13px] font-semibold">
-          {(years.includes(yearOf(anchor)) ? years : [...years, yearOf(anchor)].sort()).map((y) => <option key={y} value={y}>{y}</option>)}
+        <select id="sch-year" value={shown.year} onChange={(e) => setShown({ ...shown, year: Number(e.target.value) })} className="h-9 rounded-control border border-line bg-card px-2 text-[13px] font-semibold">
+          {(years.includes(shown.year) ? years : [...years, shown.year].sort()).map((y) => <option key={y} value={y}>{y}</option>)}
         </select>
-        <button aria-label="Next week" onClick={() => setAnchor(addDays(anchor, step))} className={arrow}><ChevronRight size={16} strokeWidth={1.5} /></button>
       </div>
-      {del.error && !asking && <div className="mb-4"><Notice tone="error">{del.error}</Notice></div>}
+      {del.error && <div className="mb-4"><Notice tone="error">{del.error}</Notice></div>}
 
       <div>
+        {dayCards.length === 0 && <p className="rounded-card border border-dashed border-line px-4 py-10 text-center text-ink2">Nothing scheduled in {monthName(shown.month)} {shown.year}.</p>}
         <div className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {/* Only days that have something on them get a card. */}
-          {days.map((d) => ({ d, entries: entriesFor(d) })).filter((x) => x.entries.length > 0).map(({ d, entries }) => {
+          {dayCards.map(({ d, entries }) => {
             const isToday = sameDay(d, today)
             return (
               <section key={d.toISOString()} aria-label={longDate(d)} className="card overflow-hidden">
-                <h2 className={cn('flex items-center justify-between border-b border-line px-4 py-2.5 text-[14px]', isToday && 'bg-accent-soft')}>
+                {/* The day's heading is a very light blue, the same in the light and the dark theme (with dark blue words); today's is a little stronger. */}
+                <h2 className={cn('flex items-center justify-between border-b border-line px-4 py-2.5 text-[14px] text-[#1e3a8a]', isToday ? 'bg-[#d6e4ff]' : 'bg-[#eaf1ff]')}>
                   <span className="font-medium">{dateText(d, { weekday: 'long' })}</span>
-                  <span className="meta">{dateText(d, { month: 'short', day: 'numeric' })}{isToday ? ' · today' : ''}</span>
+                  <span className="meta text-[#3d5a99]">{dateText(d, { month: 'short', day: 'numeric' })}{isToday ? ' · today' : ''}</span>
                 </h2>
                 <ul className="ruled">
-                    {entries.map((e) => (
-                      <li key={e.id} className="flex min-h-14 items-center gap-2 px-4 py-2.5">
-                        <span className="min-w-0 flex-1">
-                          <span className="block break-words text-[14px] font-medium">{e.title}</span>
-                          <span className={cn('meta tnum block', e.conflict && 'text-amber-800')}>{formatTime(e.at)}{e.end ? `–${formatTime(e.end)}` : ''} · {e.kind}{e.conflict ? ' · conflicts with another item' : ''}</span>
-                        </span>
-                        {(e.remove || e.task) && (
-                          <button aria-label={`${e.task ? 'Delete' : 'Remove'} ${e.title}`} onClick={() => { if (e.task) { del.clear(); setAsking(e) } else void del.run(e.remove!) }}
-                            className="grid h-8 w-8 shrink-0 place-items-center rounded-control text-ink3 hover:bg-raised hover:text-danger"><Trash2 size={14} strokeWidth={1.5} /></button>
-                        )}
-                      </li>
-                    ))}
+                  {entries.map(({ item, kind, conflict }) => (
+                    <li key={item.id} className="flex min-h-14 items-center gap-2 px-4 py-2.5">
+                      {/* An appointment or a time block opens its details when it is clicked. */}
+                      <button type="button" onClick={() => { del.clear(); setOpened(item.id) }} className="-mx-2 min-w-0 flex-1 rounded-control px-2 py-1 text-left transition-colors duration-150 ease-calm hover:bg-raised">
+                        <span className="block break-words text-[14px] font-medium">{item.title}</span>
+                        <span className={cn('meta tnum block', conflict && 'text-amber-800')}>{formatTime(item.starts_at)}{item.ends_at ? `–${formatTime(item.ends_at)}` : ''} · {kind}{conflict ? ' · conflicts with another item' : ''}</span>
+                        {item.venue && <span className="meta block break-words"><MapPin size={12} strokeWidth={1.5} className="mr-1 inline-block align-[-1px]" aria-hidden="true" />{item.venue}</span>}
+                      </button>
+                      <button aria-label={`Remove ${item.title}`} onClick={() => void del.run(() => deleteScheduleItem(item.id))}
+                        className="grid h-8 w-8 shrink-0 place-items-center rounded-control text-ink3 hover:bg-raised hover:text-danger"><Trash2 size={14} strokeWidth={1.5} /></button>
+                    </li>
+                  ))}
                 </ul>
               </section>
             )
@@ -116,16 +107,12 @@ export function SchedulePage() {
         </div>
       </div>
 
-      {asking?.task && (
-        <ConfirmDialog title="Delete this task?" confirmLabel="Delete task" busy={del.busy} error={del.error}
-          body={<>“{asking.task.text}” will be removed for good.</>} onClose={() => setAsking(null)}
-          onConfirm={() => void (async () => {
-            const gone = asking.task!
-            const ok = await del.run(async () => { await deleteTask(gone.id); return true })
-            if (ok) { if (user) recordDeleted(user.id, [gone]); setAsking(null) }
-          })()} />
+      {adding && <EventDialog onClose={() => setAdding(false)} onSave={createScheduleItem} defaultStart={atTime(sameMonth(today, shown) ? today : first, 10)} />}
+      {open && (
+        <EventDialog key={open.id} item={open} onClose={() => setOpened(null)}
+          onSave={({ title, kind, starts_at, ends_at, venue }) => updateScheduleItem(open.id, { title, kind, starts_at, ends_at, venue })}
+          onDelete={() => deleteScheduleItem(open.id)} />
       )}
-      {adding && <EventDialog onClose={() => setAdding(false)} onSave={createScheduleItem} defaultStart={atTime(anchor, 10)} />}
     </>
   )
 }

@@ -1,4 +1,5 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthProvider } from '../../src/app/AuthProvider'
@@ -88,14 +89,29 @@ describe('the app’s header on a phone', () => {
   afterEach(() => cleanup())
 
   it('has the logo and the profile picture, and no log-out icon', async () => {
-    expect(await screen.findByRole('link', { name: 'My profile' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Your account' })).toBeInTheDocument()
     await waitFor(() => expect(screen.getByText('a page')).toBeInTheDocument())
     expect(screen.queryByRole('button', { name: 'Log out' })).not.toBeInTheDocument()
     expect(screen.getByRole('img', { name: 'Taskflo' })).toBeInTheDocument()
   })
+  it('opens the same account card as a desktop from the picture: profile, ORA, theme, time zone and log out', async () => {
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Your account' }))
+    const menu = screen.getByRole('menu', { name: 'Your account' })
+    expect(within(menu).getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['My profile', 'ORA', expect.stringMatching(/^TimezoneAuto \(/), 'Log out'])
+    expect(within(menu).getByRole('group', { name: 'Theme' })).toBeInTheDocument()
+    expect(within(menu).getByRole('menuitem', { name: 'My profile' })).toHaveAttribute('href', '/app/settings')
+    // the time zone list opens under its row inside the card on a phone: beside the card there is no room
+    await user.click(within(menu).getByRole('menuitem', { name: /^Timezone/ }))
+    expect(within(menu).getByRole('listbox', { name: 'Timezone' }).parentElement).toHaveClass('mx-1', 'sm:absolute')
+    expect(within(menu).getByRole('listbox', { name: 'Timezone' }).parentElement).not.toHaveClass('absolute')
+    await user.keyboard('{Escape}') // closes the list first
+    await user.keyboard('{Escape}') // then the card
+    await waitFor(() => expect(screen.queryByRole('menu', { name: 'Your account' })).not.toBeInTheDocument())
+  })
   it('gives the bars less height on a phone held on its side, and keeps the tab bar to four tabs', async () => {
-    await screen.findByRole('link', { name: 'My profile' })
-    const header = screen.getByRole('link', { name: 'My profile' }).closest('header')!
+    await screen.findByRole('button', { name: 'Your account' })
+    const header = screen.getByRole('button', { name: 'Your account' }).closest('header')!
     expect(header).toHaveClass('short:static', 'short:h-12')
     const tabs = screen.getAllByRole('navigation', { name: 'Main' }).at(-1)!
     const links = tabs.querySelectorAll('a')

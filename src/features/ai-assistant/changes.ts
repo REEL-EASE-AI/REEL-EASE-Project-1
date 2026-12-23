@@ -109,7 +109,7 @@ export async function undoChange(data: DataService, before: Snapshot, after: Sna
     await attempt(async () => {
       if (relink) await data.deleteScheduleItem(s.id)
       await data.createScheduleItem({
-        title: s.title, kind: s.kind, starts_at: s.starts_at, ends_at: s.ends_at, source: s.source,
+        title: s.title, kind: s.kind, starts_at: s.starts_at, ends_at: s.ends_at, source: s.source, venue: s.venue ?? null,
         task_id: s.task_id ? taskMap.get(s.task_id) ?? s.task_id : null,
       })
     })

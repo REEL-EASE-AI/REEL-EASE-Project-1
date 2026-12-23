@@ -1,26 +1,40 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useStore } from '../../app/DataProvider'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { ListBar } from '../lists/ListBar'
-import { TaskForm } from './TaskForm'
+import { ListForm } from '../lists/ListForm'
 import { TaskHistoryButton } from './TaskHistoryButton'
 import { TasksTable } from './TasksTable'
+import { listedUntil } from './doneListing'
 
-/** One table for every task. The list bar filters it; the form adds to any list. */
+/** One table for every task. The box at the top makes a list; the list bar filters the table, and its plus adds a task under the list that is open. */
 export function TasksPage() {
   const { lists, tasks } = useStore()
   const { listId } = useParams()
   const nav = useNavigate()
   const active = lists.find((l) => l.id === listId) ?? null
+  const [tick, setTick] = useState(0) // goes up when a completed task is due to leave the list
 
   const rows = useMemo(() => {
+    const now = Date.now()
     const mine = active ? tasks.filter((t) => t.list_id === active.id) : tasks
     const due = (t: typeof tasks[number]) => (t.due_at ? new Date(t.due_at).getTime() : Infinity)
     const open = mine.filter((t) => !t.is_completed).sort((a, b) => due(a) - due(b))
-    const done = mine.filter((t) => t.is_completed).sort((a, b) => (b.completed_at ?? '').localeCompare(a.completed_at ?? ''))
+    // A task that was ticked off more than an hour ago has left this list (it is in the Task history, under Completed).
+    const done = mine.filter((t) => t.is_completed && listedUntil(t) > now).sort((a, b) => (b.completed_at ?? '').localeCompare(a.completed_at ?? ''))
     return [...open, ...done]
-  }, [tasks, active])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tasks, active, tick])
+
+  // Wake up when the next completed task is due to leave, so it goes while the page is open.
+  useEffect(() => {
+    const now = Date.now()
+    const soonest = Math.min(...tasks.filter((t) => t.is_completed).map(listedUntil).filter((u) => u > now))
+    if (!Number.isFinite(soonest)) return
+    const id = window.setTimeout(() => setTick((n) => n + 1), Math.min(soonest - now + 50, 2_000_000_000))
+    return () => window.clearTimeout(id)
+  }, [tasks, tick])
 
   const openCount = rows.filter((t) => !t.is_completed).length
   const sub = active
@@ -31,12 +45,12 @@ export function TasksPage() {
     <>
       <PageHeader title="My Tasks" sub={sub} actions={<TaskHistoryButton />} />
       <section aria-label={active ? `Tasks in ${active.name}` : 'All tasks'} className="card overflow-hidden">
-        {lists.length > 0 && <TaskForm key={active?.id ?? 'all'} defaultListId={active?.id ?? lists[0].id} />}
-        <ListBar active={active} onCreated={(l) => nav(`/app/tasks/${l.id}`)} onDeleted={() => nav('/app/tasks')} />
+        <ListForm onCreated={(l) => nav(`/app/tasks/${l.id}`)} />
+        <ListBar active={active} onDeleted={() => nav('/app/tasks')} />
         {lists.length === 0 ? (
-          <p className="px-4 py-12 text-center text-ink2">Create a list with New list above, then add tasks to it.</p>
+          <p className="px-4 py-12 text-center text-ink2">Add a list in the box above, then add tasks to it.</p>
         ) : rows.length === 0 ? (
-          <p className="px-4 py-12 text-center text-ink2">No tasks yet. Add the first one above.</p>
+          <p className="px-4 py-12 text-center text-ink2">{tasks.some((t) => !active || t.list_id === active.id) ? 'Nothing left to do. Use the three dots beside the lists to add a task.' : 'No tasks yet. Use the three dots beside the lists to add the first one.'}</p>
         ) : (
           <TasksTable tasks={rows} />
         )}

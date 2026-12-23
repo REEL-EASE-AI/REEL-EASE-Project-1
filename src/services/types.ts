@@ -1,5 +1,5 @@
 import type {
-  AiAction, ChatMessage, NewScheduleInput, NewTaskInput, Reminder, ScheduleItem, Snapshot,
+  AiAction, ChatMessage, NewScheduleInput, NewTaskInput, Reminder, ScheduleItem, SchedulePatch, Snapshot,
   Task, TaskList, TaskPatch, User, UserSettings,
 } from '../types'
 import type { UiAction } from '../../supabase/functions/_shared/brain'
@@ -79,6 +79,7 @@ export interface DataService {
   updateTask(id: string, patch: TaskPatch): Promise<Task>
   deleteTask(id: string): Promise<void>
   createScheduleItem(input: NewScheduleInput): Promise<ScheduleItem>
+  updateScheduleItem(id: string, patch: SchedulePatch): Promise<ScheduleItem>
   deleteScheduleItem(id: string): Promise<void>
   createReminder(input: { title: string; remind_at: string; task_id?: string | null }): Promise<Reminder>
   updateReminder(id: string, patch: Partial<Pick<Reminder, 'remind_at' | 'status' | 'title'>>): Promise<Reminder>

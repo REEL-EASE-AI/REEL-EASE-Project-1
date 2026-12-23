@@ -1,9 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react'
-import { Button } from '../../components/ui/Button'
-import { Dialog } from '../../components/ui/Dialog'
-import { Notice } from '../../components/ui/Notice'
-import { useAction } from '../../hooks/useAction'
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { EventDialog } from '../schedule/EventDialog'
 import { useStore } from '../../app/DataProvider'
 import { addDays, atTime, atWall, dateText, dayOfMonth, formatTime, monthName, monthOf, nextFullHour, sameDay, startOfDay, yearOf } from '../../lib/dates'
@@ -15,7 +11,7 @@ const BAR_H = 40
 const GAP = 8
 const INSET = 6 // keeps a bar fully inside its own day column
 
-interface Bar { id: string; title: string; day: number; row: number; start: string; kind: 'appointment' | 'block' }
+interface Bar { id: string; title: string; day: number; row: number; start: string; kind: 'appointment' | 'block'; venue?: string | null }
 
 const KIND: Record<Bar['kind'], string> = {
   appointment: 'bg-[#6c4cf0] text-white',
@@ -25,10 +21,9 @@ const LABEL: Record<Bar['kind'], string> = { appointment: 'Appointment', block: 
 
 /** Week view: each day is a column and each event sits inside the column of its own day. */
 export function CalendarTimeline() {
-  const { schedule, createScheduleItem, deleteScheduleItem } = useStore()
+  const { schedule, createScheduleItem, updateScheduleItem, deleteScheduleItem } = useStore()
   const [adding, setAdding] = useState<Date | null>(null)
   const [selected, setSelected] = useState<string | null>(null)
-  const del = useAction()
   const today = startOfDay(new Date())
   const wrap = useRef<HTMLDivElement>(null)
   const [col, setCol] = useState(MIN_COL)
@@ -60,7 +55,7 @@ export function CalendarTimeline() {
       .flatMap((e): Bar[] => {
         const day = Math.round((startOfDay(new Date(e.starts_at)).getTime() - winStart) / 86_400_000)
         if (day < 0 || day >= DAYS) return []
-        return [{ id: e.id, title: e.title, day, row: perDay[day]++, start: e.starts_at, kind: e.kind }]
+        return [{ id: e.id, title: e.title, day, row: perDay[day]++, start: e.starts_at, kind: e.kind, venue: e.venue }]
       })
   }, [schedule, winStart])
 
@@ -74,18 +69,19 @@ export function CalendarTimeline() {
     <section aria-label="Calendar" className="border-t border-line">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 sm:px-6 lg:px-8">
         <h2 className="border-b-2 border-ink py-4 text-[15px] font-semibold">Calendar</h2>
-        <div className="flex flex-wrap items-center gap-2 py-2">
-          <button aria-label="Previous week" onClick={() => setFirst(addDays(first, -7))} className="grid h-9 w-9 place-items-center rounded-control border border-line text-ink2 transition-colors duration-150 ease-calm hover:bg-raised"><ChevronLeft size={16} strokeWidth={1.5} /></button>
+        {/* On a phone the controls fill one line of their own under the title: Add event is only its picture there, so the month and the year have room to be read. */}
+        <div className="flex w-full items-center gap-1.5 py-2 sm:w-auto sm:flex-wrap sm:gap-2">
+          <button aria-label="Previous week" onClick={() => setFirst(addDays(first, -7))} className="grid h-9 w-9 shrink-0 place-items-center rounded-control border border-line text-ink2 transition-colors duration-150 ease-calm hover:bg-raised"><ChevronLeft size={16} strokeWidth={1.5} /></button>
           <label className="sr-only" htmlFor="cal-month">Month</label>
-          <select id="cal-month" value={monthOf(mid)} onChange={(e) => jump(yearOf(mid), Number(e.target.value))} className="h-9 rounded-control border border-line bg-card px-2 text-[13px] font-semibold">
+          <select id="cal-month" value={monthOf(mid)} onChange={(e) => jump(yearOf(mid), Number(e.target.value))} className="h-9 min-w-0 flex-1 rounded-control border border-line bg-card px-2 text-[13px] font-semibold">
             {Array.from({ length: 12 }, (_, m) => <option key={m} value={m}>{monthName(m)}</option>)}
           </select>
           <label className="sr-only" htmlFor="cal-year">Year</label>
-          <select id="cal-year" value={yearOf(mid)} onChange={(e) => jump(Number(e.target.value), monthOf(mid))} className="h-9 rounded-control border border-line bg-card px-2 text-[13px] font-semibold">
+          <select id="cal-year" value={yearOf(mid)} onChange={(e) => jump(Number(e.target.value), monthOf(mid))} className="h-9 shrink-0 rounded-control border border-line bg-card px-2 text-[13px] font-semibold">
             {(years.includes(yearOf(mid)) ? years : [...years, yearOf(mid)].sort()).map((y) => <option key={y} value={y}>{y}</option>)}
           </select>
-          <button aria-label="Next week" onClick={() => setFirst(addDays(first, 7))} className="grid h-9 w-9 place-items-center rounded-control border border-line text-ink2 transition-colors duration-150 ease-calm hover:bg-raised"><ChevronRight size={16} strokeWidth={1.5} /></button>
-          <button onClick={() => setAdding(nextFullHour())} className="inline-flex h-9 items-center gap-1.5 rounded-control bg-accent px-3 text-[13px] font-semibold text-white transition-colors duration-150 ease-calm hover:bg-accent-hover"><Plus size={14} strokeWidth={1.75} aria-hidden="true" />Add event</button>
+          <button aria-label="Next week" onClick={() => setFirst(addDays(first, 7))} className="grid h-9 w-9 shrink-0 place-items-center rounded-control border border-line text-ink2 transition-colors duration-150 ease-calm hover:bg-raised"><ChevronRight size={16} strokeWidth={1.5} /></button>
+          <button onClick={() => setAdding(nextFullHour())} className="inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-control bg-accent text-[13px] font-semibold text-white transition-colors duration-150 ease-calm hover:bg-accent-hover sm:w-auto sm:px-3"><Plus size={16} strokeWidth={1.75} aria-hidden="true" /><span className="sr-only sm:not-sr-only">Add event</span></button>
         </div>
       </div>
       <div ref={wrap} className="no-scrollbar overflow-x-auto border-t border-line">
@@ -109,7 +105,7 @@ export function CalendarTimeline() {
                 className="absolute bottom-0 top-0 border-l border-line transition-colors duration-150 ease-calm hover:bg-accent/5" style={{ left: i * col, width: col }} />
             ))}
             {bars.map((b) => (
-              <button key={b.id} onClick={() => { setSelected(b.id); del.clear() }} title={`${b.title} · ${LABEL[b.kind]} · ${formatTime(b.start)}`}
+              <button key={b.id} onClick={() => setSelected(b.id)} title={`${b.title} · ${LABEL[b.kind]} · ${formatTime(b.start)}${b.venue ? ` · ${b.venue}` : ''}`}
                 className={cn('absolute flex items-center rounded-control px-3 py-1 text-left text-[13px] leading-[16px] font-semibold shadow-small transition-opacity duration-150 ease-calm hover:opacity-90', KIND[b.kind])}
                 style={{ left: b.day * col + INSET, width: col - INSET * 2, top: GAP + 28 + b.row * (BAR_H + GAP), height: BAR_H }}>
                 <span className="min-w-0"><span className="block truncate">{b.title}</span><span className="tnum block text-[11px] font-normal leading-[14px] opacity-80">{formatTime(b.start)}</span></span>
@@ -123,14 +119,9 @@ export function CalendarTimeline() {
       </div>
       {adding && <EventDialog defaultStart={adding} onClose={() => setAdding(null)} onSave={createScheduleItem} />}
       {chosen && (
-        <Dialog title={chosen.title} onClose={() => setSelected(null)}
-          footer={<><Button variant="secondary" onClick={() => setSelected(null)}>Close</Button>
-            <Button variant="danger" disabled={del.busy} onClick={async () => { const ok = await del.run(async () => { await deleteScheduleItem(chosen.id); return true }); if (ok) setSelected(null) }}><Trash2 size={14} strokeWidth={1.5} aria-hidden="true" />Delete</Button></>}>
-          <p className="text-ink2">{chosen.kind === 'block' ? 'Time block' : 'Appointment'}</p>
-          <p className="mt-1">{dateText(new Date(chosen.starts_at), { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</p>
-          <p className="tnum text-ink2">{formatTime(chosen.starts_at)} to {formatTime(chosen.ends_at)}</p>
-          {del.error && <div className="mt-3"><Notice tone="error">{del.error}</Notice></div>}
-        </Dialog>
+        <EventDialog key={chosen.id} item={chosen} onClose={() => setSelected(null)}
+          onSave={({ title, kind, starts_at, ends_at, venue }) => updateScheduleItem(chosen.id, { title, kind, starts_at, ends_at, venue })}
+          onDelete={() => deleteScheduleItem(chosen.id)} />
       )}
     </section>
   )

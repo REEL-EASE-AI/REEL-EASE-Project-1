@@ -24,7 +24,7 @@ async function show({ signedIn = false } = {}) {
 afterEach(cleanup)
 
 describe('landing page, footer layout', () => {
-  it('puts the link groups in two columns on a phone (Product with Account under it, Company beside them) and in a row from the large width', async () => {
+  it('puts the two link groups side by side on a phone (Product, Company) and in a row from the large width', async () => {
     await show()
     const foot = screen.getByRole('contentinfo')
     const grid = foot.firstElementChild as HTMLElement
@@ -32,13 +32,14 @@ describe('landing page, footer layout', () => {
     expect(grid.className).toMatch(/\blg:grid-cols-\[2fr_1fr_1fr_1fr\]/)
     const place = (name: string) => within(foot).getByRole('navigation', { name }).className
     expect(place('Product')).toMatch(/\bcol-start-1\b.*\brow-start-2\b|\brow-start-2\b.*\bcol-start-1\b/)
-    expect(place('Account')).toMatch(/\bcol-start-1\b/)
-    expect(place('Account')).toMatch(/\brow-start-3\b/)
     expect(place('Company')).toMatch(/\bcol-start-2\b/)
-    expect(place('Company')).toMatch(/\brow-span-2\b/)
-    for (const name of ['Product', 'Account', 'Company']) expect(place(name)).toMatch(/\blg:col-auto\b/) // back in a row from the large width
-    // the order in the page is still Product, Account, Company
-    expect(within(foot).getAllByRole('navigation').map((n) => n.getAttribute('aria-label'))).toEqual(['Product', 'Account', 'Company'])
+    expect(place('Company')).not.toMatch(/\brow-span-2\b/)
+    for (const name of ['Product', 'Company']) expect(place(name)).toMatch(/\blg:col-auto\b/) // back in a row from the large width
+    // no Account group, signed in or not: the way in is the bar at the top
+    expect(within(foot).getAllByRole('navigation').map((n) => n.getAttribute('aria-label'))).toEqual(['Product', 'Company'])
+    expect(within(foot).queryByText('Account')).not.toBeInTheDocument()
+    expect(within(foot).queryByRole('link', { name: 'Create account' })).not.toBeInTheDocument()
+    expect(within(foot).queryByRole('link', { name: 'Log in' })).not.toBeInTheDocument()
   })
 })
 
@@ -109,7 +110,7 @@ describe('landing page, signed in', () => {
     expect(screen.queryByRole('link', { name: 'Create your account' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Log in' })).not.toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'Ask Taskflo AI (ORA)' })).getByRole('link', { name: 'Open your dashboard' })).toHaveAttribute('href', '/app')
-    // the foot has no Account group for someone who is signed in: only Product and Company
+    // the foot has no Account group: only Product and Company
     const foot = within(screen.getByRole('contentinfo'))
     expect(foot.getAllByRole('navigation').map((n) => n.getAttribute('aria-label'))).toEqual(['Product', 'Company'])
     expect(foot.queryByText('Account')).not.toBeInTheDocument()
@@ -317,7 +318,7 @@ describe('landing page', () => {
     await show()
     const foot = within(screen.getByRole('contentinfo'))
     const hrefs = foot.getAllByRole('link').map((a) => a.getAttribute('href'))
-    expect(hrefs).toEqual(['/app', '/app/tasks', '/app/schedule', '/app/productivity', '/guide', '/register', '/login', '/about', '/team', '/blog', '/terms', '/privacy', '/security'])
+    expect(hrefs).toEqual(['/app', '/app/tasks', '/app/schedule', '/app/productivity', '/guide', '/about', '/team', '/blog', '/terms', '/privacy', '/security'])
     expect(document.documentElement).not.toHaveClass('dark') // nothing is forced dark
     await user.click(foot.getByRole('button', { name: 'Dark' }))
     expect(document.documentElement).toHaveClass('dark')
@@ -448,7 +449,7 @@ describe('landing page', () => {
       vi.stubEnv('VITE_SUPPORT_EMAIL', 'team@example.org')
       await show()
       const contact = screen.getByRole('region', { name: 'Contact' })
-      expect(within(contact).getByRole('link', { name: 'Email the team' })).toHaveAttribute('href', 'mailto:team@example.org?subject=Taskflo%20support')
+      expect(within(contact).getByRole('link', { name: 'Email the team' })).toHaveAttribute('href', "https://mail.google.com/mail/?view=cm&fs=1&to=team%40example.org&su=Taskflo%20support")
       expect(contact).toHaveTextContent('team@example.org')
       expect(within(contact).queryByRole('button')).not.toBeInTheDocument()
     })
@@ -458,7 +459,8 @@ describe('landing page', () => {
     await show()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
     expect(screen.queryByText(/subscribe|newsletter|templates|docs/i)).not.toBeInTheDocument()
-    const external = screen.getAllByRole('link').filter((a) => /^https?:/.test(a.getAttribute('href') ?? ''))
+    // The only address outside Taskflo is the one that writes to the team (Gmail's compose window, when a support address is set).
+    const external = screen.getAllByRole('link').filter((a) => /^https?:/.test(a.getAttribute('href') ?? '') && !(a.getAttribute('href') ?? '').startsWith('https://mail.google.com/mail/?view=cm&fs=1&to='))
     expect(external).toEqual([])
   })
 })

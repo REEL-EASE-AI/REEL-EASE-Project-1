@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { AuthProvider } from '../../src/app/AuthProvider'
 import { DataProvider } from '../../src/app/DataProvider'
-import { AppHeader, TopBar } from '../../src/components/layout/TopBar'
+import { AppHeader, MobileBell, TopBar } from '../../src/components/layout/TopBar'
 import { backend } from '../../src/services'
 import { DEMO_EMAIL, DEMO_PASSWORD } from '../../src/services/demoService'
 
@@ -191,13 +191,37 @@ describe('the top bar on a desktop screen', () => {
 })
 
 describe('the top bar on a phone or tablet', () => {
-  it('keeps the wide search and the bell, and has no desktop bar', async () => {
+  it('is a floating, long search with Help in front of it, and has no desktop bar', async () => {
     screenIs(false)
     await show('/app')
     const search = await screen.findByRole('textbox', { name: 'Search tasks and lists' })
     expect(search).toHaveAttribute('placeholder', 'Find your task or list')
-    expect(screen.getAllByRole('button', { name: /^Notifications/ })).toHaveLength(1)
+    expect(search).toHaveClass('w-full', 'h-12', 'shadow-[0_8px_24px_-8px_rgb(var(--ink)/0.28)]') // long, tall and floating (a shadow, no bar behind it)
+    const help = screen.getByRole('button', { name: 'Help' })
+    expect(help.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy() // Help is close to the search, in front of it
+    expect(screen.getAllByRole('button', { name: 'Help' })).toHaveLength(1)
     expect(screen.queryByRole('button', { name: 'Your account' })).not.toBeInTheDocument()
     expect(screen.queryByRole('navigation', { name: 'You are here' })).not.toBeInTheDocument()
+  })
+
+  it('does not hold the bell any more: it is up in the small header, beside the picture', async () => {
+    screenIs(false)
+    await show('/app')
+    await screen.findByRole('textbox', { name: 'Search tasks and lists' })
+    expect(screen.queryByRole('button', { name: /^Notifications/ })).not.toBeInTheDocument()
+    cleanup()
+    localStorage.clear()
+    await backend.auth.login(DEMO_EMAIL, DEMO_PASSWORD)
+    render(<MemoryRouter><AuthProvider><DataProvider><MobileBell /></DataProvider></AuthProvider></MemoryRouter>)
+    expect(await screen.findAllByRole('button', { name: /^Notifications/ })).toHaveLength(1)
+  })
+
+  it('builds the small-header bell on a phone only: a desktop has its bell in the top bar', async () => {
+    screenIs(true)
+    localStorage.clear()
+    await backend.auth.login(DEMO_EMAIL, DEMO_PASSWORD)
+    render(<MemoryRouter><AuthProvider><DataProvider><MobileBell /></DataProvider></AuthProvider></MemoryRouter>)
+    await new Promise((r) => setTimeout(r, 50))
+    expect(screen.queryByRole('button', { name: /^Notifications/ })).not.toBeInTheDocument()
   })
 })

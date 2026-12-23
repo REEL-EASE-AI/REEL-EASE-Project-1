@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { backend } from '../services'
 import type { DataService } from '../services/types'
 import type {
-  NewScheduleInput, NewTaskInput, Reminder, ScheduleItem, Snapshot, Task, TaskList, TaskPatch, UserSettings,
+  NewScheduleInput, NewTaskInput, Reminder, ScheduleItem, SchedulePatch, Snapshot, Task, TaskList, TaskPatch, UserSettings,
 } from '../types'
 import { setTimeZone } from '../lib/dates'
 import { normalisePreferences } from '../lib/preferences'
@@ -27,6 +27,7 @@ interface Store extends Snapshot {
   updateTask(id: string, patch: TaskPatch): Promise<void>
   deleteTask(id: string): Promise<void>
   createScheduleItem(input: NewScheduleInput): Promise<ScheduleItem>
+  updateScheduleItem(id: string, patch: SchedulePatch): Promise<void>
   deleteScheduleItem(id: string): Promise<void>
   createReminder(input: { title: string; remind_at: string; task_id?: string | null }): Promise<Reminder>
   updateReminder(id: string, patch: Partial<Pick<Reminder, 'remind_at' | 'status' | 'title'>>): Promise<void>
@@ -131,6 +132,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
       const i = await s().createScheduleItem(input)
       setSnap((p) => ({ ...p, schedule: [...p.schedule, i].sort((a, b) => a.starts_at.localeCompare(b.starts_at)) }))
       return i
+    },
+    async updateScheduleItem(id, patch) {
+      const i = await s().updateScheduleItem(id, patch)
+      setSnap((p) => ({ ...p, schedule: p.schedule.map((x) => (x.id === id ? i : x)).sort((a, b) => a.starts_at.localeCompare(b.starts_at)) }))
     },
     async deleteScheduleItem(id) {
       await s().deleteScheduleItem(id)

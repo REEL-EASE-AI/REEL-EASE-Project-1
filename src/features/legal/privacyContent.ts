@@ -7,7 +7,7 @@ import type { DocumentContent } from './DocumentPage'
  */
 export const PRIVACY: DocumentContent = {
   title: 'Privacy Policy',
-  updated: '21 December 2026',
+  updated: '23 December 2026',
   subject: 'Taskflo privacy question',
   intro:
     'This Privacy Policy explains what Taskflo keeps about you, why, who else handles it, and what you can do about it. Taskflo is an evaluation prototype built by the ReelEase team for the African Technology Forum (ATF) AI Challenge, so this page is short and specific: it says what the app does today, not what a larger service might promise.',
@@ -33,7 +33,7 @@ export const PRIVACY: DocumentContent = {
               ['Your settings', 'Your day hours, notification switches, other preferences and the settings for Taskflo AI (ORA), such as language, reply style, how long things are kept and the names you added under My words.'],
               ['What Taskflo AI (ORA) keeps', 'Short notes it keeps when you tell it something lasting about yourself, which you can read, delete and switch off. Also a log of the changes it made for you: what changed, when, and whether it worked.'],
               ['Notification details', 'For email reminders, your email address. For browser notifications, an address and keys your browser gave us, so that a reminder can reach that browser. They are removed when you switch browser notifications off or log out on that browser.'],
-              ['Feedback', 'What you write in the Feedback box, the part of the app you were in (never the name of a list or a task) and the time. Only the ReelEase team can read it.'],
+              ['Feedback', 'What you write in the Feedback box, the part of the app you were in (never the name of a list or a task) and the time. It is also emailed to the team’s support inbox, with the email address on your account so the team can reply. Only the ReelEase team can read it.'],
               ['Technical records', 'Our database and hosting providers keep ordinary server logs, such as your IP address, the time and the kind of browser, to run the service, keep it secure and find faults. Taskflo itself adds no advertising or analytics trackers.'],
               ['The robot check', 'When you sign up or log in, Cloudflare Turnstile checks that you are a person. Cloudflare looks at signals from your browser to decide, under its own privacy policy. We receive only whether you passed.'],
             ],
@@ -92,7 +92,7 @@ export const PRIVACY: DocumentContent = {
               ['Supabase', 'Sign-in, the database that stores your records, the server functions behind Taskflo AI (ORA), reminders and account deletion, and the sign-in and password emails. The database is hosted in the European Union (Ireland).'],
               ['Google Gemini and OpenAI', 'Write the replies of Taskflo AI (ORA) from what section 4 lists.'],
               ['Cloudflare', 'Runs the robot check at sign-up and log-in.'],
-              ['Resend', 'Delivers reminder emails to the address on your account. Each carries the reminder’s title and time.'],
+              ['Resend', 'Delivers reminder emails to the address on your account, each with the reminder’s title and time, and sends each piece of feedback to the team’s support inbox.'],
               ['Your browser’s push service', 'Carries browser notifications to your device (Google, Mozilla, Apple or Microsoft, depending on your browser). The message is encrypted, so the service cannot read it.'],
               ['Google and Discord', 'Only if you choose to sign in with them.'],
               ['Hosting providers', 'Host Taskflo’s web pages and server code. They are named in section 10 of the Terms of Service.'],
@@ -111,7 +111,7 @@ export const PRIVACY: DocumentContent = {
             'The notes Taskflo AI (ORA) keeps about you stay until you delete them. Clearing your conversations does not delete them.',
             'Its activity log stays until you delete it, or for the number of days you choose in its settings.',
             'Conversations are kept the way you chose: in the open tab (the default), on this device, or not at all.',
-            'Feedback stays until your account is deleted.',
+            'Feedback stays until your account is deleted. The copy emailed to the team stays in its inbox until the team deletes it.',
             'Text sent to an AI provider is kept by that provider under its own policy.',
           ],
         },

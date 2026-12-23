@@ -73,8 +73,10 @@ export function NotificationsBell() {
 
   const shown = items.slice(0, SHOWN)
 
+  // Below sm the card is placed against the header the bell is in (a sticky header holds it), across the screen, since the bell is beside the picture
+  // and not at the screen's edge.
   return (
-    <div ref={box} className="relative shrink-0">
+    <div ref={box} className="shrink-0 sm:relative">
       <button onClick={() => setOpen((o) => !o)} aria-haspopup="dialog" aria-expanded={open}
         aria-label={count > 0 ? `Notifications, ${count} to look at` : 'Notifications'} className={circle}>
         <Bell size={16} strokeWidth={1.5} />
@@ -87,7 +89,7 @@ export function NotificationsBell() {
 
       {open && (
         <div role="dialog" aria-label="Notifications"
-          className="absolute right-0 top-12 z-40 w-[min(380px,calc(100vw-2rem))] animate-rise overflow-hidden rounded-card border border-line bg-card shadow-float">
+          className="absolute inset-x-4 top-full z-40 mt-2 animate-rise overflow-hidden rounded-card border border-line bg-card shadow-float sm:inset-x-auto sm:right-0 sm:top-12 sm:mt-0 sm:w-[min(380px,calc(100vw-2rem))]">
           <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3.5">
             <h2 className="text-[15px] font-semibold leading-5">Notifications</h2>
             {items.length > 0 && <span className="tnum rounded-full bg-accent px-2 text-[11px] font-semibold leading-5 text-white">{items.length}</span>}

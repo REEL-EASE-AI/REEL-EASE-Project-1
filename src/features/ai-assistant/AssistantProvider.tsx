@@ -6,13 +6,14 @@ import { useStore } from '../../app/DataProvider'
 import { AssistantMark, type Mood } from '../../components/ui/AssistantMark'
 import { useMedia } from '../../hooks/useMedia'
 import { cn } from '../../lib/cn'
+import { Button } from '../../components/ui/Button'
 import { useLookAtPointer } from '../../lib/lookAtPointer'
 import { ChatPanel } from './ChatPanel'
 import { CallRing } from './CallRing'
 import { useCallRing } from './useCallRing'
 import { TWIN } from './twin'
 import { WAKE_NAMES } from '../../lib/wakeWord'
-import { setWakeOn, useWakeOn, useWakeStatus, useWakeWord } from './wake'
+import { markWakeAsked, setWakeOn, useWakeAsked, useWakeOn, useWakeStatus, useWakeWord, wakeSupported } from './wake'
 import { SENSITIVITY_BARS, firstName, spokenLang, useOraAccount, useOraDevice } from '../ora/oraSettings'
 import { playCue, speak, stopSpeaking, useSpeaking, warmVoices } from '../ora/voice'
 import { CONVERSATION_CAP_MS, CONVERSATION_MS, endsConversation, isStopOnly } from './conversation'
@@ -75,6 +76,13 @@ function readSpot(): Spot | null {
   }
 }
 
+
+/** Where the one-time question goes when the button has been moved: above it, or below it when it is near the top, lined up with its right edge. */
+function offerBox(at: { left: number; top: number }) {
+  const width = Math.min(288, window.innerWidth - 40)
+  const left = Math.min(Math.max(at.left + SIZE - width, 12), window.innerWidth - width - 12)
+  return at.top > 200 ? { left, right: 'auto', bottom: window.innerHeight - at.top + 12 } : { left, right: 'auto', top: at.top + SIZE + 12 }
+}
 
 /** Where the chat window goes so it opens next to the button wherever the user has put it. */
 function panelBox(left: number, top: number) {
@@ -200,6 +208,9 @@ function Bubble({ pendingPrompt, clearPrompt, voice, clearVoice }: { pendingProm
   const allowed = device.micAllowed
   const listening = wakeOn && allowed && Boolean(user) && !holding && !isOpen && visible && inApp
   const wakeStatus = useWakeStatus()
+  // A device that has never been asked is asked once, in the dashboard, whether to turn calling by name on (it is off until the person says so).
+  const asked = useWakeAsked(user?.id)
+  const offer = Boolean(user) && !holding && inApp && !store.loading && !wakeOn && allowed && !asked && !isOpen && visible && wakeSupported()
   // While it is speaking the ring does not read the microphone, or the outline would move to ORA's own voice. The microphone itself is
   // not let go of: the person's reply often comes the moment it stops, and it has to be measured against the room as it was, not
   // against their own voice (a fresh microphone takes the first thing it hears for the room, and the outline stops waving).
@@ -383,6 +394,7 @@ function Bubble({ pendingPrompt, clearPrompt, voice, clearVoice }: { pendingProm
 
   // Until the user moves it, the button sits bottom right, above the mobile tab bar.
   const fabPos = 'bottom-[72px] short:bottom-14 lg:bottom-6'
+  const offerPos = 'bottom-[132px] short:bottom-[116px] lg:bottom-[84px]' // above the button, with a gap
   const panelPos = 'roomy:bottom-[140px] lg:bottom-24'
   const at = spot ? spotToPx(spot) : null
   const box = at && wide ? panelBox(at.left, at.top) : null
@@ -443,6 +455,17 @@ function Bubble({ pendingPrompt, clearPrompt, voice, clearVoice }: { pendingProm
           </span>
         )}
       </button>
+      {offer && (
+        <section aria-label="Calling by voice" style={at ? offerBox(at) : undefined}
+          className={cn('fixed z-40 w-[min(288px,calc(100vw-2.5rem))] animate-rise rounded-card border border-line bg-card p-4 shadow-float', !at && cn('right-5 sm:right-6', offerPos))}>
+          <p className="text-[14px] font-medium">Talk to {twin.full} by voice?</p>
+          <p className="mt-1 text-[13px] leading-5 text-ink2">Turn on “Respond when I say {twin.name}” on this device. Your browser will ask to use the microphone.</p>
+          <div className="mt-3 flex gap-2">
+            <Button size="sm" onClick={() => setWakeOn(user.id, true)}>Turn on</Button>
+            <Button size="sm" variant="secondary" onClick={() => markWakeAsked(user.id)}>Not now</Button>
+          </div>
+        </section>
+      )}
       {/* Said aloud to screen readers: the ring is only a picture. */}
       <p role="status" className="sr-only">{called && !isOpen ? `${twin.name} heard you. Press its button to open the chat.` : ''}</p>
     </div>

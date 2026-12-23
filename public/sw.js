@@ -5,11 +5,14 @@
  * It only ever touches this site's own files: the pages, and what they load. Nothing from another address (the account service, the model) and
  * nothing but GET is kept or answered, so no one's data is stored here.
  */
-const SHELL = 'taskflo-shell-1' // the page every address opens: one copy, replaced each time the network gives a newer one
-const FILES = 'taskflo-files-1' // the scripts, styles, fonts and pictures that page loads
+// The numbers go up when a new worker has to throw away what an older one kept (a copy of the app that is too old to be the right one): the
+// first time the new worker starts it clears the caches of the old name, and reloads the pages it has taken over, once, to get the current app.
+const SHELL = 'taskflo-shell-2' // the page every address opens: one copy, replaced each time the network gives a newer one
+const FILES = 'taskflo-files-2' // the scripts, styles, fonts and pictures that page loads
 const SHELL_KEY = '/__taskflo-shell'
 const BUILD_KEY = '/__taskflo-build'
 const WAIT_MS = 4000 // a network that has not answered in this long is treated as no network, for opening a page
+const LATE_MS = 30000 // and one that answers after that, but within this long, still has its page kept for next time
 // Put into the copy of the page when it is served without the network, so the page knows it is waiting for one.
 const FLAG = '<script>window.__taskfloOffline=true</script>'
 
@@ -19,11 +22,17 @@ self.addEventListener('install', (event) => {
 })
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys()
-      .then((names) => Promise.all(names.filter((n) => n !== SHELL && n !== FILES).map((n) => caches.delete(n))))
-      .then(() => self.clients.claim()),
-  )
+  event.waitUntil((async () => {
+    const old = (await caches.keys()).filter((n) => n !== SHELL && n !== FILES)
+    await Promise.all(old.map((n) => caches.delete(n)))
+    await self.clients.claim()
+    // Copies from an older version were just thrown away. A page that is open was loaded from one of them, so it is loaded again, once.
+    if (old.length > 0) {
+      for (const w of await self.clients.matchAll({ type: 'window' })) {
+        try { await w.navigate(w.url) } catch { /* it stays as it is, and the next visit is the current one */ }
+      }
+    }
+  })())
 })
 
 self.addEventListener('fetch', (event) => {
@@ -88,14 +97,19 @@ async function keepShell(res) {
 }
 
 async function openPage(event, request) {
+  const network = fetch(request)
+  network.catch(() => {}) // if it fails after the wait is over, that is not an error of its own
   try {
     const res = await Promise.race([
-      fetch(request),
+      network,
       new Promise((_, no) => setTimeout(() => no(new Error('slow')), WAIT_MS)),
     ])
     event.waitUntil(keepShell(res.clone()).catch(() => {}))
     return res
   } catch {
+    // The network may only be slow: when its answer does come it is kept, so the next time the page opens it is the current one, not this copy.
+    const late = Promise.race([network, new Promise((_, no) => setTimeout(() => no(new Error('gave up')), LATE_MS))])
+    event.waitUntil(late.then((res) => keepShell(res)).catch(() => {}))
     const cache = await caches.open(SHELL)
     const copy = await cache.match(SHELL_KEY)
     if (!copy) return Response.error() // never opened with a network: the browser's own page, as before

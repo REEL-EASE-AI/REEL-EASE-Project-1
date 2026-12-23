@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../app/AuthProvider'
 import { cn } from '../../lib/cn'
-import { supportEmail, supportMailto } from '../../lib/support'
+import { supportEmail, supportLink } from '../../lib/support'
 import { useAssistantUi } from '../ai-assistant/AssistantProvider'
 import { TOPICS } from './content'
 
@@ -90,7 +90,7 @@ export function HelpPanel({ onClose, opener }: { onClose: (restoreFocus: boolean
             <div className="mt-3 flex flex-col items-start gap-2">
               {/* Always there. Until a support address is set it is greyed out and says so, so it is never a button that does nothing. */}
               {support ? (
-                <a href={supportMailto(support)} className={cn(BUTTON, BAR)}><Mail size={14} strokeWidth={1.5} className="mr-1.5" aria-hidden="true" />Email support</a>
+                <a {...supportLink(support)} className={cn(BUTTON, BAR)}><Mail size={14} strokeWidth={1.5} className="mr-1.5" aria-hidden="true" />Email support</a>
               ) : (
                 <button type="button" disabled title="Support email is not set up yet" className={cn(BUTTON, BAR, 'cursor-not-allowed opacity-50 hover:bg-card')}>
                   <Mail size={14} strokeWidth={1.5} className="mr-1.5" aria-hidden="true" />Email support

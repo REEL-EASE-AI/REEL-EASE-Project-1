@@ -1,4 +1,4 @@
-import { supportEmail, supportMailto } from '../../lib/support'
+import { supportEmail, supportLink } from '../../lib/support'
 import { useTitle } from '../blog/useTitle'
 import { SiteFooter, SiteHeader } from '../landing/SiteChrome'
 import { DocumentBody } from './DocumentBody'
@@ -31,7 +31,7 @@ export function DocumentPage({ id, doc }: { id: string; doc: DocumentContent }) 
         <div className="mt-8"><DocumentBody intro={doc.intro} sections={doc.sections} idPrefix={id} /></div>
         {to && (
           <p className="mt-12 border-t border-line pt-6 text-[15px] leading-7 text-ink2">
-            Questions about this page? Write to <a href={supportMailto(to, doc.subject)} className="font-medium text-accent hover:underline">{to}</a>.
+            Questions about this page? Write to <a {...supportLink(to, doc.subject)} className="font-medium text-accent hover:underline">{to}</a>.
           </p>
         )}
       </main>

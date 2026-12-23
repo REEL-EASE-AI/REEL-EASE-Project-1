@@ -62,7 +62,8 @@ test('the pages of the app fit the screen, and a phone has no log-out icon in it
   }
   if (viewport!.width < 1024) {
     await page.goto('/app')
-    await expect(page.getByRole('link', { name: 'My profile' })).toBeVisible()
+    await page.getByRole('button', { name: 'Your account' }).click()
+    await expect(page.getByRole('menuitem', { name: 'My profile' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Log out' })).toHaveCount(0)
   }
 })
@@ -74,7 +75,8 @@ test('a dialog and the chat fit the screen', async ({ page, viewport }) => {
   await demo.click()
   await page.waitForURL(/\/$/)
   await page.goto('/app/tasks')
-  await page.getByRole('button', { name: /New list/ }).first().click()
+  await page.getByRole('button', { name: 'List options' }).click()
+  await page.getByRole('menuitem', { name: 'Add task' }).click()
   const dialog = page.getByRole('dialog').first()
   await expect(dialog).toBeVisible()
   await page.waitForTimeout(700) // it slides in; measured once it has stopped

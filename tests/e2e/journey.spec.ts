@@ -31,12 +31,14 @@ test('visitor is redirected, then registers, creates a list and a task, and keep
   await expect(page).toHaveURL(/\/app$/)
 
   await page.goto('/app/tasks')
-  await page.getByRole('button', { name: 'New list' }).click()
-  await page.getByLabel('List name').fill('Errands')
-  await page.getByRole('button', { name: 'Create list' }).click()
-  await page.getByRole('link', { name: /Errands/ }).click()
-  await page.getByLabel('New task').fill('Post the parcel')
-  await page.getByRole('button', { name: 'Add task' }).click()
+  // The box at the top makes a list (and opens it); the three dots beside the lists add a task under the list that is open.
+  await page.getByLabel('New list').fill('Errands')
+  await page.getByRole('button', { name: 'Add list' }).click()
+  await expect(page.getByRole('link', { name: /Errands/ })).toHaveAttribute('aria-current', 'page')
+  await page.getByRole('button', { name: 'List options' }).click()
+  await page.getByRole('menuitem', { name: 'Add task' }).click()
+  await page.getByRole('dialog', { name: 'New task' }).getByLabel('Task').fill('Post the parcel')
+  await page.getByRole('dialog', { name: 'New task' }).getByRole('button', { name: 'Add task' }).click()
   await expect(page.getByText('Post the parcel')).toBeVisible()
 
   await page.reload()

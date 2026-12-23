@@ -13,6 +13,7 @@ import { useNow } from '../../hooks/useNow'
 import { checkTaskText, TASK_TEXT_MAX } from '../../lib/validation'
 import type { Priority, Task } from '../../types'
 import { recordDeleted } from './taskHistory'
+import { tickedAt } from '../dashboard/todayTasks'
 import { checkReminderTime, pendingReminder, syncTaskReminder } from './taskReminder'
 
 const TH = 'px-3 py-2.5 text-left text-[12px] font-medium text-ink3'
@@ -139,7 +140,11 @@ function TaskTableRow({ task, now }: { task: Task; now: number }) {
     <tr className="group flex items-start border-t border-line px-1 py-1.5 transition-colors duration-150 ease-calm first:border-t-0 hover:bg-raised/40 md:table-row md:p-0">
       <td className="md:w-14 md:px-3 md:py-2 md:align-top">
         <Checkbox checked={task.is_completed} disabled={act.busy} label={task.is_completed ? `Reopen ${task.text}` : `Complete ${task.text}`}
-          onChange={(next) => void act.run(() => updateTask(task.id, { is_completed: next }))} />
+          onChange={(next) => {
+            // The hour a ticked task stays in this list starts at the tick (see doneListing.ts). If saving fails it goes back to how it was.
+            if (next) tickedAt.set(task.id, Date.now()); else tickedAt.delete(task.id)
+            void act.run(async () => { await updateTask(task.id, { is_completed: next }); return true }).then((ok) => { if (!ok) tickedAt.delete(task.id) })
+          }} />
       </td>
       <td className="min-w-0 flex-1 py-1.5 md:px-3 md:py-3 md:align-top">
         <p className={cn('break-words text-[14px] leading-[22px]', task.is_completed && 'text-ink3 line-through decoration-ink3/60')}>{task.text}</p>

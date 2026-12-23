@@ -6,7 +6,7 @@ import type { DocumentContent } from '../legal/DocumentPage'
  */
 export const GUIDE: DocumentContent = {
   title: 'User guide',
-  updated: '21 December 2026',
+  updated: '23 December 2026',
   subject: 'Taskflo question',
   intro:
     'Taskflo is a notebook for your lists, tasks and schedule, with an assistant, Taskflo AI (ORA), that can do the typing for you. This guide goes through each part in the order you will meet it.',
@@ -36,10 +36,10 @@ export const GUIDE: DocumentContent = {
       blocks: [
         {
           list: [
-            'Open My Tasks and pick a list from the bar at the top. Choose New list to make one. Rename and Delete are beside the list you have open.',
+            'Open My Tasks and pick a list from the bar at the top. To make a list, type its name in the Add a list box at the top and press Enter or the + button. The three dots beside the lists open a small menu with Add task, Rename and Delete for the list you have open.',
             'Deleting a list deletes every task in it, and that cannot be undone. Deleting a single task removes only that task.',
-            'Type in the Add a task box and press Enter to put a task in the open list.',
-            'Tick the box beside a task when it is done. Tick it again to reopen it.',
+            'Open the three dots beside the lists and choose Add task to add a task under the list you have open. A box opens for the task, its list, when it is due and a reminder, if you want one.',
+            'Tick the box beside a task when it is done. Tick it again to reopen it. A task you have ticked stays in the list for an hour, then it leaves the list. It is not lost: Task history has it from the moment you ticked it.',
             'Use the pencil on a task to change its words, its due date, its priority (High, Medium, Low or None) or its reminder. A task that is past its date shows in red.',
             'Use the bin on a task to delete it. Taskflo asks first.',
             'Task history shows the tasks you completed and the ones you deleted from this device. You can clear it there.',
@@ -68,9 +68,10 @@ export const GUIDE: DocumentContent = {
       blocks: [
         {
           list: [
-            'My Schedule shows a week. Use the arrows to go to the next or the previous week.',
-            'Choose Add event, give it a title, a day and a time, and choose whether it is an Appointment (something fixed, such as the dentist) or a Time block (time you set aside for work).',
-            'Tasks with a due date show on their day.',
+            'My Schedule shows one month. Choose the month and the year from the two lists and it shows everything in them, day by day.',
+            'Choose Add event, give it a title, a day and a time, and choose whether it is an Appointment (something fixed, such as the dentist) or a Time block (time you set aside for work). You can add the venue too.',
+            'Click an event to open its details. You can change its title, its day and its start and end time, add or change the venue, or delete it there.',
+            'My Schedule shows only your own events, the appointments and time blocks you added. Your tasks stay in My Tasks, and reminders reach you through the bell.',
             'Use the bin beside an event to remove it.',
           ],
         },
@@ -124,7 +125,7 @@ export const GUIDE: DocumentContent = {
       blocks: [
         {
           list: [
-            'The Help button in the top bar lists common problems by topic: Signing in, Tasks and schedule, Asking Taskflo AI (ORA), and Voice and microphone. When a support address has been set, Email support opens a message to the team.',
+            'The Help button in the top bar lists common problems by topic: Signing in, Tasks and schedule, Asking Taskflo AI (ORA), and Voice and microphone. When a support address has been set, Email support opens a new message to the team: in Gmail on a computer, in your mail app on a phone or tablet.',
             'Press / to search and Escape to close a panel or a menu. Everything can be reached with the keyboard.',
             'If your device is set to reduce motion, Taskflo keeps its animations calm.',
           ],

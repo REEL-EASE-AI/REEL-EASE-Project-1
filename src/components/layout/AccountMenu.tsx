@@ -73,8 +73,8 @@ export function AccountMenu({ withLinks = true }: {
         <Avatar name={name} size={36} src={settings.avatar_url} />
       </button>
       {open && (
-        // No overflow clipping here: the time zone list opens out beside the card.
-        <div role="menu" aria-label="Your account" className="absolute right-0 top-12 z-40 w-[16.5rem] animate-rise rounded-card border border-line bg-card shadow-float">
+        // From a tablet up there is no overflow clipping here: the time zone list opens out beside the card. On a phone the card scrolls inside itself (the list opens below its row) so Log out is never under the tab bar.
+        <div role="menu" aria-label="Your account" className="rail-scroll absolute right-0 top-12 z-40 max-h-[calc(100dvh-8rem)] w-[16.5rem] animate-rise overflow-y-auto rounded-card border border-line bg-card shadow-float sm:max-h-none sm:overflow-visible">
           <div className="px-4 py-3">
             <p className="truncate text-[14px] font-semibold" title={who}>{who}</p>
             <p className="truncate text-[13px] text-ink2" title={user?.email}>{user?.email}</p>
@@ -178,7 +178,9 @@ function TimezoneRow() {
     else if (e.key === 'Escape' || e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); closeNow(); row.current?.focus() } // closes the list, not the whole card
   }
 
-  const opened = (key: boolean) => { window.clearTimeout(timer.current); setList(true); if (key) window.setTimeout(() => search.current?.focus(), 0) }
+  // On a phone the list opens below its row, inside the card (beside it there is no room), and is not typed into until it is tapped: the keyboard would cover it.
+  const touch = () => typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
+  const opened = (key: boolean) => { window.clearTimeout(timer.current); setList(true); if (key && !touch()) window.setTimeout(() => search.current?.focus(), 0) }
 
   return (
     <div ref={wrap} className={cn(SECTION, 'relative')} onMouseEnter={openSoon} onMouseLeave={closeSoon}>
@@ -194,7 +196,7 @@ function TimezoneRow() {
       </button>
 
       {list && (
-        <div style={{ top: 4 - fit.lift }} className="absolute right-full z-50 mr-1 w-[17rem] overflow-hidden rounded-card border border-line bg-card shadow-float">
+        <div style={{ top: 4 - fit.lift }} className="mx-1 mb-1 overflow-hidden rounded-card border border-line bg-card sm:absolute sm:right-full sm:z-50 sm:m-0 sm:mr-1 sm:w-[17rem] sm:shadow-float">
           <div className="flex items-center gap-2 border-b border-line px-2.5">
             <Search size={14} strokeWidth={1.5} className="shrink-0 text-ink3" aria-hidden="true" />
             <input ref={search} value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={onSearchKey} placeholder="Search timezone..."

@@ -39,13 +39,15 @@ describe('the Feedback button', () => {
     expect(button).toHaveTextContent('Feedback')
   })
 
-  it('is a small icon in front of the search on a phone, where there is no room for the word', async () => {
+  it('is not in the phone header: there Help sits in front of the search, and the desktop bar keeps Feedback', async () => {
     await show('/app', { desktop: false })
-    const button = await screen.findByRole('button', { name: 'Feedback' })
-    expect(button).toHaveTextContent('')
-    const search = screen.getByRole('textbox', { name: 'Search tasks and lists' })
-    expect(button.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(screen.getAllByRole('button', { name: 'Feedback' })).toHaveLength(1) // one, not a hidden second set
+    const search = await screen.findByRole('textbox', { name: 'Search tasks and lists' })
+    expect(screen.queryByRole('button', { name: 'Feedback' })).not.toBeInTheDocument()
+    const help = screen.getByRole('button', { name: 'Help' })
+    expect(help.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    cleanup()
+    await show('/app')
+    expect(await screen.findAllByRole('button', { name: 'Feedback' })).toHaveLength(1) // one, not a hidden second set
   })
 
   it('opens a form, which cannot be sent empty or blank', async () => {

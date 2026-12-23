@@ -1,22 +1,31 @@
 import { useState, type FormEvent } from 'react'
+import { Trash2 } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
 import { Dialog } from '../../components/ui/Dialog'
 import { Field } from '../../components/ui/Field'
 import { Notice } from '../../components/ui/Notice'
 import { useAction } from '../../hooks/useAction'
 import { fromLocalInput, toLocalInput } from '../../lib/dates'
-import type { NewScheduleInput } from '../../types'
+import { VENUE_MAX } from '../../lib/validation'
+import type { NewScheduleInput, ScheduleItem } from '../../types'
 
-/** Add an event to the calendar. Nothing appears on the calendar unless the user adds it. */
-export function EventDialog({ defaultStart, onClose, onSave }: {
-  defaultStart: Date
+/**
+ * An event on the calendar. With no `item` it adds one (nothing appears on the calendar unless the user adds it); with an `item` it is that
+ * event's details: the title, the kind, the day and the times, and where it is, all of them open to change, and the event can be removed.
+ */
+export function EventDialog({ item, defaultStart, onClose, onSave, onDelete }: {
+  item?: ScheduleItem
+  defaultStart?: Date
   onClose: () => void
   onSave: (i: NewScheduleInput) => Promise<unknown>
+  onDelete?: () => Promise<unknown>
 }) {
-  const [title, setTitle] = useState('')
-  const [kind, setKind] = useState<'appointment' | 'block'>('appointment')
-  const [start, setStart] = useState(toLocalInput(defaultStart.toISOString()))
-  const [end, setEnd] = useState(toLocalInput(new Date(defaultStart.getTime() + 3_600_000).toISOString()))
+  const first = defaultStart ?? new Date()
+  const [title, setTitle] = useState(item?.title ?? '')
+  const [kind, setKind] = useState<'appointment' | 'block'>(item?.kind ?? 'appointment')
+  const [start, setStart] = useState(toLocalInput(item?.starts_at ?? first.toISOString()))
+  const [end, setEnd] = useState(toLocalInput(item?.ends_at ?? new Date(first.getTime() + 3_600_000).toISOString()))
+  const [venue, setVenue] = useState(item?.venue ?? '')
   const [err, setErr] = useState<string | null>(null)
   const act = useAction()
 
@@ -34,17 +43,31 @@ export function EventDialog({ defaultStart, onClose, onSave }: {
     if (!title.trim()) return setErr('Enter a title')
     if (!s || !en) return setErr('Choose a start and end time')
     if (new Date(en) <= new Date(s)) return setErr('The end time must be after the start')
+    if (venue.trim().length > VENUE_MAX) return setErr(`The venue can be up to ${VENUE_MAX} characters`)
     setErr(null)
-    const ok = await act.run(async () => { await onSave({ title: title.trim(), kind, starts_at: s, ends_at: en, source: 'user' }); return true })
+    const ok = await act.run(async () => {
+      await onSave({ title: title.trim(), kind, starts_at: s, ends_at: en, venue: venue.trim() || null, ...(item ? {} : { source: 'user' as const }) })
+      return true
+    })
+    if (ok) onClose()
+  }
+
+  const remove = async () => {
+    const ok = await act.run(async () => { await onDelete!(); return true })
     if (ok) onClose()
   }
 
   return (
     <form onSubmit={submit} noValidate>
-      <Dialog title="Add event" onClose={onClose}
-        footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" disabled={act.busy}>Add event</Button></>}>
+      <Dialog title={item ? 'Event details' : 'Add event'} onClose={onClose}
+        footer={<>
+          {item && onDelete && <Button variant="danger" className="mr-auto" disabled={act.busy} onClick={() => void remove()}><Trash2 size={14} strokeWidth={1.5} aria-hidden="true" />Delete</Button>}
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button type="submit" disabled={act.busy}>{item ? 'Save changes' : 'Add event'}</Button>
+        </>}>
         <div className="space-y-3">
-          <Field label="Title" data-autofocus value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder="Dentist" />
+          {/* Adding puts the cursor in the title. Opening an event that is there already does not, so a phone's keyboard does not jump up. */}
+          <Field label="Title" data-autofocus={item ? undefined : true} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder="Dentist" />
           <div>
             <label htmlFor="ev-kind" className="label block">Type</label>
             <select id="ev-kind" value={kind} onChange={(e) => setKind(e.target.value as 'appointment' | 'block')}
@@ -57,6 +80,7 @@ export function EventDialog({ defaultStart, onClose, onSave }: {
             <Field label="Starts" type="datetime-local" value={start} onChange={(e) => changeStart(e.target.value)} />
             <Field label="Ends" type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />
           </div>
+          <Field label="Venue" value={venue} onChange={(e) => setVenue(e.target.value)} maxLength={VENUE_MAX + 50} placeholder="Where is it? (optional)" />
           {(err || act.error) && <Notice tone="error">{err ?? act.error}</Notice>}
         </div>
       </Dialog>
