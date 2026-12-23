@@ -59,7 +59,7 @@ describe('Our team', () => {
     expect(row.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(TEAM.map((m) => m.name))
     // all five cards are people, each with their own picture and nothing said about them that they have not said
     const cards = row.getAllByRole('listitem')
-    for (const [at, who, role, file] of [[0, 'Enebeli Daniel <Mandani>', 'Web Developer', /daniel/], [1, 'Andrew Chemirmir', 'Front End Developer', /andrew/], [2, 'Sandra', 'Team Lead', /sandra/], [3, 'Ephraim Uzoma', 'Backend Developer', /ephraim/], [4, 'Ayinde Lawal', 'Web Developer', /ayinde/]] as const) {
+    for (const [at, who, role, file] of [[0, 'Enebeli Daniel <Mandani>', 'Team Frontend Dev', /daniel/], [1, 'Andrew Chemirmir', 'Team Frontend Dev', /andrew/], [2, 'Sandra', 'Team Lead', /sandra/], [3, 'Ephraim Uzoma', 'Team Backend Dev', /ephraim/], [4, 'Ayinde Lawal', 'Team Backend Dev', /ayinde/]] as const) {
       const card = within(cards[at]!)
       expect(card.getByRole('heading', { level: 2, name: who })).toBeInTheDocument()
       expect(card.getByText(role)).toBeInTheDocument()
@@ -114,6 +114,13 @@ describe('Our team', () => {
     expect(css).toMatch(/\.team-card:hover \.team-sheen \{ opacity: 1; \}/)
     // and none at all on a phone: on a touch screen, or a narrow one
     expect(css).toMatch(/@media \(hover: none\), \(max-width: 767px\) \{\s*\.team-sheen \{ display: none; \}\s*\}/)
+  })
+
+  it('sways each card at its own pace, a second quicker than before, so the row never moves as one', async () => {
+    await show()
+    const swings = Array.from(document.querySelectorAll<HTMLElement>('.team-slot')).map((el) => el.style.getPropertyValue('--dur'))
+    expect(swings).toEqual(['5.8s', '6.6s', '5.2s', '7.2s', '6.1s'])
+    expect(new Set(swings).size).toBe(swings.length)
   })
 
   it('keeps still for anyone who asked their system for less motion, and has no card that turns over', async () => {

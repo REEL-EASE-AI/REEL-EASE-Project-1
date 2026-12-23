@@ -1,4 +1,6 @@
-import { MARK_COLS, MARK_EYE_DOTS, MARK_FRAME_DOTS, MARK_PITCH, MARK_ROWS, markDotsPath } from './AssistantMark'
+import { useRef } from 'react'
+import { useLookAtPointer } from '../../lib/lookAtPointer'
+import { MARK_COLS, MARK_FRAME_DOTS, MARK_PITCH, MARK_ROWS, MarkFace, markDotsPath } from './AssistantMark'
 
 /**
  * The 4 of 404, drawn on the same grid, and with the same round dots, as the assistant's mark. Each '#' is one dot.
@@ -34,21 +36,24 @@ const COLS = LAST_AT + FOUR_W
 export const FOUR_DOT_COUNT = cells(FOUR, 0).length
 const FOUR_PATH = markDotsPath(cells(FOUR, 0))
 const ZERO_FRAME = markDotsPath(MARK_FRAME_DOTS)
-const ZERO_EYES = markDotsPath(MARK_EYE_DOTS)
 const at = (col: number) => `translate(${+(col * MARK_PITCH).toFixed(2)} ${+FOUR_DOWN.toFixed(2)}) scale(${SMALL_FOUR})`
 
 /**
- * 404, in dots. The 4s are smaller than the 0 (SMALL_FOUR) and level with its middle. The 0 is the assistant's mark, with its eyes blinking (see .mark-eyes in index.css; still when the person has asked for less motion).
+ * 404, in dots. The 4s are smaller than the 0 (SMALL_FOUR) and level with its middle. The 0 is the assistant's mark: its two bars blink (see .mark-eyes in index.css; still when the person has asked for less motion),
+ * and when a mouse comes within four inches the bars turn into round eyes that follow it, the same as on the assistant's button (useLookAtPointer, MarkFace).
+ * The 0 is not petted, though: the happy face and the nuzzle are for the button only.
  * White in the dark theme and the brand blue in the light theme.
  */
 export function NotFoundArt({ className = '' }: { className?: string }) {
+  const frame = useRef<SVGPathElement>(null)
+  const look = useLookAtPointer(frame)
   return (
     <svg role="img" aria-label="404" viewBox={`0 0 ${+(COLS * MARK_PITCH).toFixed(2)} ${ROWS * MARK_PITCH}`} fill="currentColor" focusable="false"
       className={`block h-auto w-[min(100%,26.2rem)] text-accent dark:text-white ${className}`}>
       <path data-glyph="4" transform={at(0)} d={FOUR_PATH} />
       <g transform={`translate(${+(ZERO_AT * MARK_PITCH).toFixed(2)} 0)`}>
-        <path data-glyph="0" d={ZERO_FRAME} />
-        <path data-glyph="0-eyes" className="mark-eyes" d={ZERO_EYES} />
+        <path ref={frame} data-glyph="0" d={ZERO_FRAME} />
+        <MarkFace mood={look ? 'watching' : 'idle'} look={look ?? undefined} idleClassName="mark-eyes" />
       </g>
       <path data-glyph="4" transform={at(LAST_AT)} d={FOUR_PATH} />
     </svg>

@@ -66,6 +66,29 @@ const EYE_R = 88
 
 const fade = (on: boolean): CSSProperties => ({ opacity: on ? 1 : 0, transition: 'opacity 140ms ease-out' })
 
+/**
+ * The face inside the mark's frame, on the mark's own grid: the two bars, the happy ^ ^, or the two round eyes that look towards `look` (each from -1 to 1).
+ * The one that matches `mood` fades in and the others fade out. `idleClassName` is for the bars alone, for whoever wants them to do something while the face is idle (the 0 of the 404 blinks them).
+ */
+export function MarkFace({ mood, look = { x: 0, y: 0 }, idleClassName }: { mood: Mood; look?: { x: number; y: number }; idleClassName?: string }) {
+  const eye: CSSProperties = {
+    transformBox: 'fill-box',
+    transformOrigin: 'center',
+    transform: `scale(${mood === 'watching' ? 1 : 0.4})`,
+    transition: 'transform 160ms ease-out',
+  }
+  return (
+    <>
+      <path data-face="idle" className={idleClassName} d={BARS_PATH} style={fade(mood === 'idle')} />
+      <path data-face="happy" d={HAPPY_PATH} style={fade(mood === 'happy')} />
+      <g data-face="watching" style={{ ...fade(mood === 'watching'), transform: `translate(${look.x * LOOK_X}px, ${look.y * LOOK_Y}px)`, transition: 'opacity 140ms ease-out, transform 110ms ease-out' }}>
+        <circle cy={500} r={EYE_R} cx={350} style={eye} />
+        <circle cy={500} r={EYE_R} cx={750} style={eye} />
+      </g>
+    </>
+  )
+}
+
 export function AssistantMark({
   size = 40,
   mood = 'idle',
@@ -77,21 +100,10 @@ export function AssistantMark({
   /** Direction to look in, each from -1 to 1. Only used while `mood` is watching. */
   look?: { x: number; y: number }
 } & Omit<SVGProps<SVGSVGElement>, 'width' | 'height'>) {
-  const eye: CSSProperties = {
-    transformBox: 'fill-box',
-    transformOrigin: 'center',
-    transform: `scale(${mood === 'watching' ? 1 : 0.4})`,
-    transition: 'transform 160ms ease-out',
-  }
   return (
     <svg viewBox={`0 0 ${COLS * PITCH} ${ROWS * PITCH}`} width={size} height={(size * ROWS) / COLS} fill="currentColor" aria-hidden="true" focusable="false" data-mood={mood} {...rest}>
       <path d={FRAME_PATH} />
-      <path d={BARS_PATH} style={fade(mood === 'idle')} />
-      <path d={HAPPY_PATH} style={fade(mood === 'happy')} />
-      <g style={{ ...fade(mood === 'watching'), transform: `translate(${look.x * LOOK_X}px, ${look.y * LOOK_Y}px)`, transition: 'opacity 140ms ease-out, transform 110ms ease-out' }}>
-        <circle cy={500} r={EYE_R} cx={350} style={eye} />
-        <circle cy={500} r={EYE_R} cx={750} style={eye} />
-      </g>
+      <MarkFace mood={mood} look={look} />
     </svg>
   )
 }

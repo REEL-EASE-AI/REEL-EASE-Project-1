@@ -6,6 +6,7 @@ import { useStore } from '../../app/DataProvider'
 import { AssistantMark, type Mood } from '../../components/ui/AssistantMark'
 import { useMedia } from '../../hooks/useMedia'
 import { cn } from '../../lib/cn'
+import { useLookAtPointer } from '../../lib/lookAtPointer'
 import { ChatPanel } from './ChatPanel'
 import { CallRing } from './CallRing'
 import { useCallRing } from './useCallRing'
@@ -468,51 +469,12 @@ function usePageVisible(): boolean {
   )
 }
 
-/** Distance, in CSS pixels, at which the face starts to notice the pointer: 4 CSS inches. */
-const NOTICE_PX = 4 * 96
-
 /**
  * The assistant's face on the floating button. Within about four inches of the button its eyes turn round and
- * follow the mouse; while the button is hovered or focused it looks happy, as if being petted.
+ * follow the mouse (see useLookAtPointer, which the 404 picture's 0 uses too); while the button is hovered or focused it looks happy, as if being petted.
  */
 function FabFace({ target, petted }: { target: RefObject<HTMLElement>; petted: boolean }) {
-  const [look, setLook] = useState<{ x: number; y: number } | null>(null)
-
-  useEffect(() => {
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
-    let frame = 0
-    let last: PointerEvent | null = null
-
-    const update = () => {
-      frame = 0
-      const el = target.current
-      if (!last || !el) return
-      const r = el.getBoundingClientRect()
-      const dx = last.clientX - (r.left + r.width / 2)
-      const dy = last.clientY - (r.top + r.height / 2)
-      const dist = Math.hypot(dx, dy)
-      if (dist - r.width / 2 > NOTICE_PX) return setLook((p) => (p === null ? p : null))
-      // Full turn once the pointer is a little way off; ease towards the middle as it gets close.
-      const k = dist === 0 ? 0 : Math.min(1, dist / 60) / dist
-      const next = { x: Math.round(dx * k * 20) / 20, y: Math.round(dy * k * 20) / 20 }
-      setLook((p) => (p && p.x === next.x && p.y === next.y ? p : next))
-    }
-    const onMove = (e: PointerEvent) => {
-      if (e.pointerType !== 'mouse' || reduce.matches) return
-      last = e
-      if (!frame) frame = requestAnimationFrame(update)
-    }
-    const onLeave = () => { last = null; setLook(null) }
-
-    window.addEventListener('pointermove', onMove, { passive: true })
-    document.documentElement.addEventListener('mouseleave', onLeave)
-    return () => {
-      window.removeEventListener('pointermove', onMove)
-      document.documentElement.removeEventListener('mouseleave', onLeave)
-      if (frame) cancelAnimationFrame(frame)
-    }
-  }, [target])
-
+  const look = useLookAtPointer(target)
   const mood: Mood = petted ? 'happy' : look ? 'watching' : 'idle'
   return <AssistantMark size={28} mood={mood} look={look ?? undefined} className={petted ? 'nuzzle' : undefined} />
 }

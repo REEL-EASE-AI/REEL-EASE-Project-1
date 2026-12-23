@@ -4,13 +4,13 @@ import { cn } from '../../lib/cn'
 import { TEAM, type Member } from './teamContent'
 import './team.css'
 
-/** How each card hangs: how far below the string its clip is, how it leans at rest, how far and how fast it sways. They differ so the row never moves as one. */
+/** How each card hangs: how far below the string its clip is, how it leans at rest, how far and how fast it sways (dur is the seconds one swing takes, there and back being twice that). They differ so the row never moves as one. */
 const HANG = [
-  { drop: 44, tilt: -3, swing: 1.1, dur: 6.8, delay: -1.2 },
-  { drop: 74, tilt: 1.2, swing: 1.5, dur: 7.6, delay: -3.4 },
-  { drop: 52, tilt: -0.6, swing: 1.3, dur: 6.2, delay: -0.4 },
-  { drop: 80, tilt: 1.7, swing: 1.1, dur: 8.2, delay: -4.8 },
-  { drop: 40, tilt: -2.2, swing: 1.4, dur: 7.1, delay: -2.6 },
+  { drop: 44, tilt: -3, swing: 1.1, dur: 5.8, delay: -1.2 },
+  { drop: 74, tilt: 1.2, swing: 1.5, dur: 6.6, delay: -3.4 },
+  { drop: 52, tilt: -0.6, swing: 1.3, dur: 5.2, delay: -0.4 },
+  { drop: 80, tilt: 1.7, swing: 1.1, dur: 7.2, delay: -4.8 },
+  { drop: 40, tilt: -2.2, swing: 1.4, dur: 6.1, delay: -2.6 },
 ] as const
 
 /** How far the string sags in the middle, in pixels, and how tall the box it is drawn in is. */

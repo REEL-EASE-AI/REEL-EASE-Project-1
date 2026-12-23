@@ -25,13 +25,13 @@ export const TEAM: Member[] = [
   {
     id: 'daniel',
     name: 'Enebeli Daniel <Mandani>',
-    role: 'Web Developer',
+    role: 'Team Frontend Dev',
     photo: daniel,
   },
   {
     id: 'andrew',
     name: 'Andrew Chemirmir',
-    role: 'Front End Developer',
+    role: 'Team Frontend Dev',
     photo: andrew,
   },
   {
@@ -43,13 +43,13 @@ export const TEAM: Member[] = [
   {
     id: 'ephraim',
     name: 'Ephraim Uzoma',
-    role: 'Backend Developer',
+    role: 'Team Backend Dev',
     photo: ephraim,
   },
   {
     id: 'ayinde',
     name: 'Ayinde Lawal',
-    role: 'Web Developer',
+    role: 'Team Backend Dev',
     photo: ayinde,
   },
 ]
