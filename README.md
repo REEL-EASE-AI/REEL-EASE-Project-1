@@ -12,7 +12,6 @@ Stack: React, TypeScript, Vite, Tailwind CSS, React Router, Supabase (Auth, Post
 
 | Mode | When | What you get |
 | --- | --- | --- |
-| **Demo** | `VITE_SUPABASE_*` not set | Works instantly. Data lives in this browser only. The assistant is a basic command helper, not a model, until you put a model key in `.env.local` (see **Taskflo AI (ORA) with a model**). Clearly labelled in the UI. |
 | **Full** | Supabase configured | Real accounts, data synced across devices, RLS enforced, AI assistant through a server-side function. |
 
 ```bash
