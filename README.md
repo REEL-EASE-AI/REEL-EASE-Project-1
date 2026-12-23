@@ -8,18 +8,10 @@ A personal to-do app with an AI assistant. Lists, tasks, schedule and reminders,
 
 Stack: React, TypeScript, Vite, Tailwind CSS, React Router, Supabase (Auth, PostgreSQL, Row Level Security, Edge Functions), Vitest, React Testing Library, Playwright. Hosting target: Cloudflare Pages.
 
-## Two ways to run it
 
 | Mode | When | What you get |
 | --- | --- | --- |
 | **Full** | Supabase configured | Real accounts, data synced across devices, RLS enforced, AI assistant through a server-side function. |
-
-```bash
-npm install
-npm run dev          # demo mode on http://localhost:5173
-```
-
-Demo test account (demo mode only): `demo@taskflow.test` / `TaskFlow-demo-1`, with one list holding open and completed tasks.
 
 ### Taskflo AI (ORA) with a model
 
@@ -37,65 +29,6 @@ How it works, and what it will not do:
 - **What it learns about you.** When you tell it something lasting about yourself that helps it help you (when you like to work, your role, how to say a name, a routine, who someone is to you), it can keep a short note about it and is told to say in its reply what it kept (whether it does is up to the model; every note is listed in Settings either way; it also keeps what you ask it to remember, and drops what you ask it to forget). The notes are listed in Settings, Taskflo AI (ORA), History, "What Taskflo AI (ORA) knows about you", where each one can be deleted, or all of them at once, and where the single switch "Learn about me" stops it: off, nothing new is kept, and what it has kept is neither used nor sent. While it is on, the notes go to the AI provider with each message, like your tasks do. It never keeps passwords or codes, card, bank, ID or phone numbers, email addresses, other people's private details, how you feel today, or what is already in your tasks; health, money, religion, politics, sexuality, race and children only when you ask it to keep that very thing (code refuses the obvious secrets as a backstop, the instructions to the model are the real rule). A note can be taken back like a change: say or type "undo" or "forget that" within 30 seconds, and after that "forget that" is a request like any other. Ask "what do you know about me" and it answers from the saved notes themselves, exactly, without the model. Like `open_page`, the tools `remember` and `forget` change none of your tasks and the server never writes them: they travel back to the page, which saves them in your own settings (`user_settings.ora_settings`, no migration; the existing 20,000-byte limit on that column covers them: at most 30 notes, 160 characters each, 6,000 bytes). They are in the Download file, they are not in the activity log, and clearing your conversations does not delete them. The basic helper (no AI model) cannot learn, and says so. It is not tried with a real model yet: how well Gemini or Claude decide when to keep something, and how faithfully they say what they kept, is untested here, and the deployed function must be updated for learning to work online (nothing is deployed from this repository).
 - **Inside Taskflo only.** It can do what the app can do, and nothing else: no booking, no email or messages, no other websites, and it cannot read or change your password, email address, account deletion or its own permissions. If asked, it says so instead of pretending. These limits are in its instructions and, more importantly, in what it can propose: a request for anything else has no tool to carry it out.
 - **More than one key.** They are tried in the order Anthropic, OpenAI, Gemini (or `ORA_PROVIDER`'s order). If one fails before anything has been proposed (a key turned down, a limit, an outage) the next one answers; a key a provider turned down is not tried again for an hour. A key that was cut short when it was copied (it contains `...`) is skipped, and the terminal says so.
-
-## Full setup with Supabase
-
-1. Create a project at supabase.com.
-2. Apply the schema: paste each file in `supabase/migrations/` into the SQL editor in order (`0001` to `0011`; `0008` lets Taskflo AI (ORA) record lists, events, reminder deletions and settings, `0009` lets the activity log say a change was undone, `0010` tightens permissions and makes the row-level checks cheaper, and `0011` adds the table of browsers that can be sent reminder notifications and the mark that says a reminder was pushed), or run `supabase db push --remote` with the CLI (it applies them in order; older CLI versions need no `--remote`).
-3. Copy `.env.example` to `.env` and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (Project settings, API). The anon key is public by design; RLS protects the data.
-4. Authentication, Providers, Email: keep **Confirm email** switched on, and set **Email OTP length** to 6. Sign-up depends on it: nobody is let in until they enter the 6-digit code from their email. Then, in Authentication, Email Templates, open **Confirm signup** and put the code in the message with `{{ .Token }}` (the default template only has a link). For example: `Your Taskflo code is {{ .Token }}`. If "Confirm email" is off, sign-up refuses with a message instead of letting people in unchecked. "Forgot password?" on the log-in page sends the default **Reset Password** email, which carries a link, so that template needs no change. Do add `<your site>/reset-password` (and `http://localhost:5173/reset-password` for local testing) to Authentication, URL configuration, Redirect URLs: the link only comes back to a page that is on that list.
-   - **Google and Discord sign-in** (the icons on the log-in page): in Authentication, Providers, enable each one and paste the client ID and secret from its developer console. In each console, set the callback URL to the one Supabase shows on that provider's page. In Authentication, URL configuration, add `http://localhost:5173/login` and your deployed `https://<site>/login` to the redirect URLs. Until a provider is enabled, its button returns an error from Supabase and signs nobody in. In demo mode the buttons say they need the online version.
-5. Create the test account:
-   ```bash
-   SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... npm run seed
-   ```
-   This creates `test@taskflow.example` / `TaskFlow-test-1` with a list of open and completed tasks. The service-role key is used only by this local script. Never put it in `.env` with a `VITE_` prefix, in the browser, or in Git.
-6. Deploy the assistant function and set its secrets (the model key stays on the server):
-   ```bash
-   supabase functions deploy ai-assistant
-   supabase secrets set GEMINI_API_KEY=... # or ANTHROPIC_API_KEY, or OPENAI_API_KEY: any one is enough, several are tried in turn
-   ```
-   Deploy the `delete-account` function too, with `supabase functions deploy delete-account`: **Delete account** (Settings, Account settings) calls it, because removing a user needs the service key, which must never reach a browser. Until it is deployed, the button asks for the password and then says the account could not be deleted, and nothing is deleted. In the demo version there is no server: the account and what this browser kept for it are removed at once.
-   And, if you want **reminders by email and as notifications on a computer or phone** (Settings, Notifications: Email notifications, Push notifications), deploy the function that sends them, give it an email service and a key pair for notifications, and schedule it. Until each is done its switch refuses to turn on (email) or only shows reminders while Taskflo is open (notifications), so nothing is on for something that will not happen:
-   ```bash
-   supabase functions deploy send-reminders
-   supabase secrets set EMAIL_API_KEY=... EMAIL_FROM="Taskflo <reminders@your-domain>" APP_URL=https://your-site.example
-   # a key pair for notifications, made once (never VITE_; the public half is handed to browsers by the function, so the app needs no variable for it):
-   node -e "const c=require('crypto'),k=c.generateKeyPairSync('ec',{namedCurve:'prime256v1'}).privateKey.export({format:'jwk'});const u=(x)=>Buffer.from(x,'base64url');console.log('VAPID_PUBLIC_KEY='+Buffer.concat([Buffer.from([4]),u(k.x),u(k.y)]).toString('base64url'));console.log('VAPID_PRIVATE_KEY='+k.d)"
-   supabase secrets set VAPID_PUBLIC_KEY=... VAPID_PRIVATE_KEY=... VAPID_SUBJECT=mailto:you@your-domain
-   ```
-   **Email.** `EMAIL_FROM` must be an address your email service has verified (the function talks to Resend; set `EMAIL_API_URL` to use another service that takes the same request). Resend's shared test sender (`onboarding@resend.dev`) delivers only to the address the Resend account belongs to, so while `EMAIL_FROM` is an address at `resend.dev` also set `EMAIL_SANDBOX_TO=<that address>`: only that person is told "email is ready" and sent to (and Resend's own test addresses at `resend.dev`). Verify a domain at Resend, use an address on it, and remove `EMAIL_SANDBOX_TO`, and everyone can be sent to. A message the email service refuses outright is not tried again; one it could not take for now (busy, down) is tried on the next run.
-   **Notifications.** The page asks for permission when the switch is turned on, subscribes the browser (`src/lib/push.ts`) and saves the subscription (`push_subscriptions`, private to each person, written only through `save_push_subscription`). The worker (`public/sw.js`) shows what the server sends and opens Taskflo when it is pressed. A browser that has dropped its subscription is forgotten by the server; signing out, or turning the switch off, forgets this browser at once.
-   **The schedule.** Run this once in the SQL editor, with the key the function sees as its service key put in the Vault (never in Git; `supabase_vault` is on by default) and the address of your own project: on a project with the new API keys that is the **secret key** (`sb_secret_…`), on an older one the `service_role` key. It asks the function to send what is due every minute:
-   ```sql
-   create extension if not exists pg_cron;
-   create extension if not exists pg_net with schema extensions;
-   select vault.create_secret('<the secret key>', 'service_role_key');
-   select cron.schedule('send-reminders', '* * * * *', $$
-     select net.http_post(
-       url := 'https://<project>.supabase.co/functions/v1/send-reminders',
-       headers := jsonb_build_object('Content-Type', 'application/json', 'apikey', (select decrypted_secret from vault.decrypted_secrets where name = 'service_role_key'), 'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'service_role_key')),
-       body := '{"op":"run"}'::jsonb, timeout_milliseconds := 20000) $$);
-   ```
-   (Or add the same job in the dashboard under Integrations, Cron.) Each reminder is claimed before it is sent, per channel (`emailed_at`, `pushed_at`), so it is sent once; one that was due more than six hours ago is left alone, and one whose task is already done is cancelled instead of announced. Anyone with both switches on gets both.
-7. The robot check (the last step of sign-up) uses Cloudflare Turnstile:
-   - In the Cloudflare dashboard, Turnstile, add a widget for your site's domain (add `localhost` to test locally). Put its **site key** in `.env` as `VITE_TURNSTILE_SITE_KEY` (it is public by design).
-   - Deploy the checking function and give it the **secret key** (server only, never `VITE_`):
-     ```bash
-     supabase functions deploy verify-human
-     supabase secrets set TURNSTILE_SECRET_KEY=...
-     ```
-   - Without the site key, sign-up shows "the robot check is not set up" and lets nobody through. Cloudflare publishes dummy keys for testing (site key `1x00000000000000000000AA`, secret `1x0000000000000000000000000000000AA`, which always pass); never use them in production.
-8. `npm run dev`.
-
-## Deploy to Cloudflare Pages
-
-1. Push to GitHub.
-2. Cloudflare Pages, Create project, connect the repo.
-3. Build command `npm run build`, output directory `dist`.
-4. Environment variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_TURNSTILE_SITE_KEY`. Also set `VITE_SUPPORT_EMAIL` on the host (it is public, not a secret; locally it is in `.env.local`): the address the Help panel's "Email support" bar and the landing page's Contact section write to. Without it both are greyed out and say the address is not set up.
-5. `public/_redirects` already routes all paths to `index.html` for React Router. Pages serves over HTTPS.
-6. In Supabase, Authentication, URL configuration: add the Pages URL as the site URL.
 
 ## Sign-up, Terms of Service and the robot check
 
@@ -167,42 +100,6 @@ Settings, ORA settings (`/app/settings/ora`) has five sections: Voice & listenin
 - **Secrets:** the model keys live in Supabase function secrets (online) or in `.env.local` on this computer (demo mode), never in the browser. The browser only ever gets the public anon key.
 - **Failed saves are never shown as saved.** The UI state changes only after the service confirms the write.
 
-## What works, and what does not (yet)
-
-| Feature | Status |
-| --- | --- |
-| Register, log in, log out, session across refresh, protected routes | Works |
-| Terms of Service before sign-up, 6-digit email code, robot check | Built. Demo mode: works, with an on-screen code and no robot check. Online: needs steps 4 and 7 above, not verified end to end against a real project |
-| Forgot password (log-in page only): emailed reset link, then a page to choose a new password | Built. Demo mode: works, with the link shown on screen. Online: needs the redirect URL in step 4, not verified end to end against a real project |
-| Calling the twin by name (opt-in, per device) | Built. The outline (waves while a voice is heard, plain ring when it stops, gone after 3 seconds, music playing counts as the room) is covered by unit tests and was measured in a real Edge browser with a stand-in speech recogniser, a text-to-speech voice and synthetic music fed in as the microphone. It has not been tried with a real voice, real music and a real microphone, so how well the thresholds suit your microphone, speakers and room is untested; recognising the name itself over music has not been tested at all. Needs Chrome or Edge and microphone permission |
-| ORA settings (voice, recognition, replies, conversation, privacy) | Built and covered by unit tests, including the rules the Edge function enforces (run against a stand-in database and model, not a real one). **The Edge function was deployed to a real Supabase project on 2026-12-21 and checked by a script** (refuses a signed-out caller, reads the person’s own settings, answers with Gemini, and a proposed change is applied and shows up as a task); it has not been used from the browser page. How the voice features behave with a real voice, music and microphone is untested |
-| Profile settings (Settings): personal information, account settings, notifications | Built and covered by unit tests (against the demo backend). **Personal information** (the header): profile picture, cover, full name, username (unique), email address and phone number (picked from a list of country codes, and saved only after a 6-digit code sent to the account's email address has confirmed it; in demo mode no email is sent, so the code is shown on screen, as at sign-up; online it uses Supabase's email sign-in code, `signInWithOtp` and `verifyOtp`, so the project's "Magic Link" email template must include `{{ .Token }}`, and this path has not been run against a real project; a number saved before country codes existed is kept as it was written). **Account settings**: change password, log out, and delete the account (the password is asked for first; in demo mode it is removed at once, online it needs the `delete-account` function from step 6). **Notifications**: push notifications (browser notifications on this device, while the app is open), task reminders, and email notifications. **Online only, not verified against a real project:** changing the email (it takes effect when the link sent to the new address is opened), email reminders (need the `send-reminders` function, an email service and a schedule, all in step 6; in demo mode the switch is greyed out because there is no server to send from). Light or dark is the switch at the foot of the sidebar, and in the account menu, which also has the time zone (next row) |
-| Time zone (account menu, the picture in the top corner, "Timezone" above Log out) | Built and covered by unit tests (the date and clock logic in several zones, and the menu: search, hover, keyboard, saving) and tried in Edge. Resting the pointer on the row opens a list beside the card: "Auto detect" (this device's own zone) first, then every zone the browser knows, west to east, each as "(UTC+05:30) Kolkata". Choosing one is saved with the account (`user_settings.preferences.timeZone`, migration `0005`; empty means Auto) and applies everywhere at once: "today", the calendar and schedule, due times, reminder times, and the greeting. The offline helper reads "today", "tomorrow" and times in that zone too. Online, ORA is sent the zone's name with each message, together with the current time in UTC; how well the model works out "tomorrow at 9" from that has not been tried against a real model. A zone name the browser does not know is ignored and the device's zone is used. Moving forward by days keeps the clock time across a daylight-saving change (09:00 stays 09:00). Stored times are not changed: they are moments in time, shown in the chosen zone. The offsets are worked out when the menu is opened, so they are right for today's date |
-| Feedback (the "Feedback" button before the search box) | Built and covered by unit tests. The person writes up to 2000 characters; it is stored in the `feedback` table (migration `0007`) with their user id and the first two parts of the page they were on (never a list or task id). The table is insert-only for signed-in users: nobody can read it back through the app. **Read it in the Supabase dashboard, Table editor, `feedback`.** In demo mode it is kept in the browser only, and the dialog says so. The thank-you shows only after the message is stored; a failure shows the reason and keeps what was typed. The online insert is not verified against a real project |
-| Sign in with Google or Discord | Built, not verified end to end: needs each provider enabled in Supabase (step 4). Demo mode says it needs the online version |
-| Lists (create, rename, delete with confirmation), tasks (create, edit, complete, reopen, delete), accurate open counts | Works |
-| Task history (the clock icon at the right of the My Tasks heading) | Built and covered by unit tests. A wide card with every task that was completed or deleted, newest first, without list names (tabs: All, Completed, Deleted); an X at the top right closes it. Tasks have no "cancelled" state and a deleted task is gone, so each task deleted from My Tasks, from a day card in My Schedule (every entry there has a delete icon; a task asks first), or by Taskflo AI (ORA), is written to a list of the last 200 kept **on this device only** (not on the account); a deletion that is undone is taken off it. Tasks that disappear because their whole list was deleted from a list card are not recorded. **Clear history** asks first, then deletes the completed tasks for good and empties that list; unfinished tasks and lists are not touched. |
-| Daily briefing | Works. Built from your real tasks and schedule. With no dates or priorities it says there is not enough information instead of inventing a plan |
-| Schedule (day and week), appointments, conflict flags | Works |
-| Reminders | Shown as **browser notifications while the app is open** (demo mode and online), with permission granted in Settings; online, the server also sends them **to the computer or phone with Taskflo closed**, and by **email**, once the function, keys and schedule above are set up (the unit tests run the real function against stand-ins for the database, the email service and the push service, and the worker against a sandbox; a deployed project is needed to see a real email and a real notification). A task can carry its own reminder time ("Remind me", in a task's Edit form and in New Task on the dashboard): it is kept as a reminder linked to the task, shown under the task's date, reworded when the task is renamed, removed with the task, and dropped (not announced) if the task is done by the time it falls due. A time that has already passed is refused |
-| Productivity | Works. Based on completed and open tasks |
-| AI chat, natural-language task creation and editing, daily and weekly plans | **Demo mode with a Gemini key: verified live** (chat, reading tasks and the schedule, proposing tasks, reminders and plans, refusing to book) through `npm run dev`. The Anthropic and OpenAI paths are covered by tests against stand-ins for their servers only: no working key for either has been tried. **Online** it needs the Supabase function and a key (step 6). On 2026-12-21 it was deployed with a Gemini key and a request through it created a task in the real database (about 12 seconds on the first call, a cold start); the browser page itself has not been tried against it |
-| Reminders on a computer or phone when the app is closed | Built online only (migration `0011`, the `send-reminders` function and `public/sw.js`): a notification from the browser's own push service, however Taskflo is closed. Demo mode has no server, so there they appear only while the page is open |
-| Calendar sync | Not built. Shown as "Not connected" |
-| Restaurant and other bookings | Not built. The assistant says it cannot book and gives next steps |
-
-Features that depend on an external provider are labelled in the UI and never claim success.
-
-## Tests
-
-```bash
-npm run typecheck
-npm test            # Vitest + React Testing Library
-npm run test:e2e    # Playwright (npx playwright install first); runs against demo mode
-```
-
-Two-account isolation can only be proven against a real Supabase project. To check it: sign in as two users, copy a task id from one, and try `select`/`update`/`delete` on it from the other session. RLS returns zero rows.
-
 ## Project layout
 
 ```
@@ -219,9 +116,3 @@ supabase/
 server/         the dev-server endpoint that lets demo mode use a model (keys stay server-side)
 tests/          unit/ and e2e/
 ```
-
-## Submission checklist
-
-- Production URL: _add after deploying to Cloudflare Pages_
-- GitHub repository: _add after pushing_
-- Test account: see above (create with `npm run seed`)
