@@ -121,6 +121,48 @@ describe('the app’s header on a phone', () => {
   })
 })
 
+describe('the floating search on a phone', () => {
+  async function openAt(path: string) {
+    localStorage.clear()
+    screenIs(false)
+    await backend.auth.login(DEMO_EMAIL, DEMO_PASSWORD)
+    render(
+      <MemoryRouter initialEntries={[path]}>
+        <AuthProvider><DataProvider><Routes><Route path="/app" element={<AppShell />}><Route index element={<p>the dashboard</p>} /><Route path="tasks" element={<p>a page</p>} /></Route></Routes></DataProvider></AuthProvider>
+      </MemoryRouter>,
+    )
+    await screen.findByRole('button', { name: 'Your account' })
+  }
+  afterEach(() => cleanup())
+
+  it('is on the dashboard, under the small header and not inside it, so it scrolls up with the page while the header stays', async () => {
+    await openAt('/app')
+    const search = await screen.findByRole('textbox', { name: 'Search tasks and lists' })
+    const header = screen.getByRole('button', { name: 'Your account' }).closest('header')!
+    expect(header).toHaveClass('sticky', 'top-0') // the header is the part that stays put
+    expect(header).not.toContainElement(search)
+    expect(header).not.toContainElement(screen.getByRole('button', { name: 'Help' }))
+    expect(search.closest('[class*="sticky"]')).toBeNull() // and nothing around the search sticks
+    expect(header.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('sits in a page that is not a scroll box on a phone, so the small header really stays at the top while the page scrolls', async () => {
+    await openAt('/app')
+    const header = screen.getByRole('button', { name: 'Your account' }).closest('header')!
+    for (let el = header.parentElement; el && el !== document.body; el = el.parentElement) {
+      expect(el.className).not.toMatch(/(^|\s)overflow-(hidden|auto|scroll)(\s|$)/) // an ancestor like that would stop it sticking (only from lg up is the shell a fixed-height box)
+    }
+  })
+
+  it('is only on the dashboard: the other pages have no search or Help row on a phone', async () => {
+    await openAt('/app/tasks')
+    await waitFor(() => expect(screen.getByText('a page')).toBeInTheDocument())
+    expect(screen.queryByRole('textbox', { name: 'Search tasks and lists' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Help' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Notifications/ })).toBeInTheDocument() // the bell stays in the header on every page
+  })
+})
+
 describe('the header of the public pages on the narrowest screens', () => {
   afterEach(() => cleanup())
   it('keeps its words on one line, and drops the Log in link below 340px, where the page has its own Log in button', async () => {

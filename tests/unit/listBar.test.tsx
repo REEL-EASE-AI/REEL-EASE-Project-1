@@ -47,6 +47,36 @@ describe('the three dots beside the lists', () => {
     expect(menu.parentElement).toBe(document.body) // drawn over the page, so the sliding row cannot cut it off
   })
 
+  it('lie side by side in one row that is as wide as its choices and fits the screen, so nothing has to be scrolled', async () => {
+    const user = userEvent.setup()
+    await openList(0)
+    const menu = await openMenu(user)
+    expect(menu).toHaveAttribute('aria-orientation', 'horizontal')
+    expect(menu).toHaveClass('flex') // a row, not a column
+    expect(menu).not.toHaveClass('flex-col')
+    expect(menu.className).not.toMatch(/overflow-(x|y)?-?(auto|scroll)/) // never a scroll box
+    const width = parseFloat(menu.style.width)
+    expect(width).toBeGreaterThan(0)
+    expect(width).toBeLessThanOrEqual(window.innerWidth - 16) // inside the screen, with room at both sides
+    expect(parseFloat(menu.style.left)).toBeGreaterThanOrEqual(8)
+    expect(parseFloat(menu.style.left) + width).toBeLessThanOrEqual(window.innerWidth - 8)
+    for (const item of within(menu).getAllByRole('menuitem')) expect(item).toHaveClass('flex-1', 'flex-col') // each: its picture over its name, sharing the row
+  })
+
+  it('stay inside a narrow screen: the card gets narrower, it does not run off the side', async () => {
+    const user = userEvent.setup()
+    const was = window.innerWidth
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 260 })
+    try {
+      await openList(0)
+      const menu = await openMenu(user)
+      expect(parseFloat(menu.style.width)).toBeLessThanOrEqual(260 - 16)
+      expect(parseFloat(menu.style.left)).toBeGreaterThanOrEqual(8)
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: was })
+    }
+  })
+
   it('offer only Add task when no list is open (All lists)', async () => {
     const user = userEvent.setup()
     await openList('all')
@@ -73,18 +103,20 @@ describe('the three dots beside the lists', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 
-  it('move through the choices with the arrow keys, starting at the first', async () => {
+  it('move through the choices with the arrow keys (left and right along the row), starting at the first', async () => {
     const user = userEvent.setup()
     await openList(0)
     const menu = await openMenu(user)
     const [add, rename, del] = within(menu).getAllByRole('menuitem')
     expect(add).toHaveFocus()
-    await user.keyboard('{ArrowDown}')
+    await user.keyboard('{ArrowRight}')
     expect(rename).toHaveFocus()
-    await user.keyboard('{ArrowDown}{ArrowDown}')
-    expect(add).toHaveFocus() // round to the top
-    await user.keyboard('{ArrowUp}')
+    await user.keyboard('{ArrowRight}{ArrowRight}')
+    expect(add).toHaveFocus() // round to the start
+    await user.keyboard('{ArrowLeft}')
     expect(del).toHaveFocus()
+    await user.keyboard('{ArrowDown}') // up and down work too
+    expect(add).toHaveFocus()
   })
 
   it('open the rename box and the delete question for the list that is open', async () => {

@@ -196,7 +196,7 @@ describe('the top bar on a phone or tablet', () => {
     await show('/app')
     const search = await screen.findByRole('textbox', { name: 'Search tasks and lists' })
     expect(search).toHaveAttribute('placeholder', 'Find your task or list')
-    expect(search).toHaveClass('w-full', 'h-12', 'shadow-[0_8px_24px_-8px_rgb(var(--ink)/0.28)]') // long, tall and floating (a shadow, no bar behind it)
+    expect(search).toHaveClass('w-full', 'h-12', 'shadow-[0_1px_4px_-1px_rgb(var(--ink)/0.04)]') // long, tall and floating (only a faint shadow, no bar behind it)
     const help = screen.getByRole('button', { name: 'Help' })
     expect(help.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy() // Help is close to the search, in front of it
     expect(screen.getAllByRole('button', { name: 'Help' })).toHaveLength(1)

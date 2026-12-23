@@ -63,7 +63,7 @@ function SearchBox({ pill }: { pill?: boolean }) {
           'rounded-full border border-line bg-card placeholder:text-ink3 outline-none focus:outline-none focus-visible:outline-none',
           pill
             ? 'h-9 w-[176px] pl-9 pr-4 text-[13px] transition-[width,border-color] duration-200 ease-calm focus:w-[320px] focus:border-ink/25 max-xl:focus:w-[260px]'
-            : 'h-12 w-full pl-12 pr-4 text-[14px] shadow-[0_8px_24px_-8px_rgb(var(--ink)/0.28)] short:h-10',
+            : 'h-12 w-full pl-12 pr-4 text-[14px] shadow-[0_1px_4px_-1px_rgb(var(--ink)/0.04)] short:h-10',
         )} />
       {open && needle && (
         <ul role="listbox" className={cn('absolute z-40 overflow-hidden rounded-card border border-line bg-card p-1.5 shadow-float', pill ? 'right-0 top-11 w-[360px] max-w-[calc(100vw-2rem)]' : 'inset-x-0 top-14')}>
@@ -84,7 +84,7 @@ function SearchBox({ pill }: { pill?: boolean }) {
 
 const iconButton = 'relative grid h-9 w-9 shrink-0 place-items-center rounded-full border border-line bg-card text-ink transition-colors duration-150 ease-calm hover:bg-raised'
 /** The same button, as big as the search beside it on a phone, and lifted off the page like it. */
-const floatingButton = 'relative grid h-12 w-12 shrink-0 place-items-center rounded-full border border-line bg-card text-ink shadow-[0_8px_24px_-8px_rgb(var(--ink)/0.28)] transition-colors duration-150 ease-calm hover:bg-raised short:h-10 short:w-10'
+const floatingButton = 'relative grid h-12 w-12 shrink-0 place-items-center rounded-full border border-line bg-card text-ink shadow-[0_1px_4px_-1px_rgb(var(--ink)/0.04)] transition-colors duration-150 ease-calm hover:bg-raised short:h-10 short:w-10'
 
 /**
  * Where the person is, as in "logo / Dashboard". On a list it goes one deeper: "My Tasks / Errands". In ORA's settings it does the same:
@@ -153,8 +153,9 @@ export function AppHeader() {
 }
 
 /**
- * Phones and tablets: under the small header, one long search that floats on the page (no bar behind it), with Help beside it. The bell is
- * up in the small header, beside the picture (MobileBell).
+ * Phones and tablets, on the dashboard only: under the small header, one long search that floats on the page (no bar behind it), with Help
+ * beside it. It is part of the page, so it scrolls up with it while the small header stays. The bell is up in the small header, beside the
+ * picture (MobileBell).
  */
 export function TopBar() {
   if (useMedia(DESKTOP)) return null

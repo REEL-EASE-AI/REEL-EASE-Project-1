@@ -57,7 +57,8 @@ function Body() {
 
   return (
     <div className="min-h-app">
-      <div className="flex min-h-app flex-col overflow-hidden bg-card lg:h-screen">
+      {/* On a phone the page itself scrolls, so this must not be a scroll box (overflow-hidden would be one): the small header can only stay put at the top if it is not. */}
+      <div className="flex min-h-app flex-col overflow-x-clip bg-card lg:h-screen lg:overflow-hidden">
         <AppHeader />
         <div className="flex min-h-0 flex-1">
         {/* Sidebar: the placeholder keeps the page beside the rail, the panel itself opens over the page. */}
@@ -99,7 +100,7 @@ function Body() {
             </div>
           </header>
 
-          <TopBar />
+          {isDashboard && <TopBar />}
 
           <main ref={main} className={cn('rail-scroll relative min-h-0 flex-1 bg-page', isDashboard ? 'lg:flex lg:flex-col lg:overflow-hidden' : 'overflow-y-auto px-4 pb-28 pt-6 short:pb-20 short:pt-4 sm:px-6 lg:px-8 lg:pb-10 lg:pt-8')}>
             {content}
