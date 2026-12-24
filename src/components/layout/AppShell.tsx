@@ -12,6 +12,7 @@ import { useLoadingHold } from '../../lib/loading'
 import { ThemeToggle } from '../ui/ThemeToggle'
 import { usePushSync } from '../../features/reminders/usePushSync'
 import { useReminderNotifier } from '../../features/reminders/useReminderNotifier'
+import { useScrolling } from '../../hooks/useScrolling'
 
 const NAV = [
   { to: '/app', label: 'Dashboard', short: 'Home', icon: LayoutGrid, end: true },
@@ -30,6 +31,8 @@ function Body() {
   const zone = normalisePreferences(settings.preferences).timeZone // pages start afresh when the time zone changes, so none is left on the old one
   const isDashboard = !!useMatch({ path: '/app', end: true })
   useLoadingHold(loading && !loadError) // the one loading screen stays up while the data comes in
+  // On the dashboard of a phone the tab bar slides down out of the way while the page is being scrolled, and comes back when it has stopped.
+  const scrolling = useScrolling(isDashboard)
   useReminderNotifier()
   usePushSync()
 
@@ -110,7 +113,7 @@ function Body() {
       </div>
 
       {/* Mobile tab bar */}
-      <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">
+      <nav aria-label="Main" data-away={scrolling || undefined} className={cn('fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur transition-transform duration-200 ease-calm motion-reduce:transition-none lg:hidden', scrolling && 'translate-y-full')}>
         {NAV.map((n) => (
           <NavLink key={n.to} to={n.to} end={n.end}
             className={({ isActive }) => cn('flex h-14 flex-col items-center justify-center gap-1 text-[11px] leading-none transition-colors duration-150 ease-calm short:h-10 short:flex-row short:gap-2', isActive ? 'text-accent' : 'text-ink3')}>

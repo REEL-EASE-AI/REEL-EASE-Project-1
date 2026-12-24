@@ -55,6 +55,7 @@ export const GUIDE: DocumentContent = {
           list: [
             'To be reminded about a task, set Remind me to a date and time when you add or edit it.',
             'The reminder appears under the bell at the top of the page when it is due. If you allow it, it also arrives as a notification on your computer, and by email.',
+            'The number on the bell is how many notifications you have not read. Press one to read it and go to it: a reminder for a task opens that task, an event opens My Schedule, and the number goes down by one. Mark all as read, at the top of the card, reads them all and takes the number away.',
             'In Settings, under Notifications, there are three switches. Email notifications sends reminders to your email address. Push notifications shows them as notifications from your browser. Task reminders turns reminders on or off altogether.',
             'When you turn Push notifications on, your browser asks for permission. If you refuse, the switch stays off and the message tells you to allow notifications for the site in your browser settings.',
             'Once allowed, notifications arrive even when Taskflo is closed, as long as your browser is running. Switching the setting off, or logging out, stops them on that browser.',

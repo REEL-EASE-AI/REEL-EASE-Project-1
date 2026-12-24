@@ -30,7 +30,7 @@ async function openMenu(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('the three dots beside the lists', () => {
-  it('keep the three choices out of sight until they are pressed, then show each with its picture and its name', async () => {
+  it('keep the three choices out of sight until they are pressed, then show their names, with a picture over Rename and Delete', async () => {
     const user = userEvent.setup()
     await openList(0)
     const dots = screen.getByRole('button', { name: 'List options' })
@@ -43,7 +43,12 @@ describe('the three dots beside the lists', () => {
     expect(dots).toHaveAttribute('aria-expanded', 'true')
     const items = within(menu).getAllByRole('menuitem')
     expect(items.map((i) => i.textContent)).toEqual(['Add task', 'Rename', 'Delete'])
-    for (const item of items) expect(item.querySelector('svg')).toHaveAttribute('aria-hidden', 'true') // the picture beside the name
+    // Rename and Delete have their picture over the name; Add task has no plus or any other picture, only its name
+    expect(items.map((i) => i.querySelector('svg') !== null)).toEqual([false, true, true])
+    expect(items[0]!.firstElementChild).toHaveClass('h-[18px]') // the place for the picture stays empty, so the three names are on one line
+    for (const item of items.slice(1)) expect(item.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+    // the dots on the button run up and down
+    expect(dots.querySelector('svg')).toHaveClass('lucide-ellipsis-vertical')
     expect(menu.parentElement).toBe(document.body) // drawn over the page, so the sliding row cannot cut it off
   })
 

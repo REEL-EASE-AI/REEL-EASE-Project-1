@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { Ellipsis, Pencil, Plus, Trash2, type LucideIcon } from 'lucide-react'
+import { EllipsisVertical, Pencil, Trash2, type LucideIcon } from 'lucide-react'
 import { cn } from '../../lib/cn'
 
-/** One choice: its picture over its name. */
-function Item({ icon: Icon, label, onChoose, danger }: { icon: LucideIcon; label: string; onChoose: () => void; danger?: boolean }) {
+/** One choice: its picture over its name (Add task has no picture, only its name). */
+function Item({ icon: Icon, label, onChoose, danger }: { icon?: LucideIcon; label: string; onChoose: () => void; danger?: boolean }) {
   return (
     <button type="button" role="menuitem" onClick={onChoose}
       className={cn('flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1.5 rounded-control px-1 text-[12px] font-medium transition-colors duration-150 ease-calm focus:outline-none',
         danger ? 'text-danger hover:bg-danger/10 focus-visible:bg-danger/10' : 'text-ink hover:bg-raised focus-visible:bg-raised')}>
-      <Icon size={18} strokeWidth={1.5} className="shrink-0" aria-hidden="true" /><span className="max-w-full truncate">{label}</span>
+      {/* Without a picture the space for it stays empty, so the three names sit on one line. */}
+      {Icon ? <Icon size={18} strokeWidth={1.5} className="shrink-0" aria-hidden="true" /> : <span aria-hidden="true" className="h-[18px] shrink-0" />}<span className="max-w-full truncate">{label}</span>
     </button>
   )
 }
@@ -21,7 +22,7 @@ const MARGIN = 8 // from the edge of the screen
 
 /**
  * The three dots beside the lists. They open a small card with what can be done with the list that is open, side by side in one row, each
- * with its picture and its name: Add task, Rename and Delete (the last two only when a list is open, not with All lists). The card is as
+ * with its name (and a picture, except for Add task): Add task, Rename and Delete (the last two only when a list is open, not with All lists). The card is as
  * wide as its choices (never wider than the screen), so nothing in it has to be scrolled to. It is drawn over the page, not inside the bar,
  * so the bar's row that slides sideways cannot cut it off.
  */
@@ -77,12 +78,12 @@ export function ListMenu({ canEdit, onAdd, onRename, onDelete }: { canEdit: bool
     <>
       <button ref={button} type="button" onClick={() => (open ? close(false) : show())} aria-label="List options" aria-haspopup="menu" aria-expanded={open}
         className={cn('grid h-9 w-9 shrink-0 place-items-center rounded-full text-ink2 transition-colors duration-150 ease-calm hover:bg-raised hover:text-ink', open && 'bg-raised text-ink')}>
-        <Ellipsis size={18} strokeWidth={1.75} aria-hidden="true" />
+        <EllipsisVertical size={18} strokeWidth={1.75} aria-hidden="true" />
       </button>
       {open && createPortal(
         <div ref={menu} role="menu" aria-label="List options" aria-orientation="horizontal" onKeyDown={onKey} style={{ top: at.top, left: at.left, width: at.width }}
           className="fixed z-40 flex animate-rise gap-1 overflow-hidden rounded-card border border-line bg-card p-1.5 shadow-float">
-          <Item icon={Plus} label="Add task" onChoose={choose(onAdd)} />
+          <Item label="Add task" onChoose={choose(onAdd)} />
           {canEdit && <Item icon={Pencil} label="Rename" onChoose={choose(onRename)} />}
           {canEdit && <Item icon={Trash2} label="Delete" onChoose={choose(onDelete)} danger />}
         </div>,

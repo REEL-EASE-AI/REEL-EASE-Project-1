@@ -8,6 +8,7 @@ import { useAction } from '../../hooks/useAction'
 import { addDays, atTime, atWall, dateText, formatTime, longDate, monthName, monthOf, sameDay, yearOf } from '../../lib/dates'
 import { findConflicts } from '../../lib/plan'
 import { cn } from '../../lib/cn'
+import { showOnCalendar } from '../dashboard/calendarFocus'
 import { EventDialog } from './EventDialog'
 import type { ScheduleItem } from '../../types'
 
@@ -107,10 +108,11 @@ export function SchedulePage() {
         </div>
       </div>
 
-      {adding && <EventDialog onClose={() => setAdding(false)} onSave={createScheduleItem} defaultStart={atTime(sameMonth(today, shown) ? today : first, 10)} />}
+      {adding && <EventDialog onClose={() => setAdding(false)} defaultStart={atTime(sameMonth(today, shown) ? today : first, 10)}
+        onSave={async (input) => { const made = await createScheduleItem(input); showOnCalendar(input.starts_at); return made }} />}
       {open && (
         <EventDialog key={open.id} item={open} onClose={() => setOpened(null)}
-          onSave={({ title, kind, starts_at, ends_at, venue }) => updateScheduleItem(open.id, { title, kind, starts_at, ends_at, venue })}
+          onSave={async ({ title, kind, starts_at, ends_at, venue }) => { await updateScheduleItem(open.id, { title, kind, starts_at, ends_at, venue }); showOnCalendar(starts_at) }}
           onDelete={() => deleteScheduleItem(open.id)} />
       )}
     </>

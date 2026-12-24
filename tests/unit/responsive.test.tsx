@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -160,6 +160,59 @@ describe('the floating search on a phone', () => {
     expect(screen.queryByRole('textbox', { name: 'Search tasks and lists' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Help' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Notifications/ })).toBeInTheDocument() // the bell stays in the header on every page
+  })
+})
+
+describe('the tab bar on a phone while the dashboard is scrolled', () => {
+  async function openAt(path: string) {
+    localStorage.clear()
+    screenIs(false)
+    await backend.auth.login(DEMO_EMAIL, DEMO_PASSWORD)
+    render(
+      <MemoryRouter initialEntries={[path]}>
+        <AuthProvider><DataProvider><Routes><Route path="/app" element={<AppShell />}><Route index element={<p>the dashboard</p>} /><Route path="tasks" element={<p>a page</p>} /></Route></Routes></DataProvider></AuthProvider>
+      </MemoryRouter>,
+    )
+    await screen.findByRole('button', { name: 'Your account' })
+  }
+  const tabs = () => screen.getAllByRole('navigation', { name: 'Main' }).at(-1)!
+  const scrollTo = (y: number) => { Object.defineProperty(window, 'scrollY', { configurable: true, value: y }); act(() => { window.dispatchEvent(new Event('scroll')) }) }
+  afterEach(() => { cleanup(); Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 }) })
+
+  it('slides down out of the way while the page is being scrolled, and comes back when it has stopped', async () => {
+    await openAt('/app')
+    await waitFor(() => expect(screen.getByText('the dashboard')).toBeInTheDocument())
+    expect(tabs()).not.toHaveClass('translate-y-full')
+    expect(tabs()).toHaveClass('transition-transform') // it slides, it does not jump
+    scrollTo(120)
+    expect(tabs()).toHaveClass('translate-y-full')
+    scrollTo(260) // still scrolling: it stays away
+    expect(tabs()).toHaveClass('translate-y-full')
+    await waitFor(() => expect(tabs()).not.toHaveClass('translate-y-full'), { timeout: 2000 }) // stopped: back where it was
+  })
+
+  it('stays away for as long as the scrolling goes on', async () => {
+    await openAt('/app')
+    await waitFor(() => expect(screen.getByText('the dashboard')).toBeInTheDocument())
+    for (let y = 100; y <= 1000; y += 100) {
+      scrollTo(y)
+      await new Promise((r) => setTimeout(r, 60)) // less than the time it waits for the scrolling to stop
+      expect(tabs()).toHaveClass('translate-y-full')
+    }
+  })
+
+  it('does not move for a shift of a pixel or two (the page bouncing at its end)', async () => {
+    await openAt('/app')
+    await waitFor(() => expect(screen.getByText('the dashboard')).toBeInTheDocument())
+    scrollTo(1)
+    expect(tabs()).not.toHaveClass('translate-y-full')
+  })
+
+  it('is only the dashboard that does this: the other pages keep the tab bar where it is', async () => {
+    await openAt('/app/tasks')
+    await waitFor(() => expect(screen.getByText('a page')).toBeInTheDocument())
+    scrollTo(300)
+    expect(tabs()).not.toHaveClass('translate-y-full')
   })
 })
 

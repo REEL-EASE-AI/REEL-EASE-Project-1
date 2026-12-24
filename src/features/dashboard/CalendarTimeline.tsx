@@ -4,6 +4,7 @@ import { EventDialog } from '../schedule/EventDialog'
 import { useStore } from '../../app/DataProvider'
 import { addDays, atTime, atWall, dateText, dayOfMonth, formatTime, monthName, monthOf, nextFullHour, sameDay, startOfDay, yearOf } from '../../lib/dates'
 import { cn } from '../../lib/cn'
+import { calendarFocus, clearCalendarFocus } from './calendarFocus'
 
 const MIN_COL = 128 // px per day, at the least: on a wider screen the days share the width, so nothing is left empty beside the last one
 const DAYS = 7
@@ -37,7 +38,26 @@ export function CalendarTimeline() {
     watch.observe(el)
     return () => watch.disconnect()
   }, [])
-  const [first, setFirst] = useState(() => addDays(today, -2))
+  // Opens on the usual week (two days back, today third), or, when an event was just added or moved on My Schedule to a day outside that week, on the week of that day.
+  const [first, setFirst] = useState(() => {
+    const usual = addDays(today, -2)
+    const want = calendarFocus()
+    if (!want) return usual
+    const at = Math.round((startOfDay(want).getTime() - usual.getTime()) / 86_400_000)
+    return at >= 0 && at < DAYS ? usual : addDays(startOfDay(want), -2)
+  })
+  // ...and brings that day into view: on a phone the week is wider than the screen, so the day is scrolled to the middle of it.
+  useLayoutEffect(() => {
+    const want = calendarFocus()
+    clearCalendarFocus()
+    const el = wrap.current
+    if (!want || !el) return
+    const at = Math.round((startOfDay(want).getTime() - first.getTime()) / 86_400_000)
+    if (at < 0 || at >= DAYS) return
+    const c = Math.max(MIN_COL, Math.floor((el.clientWidth / DAYS) * 100) / 100)
+    el.scrollLeft = Math.max(0, at * c - (el.clientWidth - c) / 2)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const mid = addDays(first, 3)
   const thisYear = yearOf(today)
   const years = Array.from({ length: 16 }, (_, i) => thisYear - 10 + i)

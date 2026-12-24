@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Bell, Pencil, Trash2 } from 'lucide-react'
 import { useAuth } from '../../app/AuthProvider'
 import { useStore } from '../../app/DataProvider'
@@ -19,7 +19,7 @@ import { checkReminderTime, pendingReminder, syncTaskReminder } from './taskRemi
 const TH = 'px-3 py-2.5 text-left text-[12px] font-medium text-ink3'
 
 /** Every task in one table. Columns collapse into a second line under the task on small screens. */
-export function TasksTable({ tasks }: { tasks: Task[] }) {
+export function TasksTable({ tasks, focusId, focusKey }: { tasks: Task[]; focusId?: string | null; focusKey?: string }) {
   const now = useNow()
   return (
     <table className="block w-full md:table">
@@ -34,13 +34,13 @@ export function TasksTable({ tasks }: { tasks: Task[] }) {
         </tr>
       </thead>
       <tbody className="block md:table-row-group">
-        {tasks.map((t) => <TaskTableRow key={t.id} task={t} now={now} />)}
+        {tasks.map((t) => <TaskTableRow key={t.id} task={t} now={now} focused={t.id === focusId} focusKey={focusKey} />)}
       </tbody>
     </table>
   )
 }
 
-function TaskTableRow({ task, now }: { task: Task; now: number }) {
+function TaskTableRow({ task, now, focused, focusKey }: { task: Task; now: number; focused?: boolean; focusKey?: string }) {
   const { user } = useAuth()
   const store = useStore()
   const { lists, reminders, updateTask, deleteTask } = store
@@ -56,6 +56,16 @@ function TaskTableRow({ task, now }: { task: Task; now: number }) {
   const [confirming, setConfirming] = useState(false)
   const act = useAction()
   const del = useAction()
+  // Opened from a notification: scrolled into view and tinted for a moment, so it is clear which task it was about.
+  const row = useRef<HTMLTableRowElement>(null)
+  const [flash, setFlash] = useState(false)
+  useEffect(() => {
+    if (!focused) return
+    row.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+    setFlash(true)
+    const id = window.setTimeout(() => setFlash(false), 2800)
+    return () => window.clearTimeout(id)
+  }, [focused, focusKey])
 
   const listName = lists.find((l) => l.id === task.list_id)?.name ?? ''
   const late = !task.is_completed && task.due_at ? lateLabel(task.due_at, now) : ''
@@ -137,7 +147,7 @@ function TaskTableRow({ task, now }: { task: Task; now: number }) {
   }
 
   return (
-    <tr className="group flex items-start border-t border-line px-1 py-1.5 transition-colors duration-150 ease-calm first:border-t-0 hover:bg-raised/40 md:table-row md:p-0">
+    <tr ref={row} data-focused={flash || undefined} className={cn('group flex items-start border-t border-line px-1 py-1.5 transition-colors duration-500 ease-calm first:border-t-0 hover:bg-raised/40 md:table-row md:p-0', flash && 'bg-accent/10')}>
       <td className="md:w-14 md:px-3 md:py-2 md:align-top">
         <Checkbox checked={task.is_completed} disabled={act.busy} label={task.is_completed ? `Reopen ${task.text}` : `Complete ${task.text}`}
           onChange={(next) => {

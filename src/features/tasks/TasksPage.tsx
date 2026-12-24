@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useStore } from '../../app/DataProvider'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { ListBar } from '../lists/ListBar'
@@ -13,6 +13,9 @@ export function TasksPage() {
   const { lists, tasks } = useStore()
   const { listId } = useParams()
   const nav = useNavigate()
+  // A notification can open the page on one task: it is scrolled to and shown for a moment (see TasksTable).
+  const loc = useLocation()
+  const focusId = (loc.state as { task?: string } | null)?.task ?? null
   const active = lists.find((l) => l.id === listId) ?? null
   const [tick, setTick] = useState(0) // goes up when a completed task is due to leave the list
 
@@ -52,7 +55,7 @@ export function TasksPage() {
         ) : rows.length === 0 ? (
           <p className="px-4 py-12 text-center text-ink2">{tasks.some((t) => !active || t.list_id === active.id) ? 'Nothing left to do. Use the three dots beside the lists to add a task.' : 'No tasks yet. Use the three dots beside the lists to add the first one.'}</p>
         ) : (
-          <TasksTable tasks={rows} />
+          <TasksTable tasks={rows} focusId={focusId} focusKey={loc.key} />
         )}
       </section>
     </>
