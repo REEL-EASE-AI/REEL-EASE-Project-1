@@ -75,8 +75,15 @@ test('a dialog and the chat fit the screen', async ({ page, viewport }) => {
   await demo.click()
   await page.waitForURL(/\/$/)
   await page.goto('/app/tasks')
-  await page.getByRole('button', { name: 'List options' }).click()
-  await page.getByRole('menuitem', { name: 'Add task' }).click()
+  // On a phone the three dots open a menu; on a desktop the choices are icons right in the row.
+  const options = page.getByRole('button', { name: 'List options' }).or(page.getByRole('group', { name: 'List options' }))
+  await expect(options).toBeVisible()
+  if (await page.getByRole('button', { name: 'List options' }).count()) {
+    await page.getByRole('button', { name: 'List options' }).click()
+    await page.getByRole('menuitem', { name: 'Add task' }).click()
+  } else {
+    await page.getByRole('group', { name: 'List options' }).getByRole('button', { name: 'Add task' }).click()
+  }
   const dialog = page.getByRole('dialog').first()
   await expect(dialog).toBeVisible()
   await page.waitForTimeout(700) // it slides in; measured once it has stopped

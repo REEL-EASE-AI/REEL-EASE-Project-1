@@ -9,7 +9,7 @@ import { DEMO_EMAIL, DEMO_PASSWORD } from '../../src/services/demoService'
 
 afterEach(() => cleanup())
 
-async function openList(which: 0 | 1 | 'all') {
+async function openList(which: 0 | 1 | 'all', wait: 'button' | 'group' = 'button') {
   localStorage.clear()
   const me = await backend.auth.login(DEMO_EMAIL, DEMO_PASSWORD)
   const list = (await backend.data(me.id).load()).lists[which === 'all' ? 0 : which]
@@ -19,7 +19,7 @@ async function openList(which: 0 | 1 | 'all') {
     </MemoryRouter>,
   )
   await screen.findByRole('heading', { name: 'My Tasks' }, { timeout: 4000 })
-  await screen.findByRole('button', { name: 'List options' }) // the lists have loaded
+  await (wait === 'button' ? screen.findByRole('button', { name: 'List options' }) : screen.findByRole('group', { name: 'List options' })) // the lists have loaded
   return { me, list }
 }
 
@@ -191,5 +191,54 @@ describe('adding a task from the three dots', () => {
     const saved = (await backend.data(me.id).load()).tasks.find((t) => t.text === 'Water the herbs')!
     expect(saved.list_id).toBe(list.id)
     expect(saved.due_at).toBeNull()
+  })
+})
+
+describe('the choices beside the lists on a desktop screen', () => {
+  // A desktop is a window at least 1024 px wide: the same line the top bar draws its desktop header at.
+  beforeEach(() => {
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true, writable: true,
+      value: (query: string) => ({ matches: query === '(min-width: 1024px)', media: query, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, onchange: null, dispatchEvent: () => false }),
+    })
+  })
+  afterEach(() => { delete (window as { matchMedia?: unknown }).matchMedia })
+
+  it('are a plus, a pencil and a red bin right in the row, and there are no three dots', async () => {
+    await openList(0, 'group')
+    expect(screen.queryByRole('button', { name: 'List options' })).not.toBeInTheDocument() // no three dots
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    const group = screen.getByRole('group', { name: 'List options' })
+    const buttons = within(group).getAllByRole('button')
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Add task', 'Rename', 'Delete'])
+    expect(buttons.map((b) => b.textContent)).toEqual(['', '', '']) // pictures only
+    expect(buttons.map((b) => b.querySelector('svg')?.getAttribute('class')?.match(/lucide-(plus|pencil|trash)/)?.[1])).toEqual(['plus', 'pencil', 'trash'])
+    expect(buttons.map((b) => b.getAttribute('title'))).toEqual(['Add task', 'Rename', 'Delete']) // the name on hover
+    expect(buttons[2]).toHaveClass('text-danger') // the bin is red
+    // in the same row as the list buttons, after the last of them
+    const row = group.parentElement!
+    expect(row).toContainElement(screen.getByRole('link', { name: /All lists/ }))
+  })
+
+  it('are only the plus when no list is open (All lists)', async () => {
+    await openList('all', 'group')
+    const group = screen.getByRole('group', { name: 'List options' })
+    expect(within(group).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['Add task'])
+  })
+
+  it('do what they say: the plus opens the new task box, the pencil the rename box and the bin the delete question', async () => {
+    const user = userEvent.setup()
+    await openList(0, 'group')
+    const group = () => screen.getByRole('group', { name: 'List options' })
+    await user.click(within(group()).getByRole('button', { name: 'Add task' }))
+    expect(await screen.findByRole('dialog', { name: 'New task' })).toBeInTheDocument()
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await user.click(within(group()).getByRole('button', { name: 'Rename' }))
+    expect(await screen.findByRole('dialog', { name: 'Rename list' })).toBeInTheDocument()
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await user.click(within(group()).getByRole('button', { name: 'Delete' }))
+    expect(await screen.findByRole('dialog', { name: /Delete/ })).toBeInTheDocument()
   })
 })

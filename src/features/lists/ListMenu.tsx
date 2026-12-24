@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { EllipsisVertical, Pencil, Plus, Trash2, type LucideIcon } from 'lucide-react'
+import { useMedia } from '../../hooks/useMedia'
 import { cn } from '../../lib/cn'
+
+/** From here the app is drawn as a desktop (the same line the top bar uses): the choices are in the row itself, not behind the three dots. */
+const DESKTOP = '(min-width: 1024px)'
 
 /** One choice: only its picture. Its name is what a screen reader says (and what a test finds it by), not something written in the card. */
 function Item({ icon: Icon, label, onChoose, danger }: { icon: LucideIcon; label: string; onChoose: () => void; danger?: boolean }) {
@@ -14,18 +18,31 @@ function Item({ icon: Icon, label, onChoose, danger }: { icon: LucideIcon; label
   )
 }
 
+/** On a desktop: one choice as a round icon button in the row beside the lists, with its name on hover and for a screen reader. */
+function Inline({ icon: Icon, label, onChoose, danger }: { icon: LucideIcon; label: string; onChoose: () => void; danger?: boolean }) {
+  return (
+    <button type="button" aria-label={label} title={label} onClick={onChoose}
+      className={cn('grid h-9 w-9 shrink-0 place-items-center rounded-full transition-colors duration-150 ease-calm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40',
+        danger ? 'text-danger hover:bg-danger/10' : 'text-ink2 hover:bg-raised hover:text-ink')}>
+      <Icon size={18} strokeWidth={1.5} aria-hidden="true" />
+    </button>
+  )
+}
+
 const ITEM_W = 44 // px each choice
 const GAP = 4
 const PAD = 6
 const MARGIN = 8 // from the edge of the screen
 
 /**
- * The three dots beside the lists. They open a small card with what can be done with the list that is open, side by side in one row, as
- * pictures only: a plus (Add task), a pencil (Rename) and a bin in red (Delete); the last two only when a list is open, not with All lists. The
+ * What can be done with the list that is open: Add task, Rename and Delete (the last two only when a list is open, not with All lists), as
+ * pictures only. On a desktop they are right there beside the lists, as three round icon buttons. On a phone, three dots beside the lists
+ * open a small card with them, side by side in one row: a plus (Add task), a pencil (Rename) and a bin in red (Delete); the last two only when a list is open, not with All lists. The
  * card is as wide as its choices (never wider than the screen), so nothing in it has to be scrolled to. It is drawn over the page, not inside the bar,
  * so the bar's row that slides sideways cannot cut it off.
  */
 export function ListMenu({ canEdit, onAdd, onRename, onDelete }: { canEdit: boolean; onAdd: () => void; onRename: () => void; onDelete: () => void }) {
+  const desktop = useMedia(DESKTOP)
   const [open, setOpen] = useState(false)
   const [at, setAt] = useState<{ top: number; left?: number; right?: number; width?: number }>({ top: 0 })
   const button = useRef<HTMLButtonElement>(null)
@@ -47,6 +64,8 @@ export function ListMenu({ canEdit, onAdd, onRename, onDelete }: { canEdit: bool
     setAt({ top: r.bottom + 8, left, width })
     setOpen(true)
   }
+
+  useEffect(() => { if (desktop) setOpen(false) }, [desktop]) // the window became a desktop with the card open: the icons are in the row now
 
   useEffect(() => {
     if (!open) return
@@ -78,6 +97,16 @@ export function ListMenu({ canEdit, onAdd, onRename, onDelete }: { canEdit: bool
   }
 
   const choose = (action: () => void) => () => { close(false); action() }
+
+  if (desktop) {
+    return (
+      <div role="group" aria-label="List options" className="ml-1 flex shrink-0 items-center gap-0.5">
+        <Inline icon={Plus} label="Add task" onChoose={onAdd} />
+        {canEdit && <Inline icon={Pencil} label="Rename" onChoose={onRename} />}
+        {canEdit && <Inline icon={Trash2} label="Delete" onChoose={onDelete} danger />}
+      </div>
+    )
+  }
 
   return (
     <>
