@@ -126,8 +126,9 @@ export function ProductivityPage() {
                   const side = i < series.length / 3 ? 'left-0' : i >= (series.length * 2) / 3 ? 'right-0' : 'left-1/2 -translate-x-1/2'
                   return (
                     <li key={s.key} tabIndex={0} aria-label={`${s.long}: ${s.added} added, ${s.completed} completed, ${s.deleted} deleted`}
-                      className="group relative flex h-full min-w-0 flex-1 items-end justify-center gap-[2px] rounded-xl px-0.5 outline-none sm:gap-1">
-                      {/* Hover, a tap or the keyboard highlights the column and shows the numbers above it. */}
+                      className="group pointer-events-none relative flex h-full min-w-0 flex-1 items-end justify-center gap-[2px] rounded-xl px-0.5 outline-none sm:gap-1">
+                      {/* Pointing at a bar, tapping it, or the keyboard highlights the column and shows the numbers above it. Only the bars take the
+                          pointer (the column itself does not), so the empty space around them does nothing. */}
                       <span aria-hidden="true"
                         className="pointer-events-none absolute inset-x-0 bottom-[-6px] z-0 rounded-xl bg-ink/[0.05] opacity-0 transition-opacity group-hover:opacity-100 group-focus:opacity-100"
                         style={{ height: `max(36px, calc(${pct(tallest)} + 12px))` }}>
@@ -142,7 +143,7 @@ export function ProductivityPage() {
                         </span>
                       </span>
                       {SERIES.map((x) => (
-                        <span key={x.id} className="relative z-10 w-full max-w-6 rounded-md" style={{ height: pct(s[x.id]), minHeight: s[x.id] ? 3 : 0, background: x.color }} />
+                        <span key={x.id} className="pointer-events-auto relative z-10 w-full max-w-6 rounded-md" style={{ height: pct(s[x.id]), minHeight: s[x.id] ? 3 : 0, background: x.color }} />
                       ))}
                     </li>
                   )

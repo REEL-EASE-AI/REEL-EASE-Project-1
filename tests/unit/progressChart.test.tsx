@@ -235,11 +235,22 @@ describe('the Progress page', () => {
     await screen.findByRole('heading', { name: 'Task in the last' }, { timeout: 4000 })
     await screen.findByLabelText(/^Today: 3 added, 1 completed, 1 deleted$/, {}, { timeout: 4000 }) // two tasks, and the one deleted counts as added too
     const today = groups().at(-1)!
-    await user.click(today) // a tap focuses it: the numbers open above the bars
+    await user.click(today.querySelector('span.rounded-md')!) // a tap on a bar focuses its day: the numbers open above the bars
     expect(today).toHaveFocus()
     expect(within(today).getByText('3')).toBeInTheDocument()
     expect(within(today).getByText(/^added$/)).toBeInTheDocument()
     expect(within(today).getByText(/^deleted$/)).toBeInTheDocument()
+  })
+
+  it('answers only to the bars: the empty space around them takes no pointer, and a bar does', async () => {
+    await open(async (data, list) => { await data.createTask({ list_id: list, text: 'Rake' }) })
+    const today = groups().at(-1)!
+    expect(today).toHaveClass('pointer-events-none') // the column is not a target: empty space above or beside the bars does nothing
+    const bars = [...today.querySelectorAll('span.rounded-md')]
+    expect(bars).toHaveLength(3) // Added, Completed, Deleted
+    for (const bar of bars) expect(bar).toHaveClass('pointer-events-auto') // each bar is
+    expect(today.querySelector('[aria-hidden="true"]')).toHaveClass('pointer-events-none') // and the highlight and its numbers never catch it
+    expect(today.tabIndex).toBe(0) // the keyboard still reaches each day
   })
 
   it('shows a deleted task that was done too: it stays in Added and Completed, and is in Deleted', async () => {
