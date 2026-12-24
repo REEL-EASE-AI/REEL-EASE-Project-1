@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Bell, Trash2 } from 'lucide-react'
 import { useStore } from '../../app/DataProvider'
 import { Button } from '../../components/ui/Button'
+import { DateTimeField } from '../../components/ui/DateTimeField'
 import { Notice } from '../../components/ui/Notice'
 import { useAction } from '../../hooks/useAction'
 import { formatDue, fromLocalInput, toLocalInput } from '../../lib/dates'
@@ -34,9 +35,8 @@ export function RemindersPanel() {
             <Bell size={14} strokeWidth={1.5} className="shrink-0 text-ink3" aria-hidden="true" />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[14px]">{r.title}</span>
-              <input aria-label={`Change time for ${r.title}`} type="datetime-local" defaultValue={toLocalInput(r.remind_at)}
-                onBlur={(e) => { const iso = fromLocalInput(e.target.value); if (iso && iso !== r.remind_at) void act.run(() => updateReminder(r.id, { remind_at: iso })) }}
-                className="meta mt-0.5 h-7 w-full max-w-[200px] rounded-control border border-transparent bg-transparent px-0 hover:border-line" />
+              <DateTimeField compact ariaLabel={`Change time for ${r.title}`} value={toLocalInput(r.remind_at)}
+                onChange={(v) => { const iso = fromLocalInput(v); if (iso && iso !== r.remind_at) void act.run(() => updateReminder(r.id, { remind_at: iso })) }} />
             </span>
             <button aria-label={`Cancel reminder ${r.title}`} onClick={() => void act.run(() => deleteReminder(r.id))}
               className="grid h-8 w-8 place-items-center rounded-control text-ink3 hover:bg-raised hover:text-danger"><Trash2 size={14} strokeWidth={1.5} /></button>
@@ -50,8 +50,7 @@ export function RemindersPanel() {
         <label htmlFor="rem-title" className="sr-only">Reminder</label>
         <input id="rem-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Remind me about" maxLength={200}
           className="h-10 w-full rounded-control border border-line bg-card px-3 text-[14px] placeholder:text-ink3" />
-        <label htmlFor="rem-when" className="sr-only">When</label>
-        <input id="rem-when" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className="h-10 w-full rounded-control border border-line bg-card px-3 text-[14px]" />
+        <DateTimeField ariaLabel="When" placeholder="When" value={when} onChange={setWhen} />
         {(formError || act.error) && <Notice tone="error">{formError ?? act.error}</Notice>}
         <Button type="submit" variant="secondary" size="sm" className="w-full" disabled={act.busy}>Add reminder</Button>
       </form>

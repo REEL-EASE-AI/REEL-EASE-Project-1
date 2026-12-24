@@ -1,4 +1,4 @@
-import { Check, ChevronRight, Search, Sparkles, UserRound, type LucideIcon } from 'lucide-react'
+import { Check, ChevronRight, House, Search, Sparkles, UserRound, type LucideIcon } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../app/AuthProvider'
@@ -27,8 +27,8 @@ const OPEN_AFTER_MS = 150
 const CLOSE_AFTER_MS = 250
 
 /**
- * The person's picture in the corner, and what opens from it: who they are (name and email), where their own pages are, light or
- * dark, the time zone, and logging out. The choice of theme stays open so it can be tried; anything else closes the menu.
+ * The person's picture in the corner, and what opens from it: who they are (name and email), where their own pages are (and the way back to the
+ * landing page), light or dark, the time zone, and logging out. The choice of theme stays open so it can be tried; anything else closes the menu.
  */
 export function AccountMenu({ withLinks = true }: {
   /** Off on the landing page, where the profile and the chat are not offered: it keeps the name, the theme, the time zone and logging out. */
@@ -90,6 +90,10 @@ export function AccountMenu({ withLinks = true }: {
             <button type="button" role="menuitem" onClick={() => { setOpen(false); chat.open() }} className={ROW}>
               <Sparkles size={15} strokeWidth={1.5} aria-hidden="true" />{TWIN.name}
             </button>
+            {/* Back to the page people first see, from inside the app, on a phone and on a desktop (this is the same menu). */}
+            <Link role="menuitem" to="/" onClick={() => setOpen(false)} className={ROW}>
+              <House size={15} strokeWidth={1.5} aria-hidden="true" />Landing page
+            </Link>
           </div>}
 
           <div role="group" aria-label="Theme" className={SECTION}>

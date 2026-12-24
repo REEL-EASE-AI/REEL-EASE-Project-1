@@ -81,7 +81,7 @@ export const GUIDE: DocumentContent = {
     {
       title: '6. Productivity',
       blocks: [
-        'Productivity counts your tasks that are done, open and overdue, and charts the last 7 days: how many tasks you completed and how many you added each day.',
+        'Productivity counts your tasks that are done, open and overdue. Its chart shows how many tasks you added, completed and cancelled (deleted before they were done) over the last 7 days, month, 4 months or year: choose 7D, 1M, 4M or 1Y above it. Tap or point at a bar to see its numbers. Cancelled tasks are counted on the device where you deleted them.',
       ],
     },
     {

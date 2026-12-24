@@ -98,7 +98,7 @@ describe('the app’s header on a phone', () => {
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Your account' }))
     const menu = screen.getByRole('menu', { name: 'Your account' })
-    expect(within(menu).getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['My profile', 'ORA', expect.stringMatching(/^TimezoneAuto \(/), 'Log out'])
+    expect(within(menu).getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['My profile', 'ORA', 'Landing page', expect.stringMatching(/^TimezoneAuto \(/), 'Log out'])
     expect(within(menu).getByRole('group', { name: 'Theme' })).toBeInTheDocument()
     expect(within(menu).getByRole('menuitem', { name: 'My profile' })).toHaveAttribute('href', '/app/settings')
     // the time zone list opens under its row inside the card on a phone: beside the card there is no room
@@ -163,7 +163,7 @@ describe('the floating search on a phone', () => {
   })
 })
 
-describe('the tab bar on a phone while the dashboard is scrolled', () => {
+describe('the tab bar on a phone while a page is scrolled', () => {
   async function openAt(path: string) {
     localStorage.clear()
     screenIs(false)
@@ -208,11 +208,13 @@ describe('the tab bar on a phone while the dashboard is scrolled', () => {
     expect(tabs()).not.toHaveClass('translate-y-full')
   })
 
-  it('is only the dashboard that does this: the other pages keep the tab bar where it is', async () => {
+  it('does the same on every other page, not only the dashboard', async () => {
     await openAt('/app/tasks')
     await waitFor(() => expect(screen.getByText('a page')).toBeInTheDocument())
-    scrollTo(300)
     expect(tabs()).not.toHaveClass('translate-y-full')
+    scrollTo(300)
+    expect(tabs()).toHaveClass('translate-y-full')
+    await waitFor(() => expect(tabs()).not.toHaveClass('translate-y-full'), { timeout: 2000 }) // and returns when the scrolling has stopped
   })
 })
 

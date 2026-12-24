@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { useStore } from '../../app/DataProvider'
 import { Button } from '../../components/ui/Button'
+import { DateTimeField } from '../../components/ui/DateTimeField'
 import { Dialog } from '../../components/ui/Dialog'
 import { useAction } from '../../hooks/useAction'
 import { fromLocalInput, nextFullHour, toLocalInput } from '../../lib/dates'
@@ -54,14 +55,8 @@ export function NewTaskDialog({ onClose, defaultListId, due: dueStart = 'next-ho
                 {lists.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
               </select>
             </div>
-            <div>
-              <label htmlFor="nt-due" className="label block">Due</label>
-              <input id="nt-due" type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} className="mt-1.5 h-10 w-full rounded-control border border-line bg-card px-3 text-[14px]" />
-            </div>
-            <div className="sm:col-span-2">
-              <label htmlFor="nt-remind" className="label block">Remind me</label>
-              <input id="nt-remind" type="datetime-local" value={remind} onChange={(e) => setRemind(e.target.value)} className="mt-1.5 h-10 w-full rounded-control border border-line bg-card px-3 text-[14px]" />
-            </div>
+            <DateTimeField id="nt-due" label="Due" value={due} onChange={setDue} clearable />
+            <DateTimeField id="nt-remind" label="Remind me" value={remind} onChange={setRemind} clearable className="sm:col-span-2" />
           </div>
           {(err || act.error) && <p role="alert" className="text-[13px] text-danger">{err ?? act.error}</p>}
         </div>

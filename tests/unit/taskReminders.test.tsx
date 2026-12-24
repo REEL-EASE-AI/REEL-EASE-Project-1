@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { AuthProvider } from '../../src/app/AuthProvider'
@@ -7,6 +7,7 @@ import { SidePanel } from '../../src/features/dashboard/SidePanel'
 import { TasksPage } from '../../src/features/tasks/TasksPage'
 import { setTimeZone } from '../../src/lib/dates'
 import { backend } from '../../src/services'
+import { setDateTime } from './dateTimeHelpers'
 import { peekDemoCode } from '../../src/services/demoService'
 
 /**
@@ -25,7 +26,6 @@ async function account() {
   return { me, data, list, rent }
 }
 const remindersOf = async (data: ReturnType<typeof backend.data>) => (await data.load()).reminders
-const setTime = (input: HTMLElement, value: string) => fireEvent.change(input, { target: { value } })
 
 beforeEach(() => setTimeZone('UTC'))
 afterEach(() => { cleanup(); setTimeZone('') })
@@ -43,7 +43,8 @@ describe('a reminder on a task, from the task list', () => {
     const { data, rent } = await account()
     page()
     const user = await openEdit('Pay rent')
-    setTime(screen.getByLabelText('Remind me'), '2027-03-01T09:30')
+    await setDateTime(user, screen.getByLabelText('Remind me'), '2027-03-01T09:30')
+    expect(screen.getByLabelText('Remind me')).toHaveTextContent(/Mar.*09:30$/) // the box shows what was picked
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(async () => expect(await remindersOf(data)).toEqual([expect.objectContaining({ task_id: rent.id, title: 'Pay rent', remind_at: '2027-03-01T09:30:00.000Z', status: 'pending' })]))
     const shown = await screen.findAllByText(/9:30/)
@@ -57,13 +58,14 @@ describe('a reminder on a task, from the task list', () => {
     await data.createReminder({ title: 'Pay rent', remind_at: '2027-03-01T09:30:00.000Z', task_id: rent.id })
     page()
     let user = await openEdit('Pay rent')
-    expect(screen.getByLabelText('Remind me')).toHaveValue('2027-03-01T09:30')
-    setTime(screen.getByLabelText('Remind me'), '2027-03-02T18:00')
+    expect(screen.getByLabelText('Remind me')).toHaveTextContent(/Mar.*09:30$/)
+    await setDateTime(user, screen.getByLabelText('Remind me'), '2027-03-02T18:00')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(async () => expect((await remindersOf(data)).map((r) => r.remind_at)).toEqual(['2027-03-02T18:00:00.000Z'])) // moved, not added to
 
     user = await openEdit('Pay rent')
-    setTime(screen.getByLabelText('Remind me'), '')
+    await setDateTime(user, screen.getByLabelText('Remind me'), '')
+    expect(screen.getByLabelText('Remind me')).toHaveTextContent('Not set')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(async () => expect(await remindersOf(data)).toEqual([]))
     expect(screen.queryByText(/6:00/)).not.toBeInTheDocument()
@@ -88,13 +90,13 @@ describe('a reminder on a task, from the task list', () => {
     const text = screen.getByLabelText('Task')
     await user.clear(text)
     await user.type(text, 'Pay the rent')
-    setTime(screen.getByLabelText('Remind me'), '2020-01-01T09:00')
+    await setDateTime(user, screen.getByLabelText('Remind me'), '2020-01-01T09:00')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText('Choose a reminder time that has not passed yet')).toBeInTheDocument()
     expect(screen.getByLabelText('Remind me')).toHaveAttribute('aria-invalid', 'true')
     expect((await data.load()).tasks.map((t) => t.text)).toEqual(['Pay rent']) // the rename was not saved either
     expect(await remindersOf(data)).toEqual([])
-    setTime(screen.getByLabelText('Remind me'), '2027-03-01T09:30')
+    await setDateTime(user, screen.getByLabelText('Remind me'), '2027-03-01T09:30')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(async () => expect((await data.load()).tasks.map((t) => t.text)).toEqual(['Pay the rent']))
     expect(await remindersOf(data)).toHaveLength(1)
@@ -128,7 +130,7 @@ describe('a reminder on a task, from New Task on the dashboard', () => {
     const { data } = await account()
     panel()
     const { user, dialog } = await open()
-    setTime(within(dialog).getByLabelText('Remind me'), '2027-03-01T08:15')
+    await setDateTime(user, within(dialog).getByLabelText('Remind me'), '2027-03-01T08:15')
     await user.click(within(dialog).getByRole('button', { name: 'Add task' }))
     await waitFor(async () => expect((await data.load()).tasks.map((t) => t.text)).toContain('Book the dentist'))
     const snap = await data.load()
@@ -140,11 +142,11 @@ describe('a reminder on a task, from New Task on the dashboard', () => {
     const { data } = await account()
     panel()
     const { user, dialog } = await open()
-    setTime(within(dialog).getByLabelText('Remind me'), '2020-01-01T09:00')
+    await setDateTime(user, within(dialog).getByLabelText('Remind me'), '2020-01-01T09:00')
     await user.click(within(dialog).getByRole('button', { name: 'Add task' }))
     expect(await within(dialog).findByText('Choose a reminder time that has not passed yet')).toBeInTheDocument()
     expect((await data.load()).tasks.map((t) => t.text)).toEqual(['Pay rent']) // nothing half-made
-    setTime(within(dialog).getByLabelText('Remind me'), '')
+    await setDateTime(user, within(dialog).getByLabelText('Remind me'), '')
     await user.click(within(dialog).getByRole('button', { name: 'Add task' }))
     await waitFor(async () => expect((await data.load()).tasks.map((t) => t.text).sort()).toEqual(['Book the dentist', 'Pay rent']))
     expect(await remindersOf(data)).toEqual([])

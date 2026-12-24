@@ -1,9 +1,10 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { AuthProvider } from '../../src/app/AuthProvider'
 import { DataProvider } from '../../src/app/DataProvider'
 import { SchedulePage } from '../../src/features/schedule/SchedulePage'
+import { setClock } from './dateTimeHelpers'
 import { monthName, monthOf, yearOf } from '../../src/lib/dates'
 import { backend } from '../../src/services'
 import { DEMO_EMAIL, DEMO_PASSWORD } from '../../src/services/demoService'
@@ -120,8 +121,8 @@ describe('opening an event', () => {
     const dialog = screen.getByRole('dialog', { name: 'Event details' })
     expect(within(dialog).getByLabelText('Title')).toHaveValue('Dentist')
     expect(within(dialog).getByLabelText('Type')).toHaveValue('appointment')
-    expect((within(dialog).getByLabelText('Starts') as HTMLInputElement).value).toMatch(/T13:00$/)
-    expect((within(dialog).getByLabelText('Ends') as HTMLInputElement).value).toMatch(/T14:00$/)
+    expect(within(dialog).getByLabelText('Starts')).toHaveTextContent(/13:00$/)
+    expect(within(dialog).getByLabelText('Ends')).toHaveTextContent(/14:00$/)
     expect(within(dialog).getByLabelText('Venue')).toHaveValue('')
   })
 
@@ -130,9 +131,9 @@ describe('opening an event', () => {
     const me = await setup()
     await user.click(within((await screen.findByText('Dentist')).closest('li')!).getByRole('button', { name: /^Dentist/ }))
     const dialog = screen.getByRole('dialog', { name: 'Event details' })
-    const starts = within(dialog).getByLabelText('Starts') as HTMLInputElement
-    fireEvent.change(starts, { target: { value: starts.value.slice(0, 11) + '15:30' } })
-    expect((within(dialog).getByLabelText('Ends') as HTMLInputElement).value).toMatch(/T16:30$/) // the end moves along when it would fall before the start
+    await setClock(user, within(dialog).getByLabelText('Starts'), '15:30')
+    expect(within(dialog).getByLabelText('Starts')).toHaveTextContent(/15:30$/)
+    expect(within(dialog).getByLabelText('Ends')).toHaveTextContent(/16:30$/) // the end moves along when it would fall before the start
     await user.type(within(dialog).getByLabelText('Venue'), 'Smile Clinic, Ikeja')
     await user.click(within(dialog).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Event details' })).not.toBeInTheDocument())
@@ -157,8 +158,7 @@ describe('opening an event', () => {
     const me = await setup()
     await user.click(within((await screen.findByText('Dentist')).closest('li')!).getByRole('button', { name: /^Dentist/ }))
     const dialog = screen.getByRole('dialog', { name: 'Event details' })
-    const ends = within(dialog).getByLabelText('Ends') as HTMLInputElement
-    fireEvent.change(ends, { target: { value: ends.value.slice(0, 11) + '09:00' } })
+    await setClock(user, within(dialog).getByLabelText('Ends'), '09:00')
     await user.click(within(dialog).getByRole('button', { name: 'Save' }))
     expect(within(dialog).getByText('The end time must be after the start')).toBeInTheDocument()
     await user.clear(within(dialog).getByLabelText('Title'))

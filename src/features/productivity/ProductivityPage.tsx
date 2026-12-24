@@ -1,40 +1,56 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useAuth } from '../../app/AuthProvider'
 import { useStore } from '../../app/DataProvider'
 import { PageHeader } from '../../components/ui/PageHeader'
-import { addDays, dateText, isOverdue, sameDay, startOfDay } from '../../lib/dates'
+import { cn } from '../../lib/cn'
+import { isOverdue } from '../../lib/dates'
+import { loadTaskLog, TASK_LOG_CHANGED, type TaskLog } from '../tasks/taskLog'
+import { buildSeries, RANGES, type Range } from './series'
 
-const DAYS = 7
-const DONE_COLOR = '#5b57f5'
-const ADDED_COLOR = '#b3c4e6'
-const TICKS = 5
-const PLOT_H = 240
+/** In the order they are drawn, and listed. */
+const SERIES = [
+  { id: 'added', name: 'Added', color: '#b3c4e6' },
+  { id: 'completed', name: 'Completed', color: '#5b57f5' },
+  { id: 'cancelled', name: 'Cancelled', color: '#ee8a8f' },
+] as const
+const TICKS = 4
+const PLOT_H = 132
 
-/** Round the top of the scale up so the axis always has five even steps (0–5 for small counts). */
+/** Round the top of the scale up so the axis always has even steps (0 to 4 for small counts). */
 function scale(maxCount: number): { step: number; top: number } {
   const step = Math.max(1, Math.ceil(maxCount / TICKS))
   return { step, top: step * TICKS }
 }
 
+/** The counts of cancelled tasks kept on this device, read again whenever they change (here, in another tab, or by ORA). */
+function useTaskLog(userId: string): TaskLog {
+  const [log, setLog] = useState(() => loadTaskLog(userId))
+  useEffect(() => {
+    const read = () => setLog(loadTaskLog(userId))
+    read()
+    window.addEventListener(TASK_LOG_CHANGED, read)
+    window.addEventListener('storage', read)
+    return () => { window.removeEventListener(TASK_LOG_CHANGED, read); window.removeEventListener('storage', read) }
+  }, [userId])
+  return log
+}
+
 export function ProductivityPage() {
   const { tasks } = useStore()
+  const { user } = useAuth()
+  const log = useTaskLog(user?.id ?? '')
+  const [range, setRange] = useState<Range>('7d')
 
   const m = useMemo(() => {
-    const today = startOfDay(new Date())
-    const series = Array.from({ length: DAYS }, (_, i) => {
-      const day = addDays(today, i - (DAYS - 1))
-      return {
-        day,
-        done: tasks.filter((t) => t.completed_at && sameDay(new Date(t.completed_at), day)).length,
-        added: tasks.filter((t) => sameDay(new Date(t.created_at), day)).length,
-      }
-    })
     const done = tasks.filter((t) => t.is_completed).length
     const open = tasks.length - done
     const overdue = tasks.filter((t) => !t.is_completed && isOverdue(t.due_at)).length
-    return { series, done, open, overdue, total: tasks.length }
+    return { done, open, overdue, total: tasks.length }
   }, [tasks])
+  const series = useMemo(() => buildSeries(range, tasks, log), [range, tasks, log])
+  const title = RANGES.find((r) => r.id === range)!.title
 
-  const { step, top } = scale(Math.max(0, ...m.series.flatMap((s) => [s.done, s.added])))
+  const { step, top } = scale(Math.max(0, ...series.flatMap((s) => [s.added, s.completed, s.cancelled])))
   const rate = m.total ? Math.round((m.done / m.total) * 100) : 0
   const pct = (n: number) => `${(n / top) * 100}%`
 
@@ -57,29 +73,37 @@ export function ProductivityPage() {
         ))}
       </dl>
 
-      <section
-        aria-label="Tasks per day"
-        className="card mt-6 p-5 sm:p-7"
-      >
-        <h2 className="text-[22px] font-semibold leading-7">Tasks in the last {DAYS} days</h2>
+      <section aria-label="Tasks over time" className="card mt-6 p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+          <h2 className="text-[17px] font-semibold leading-6">{title}</h2>
+          <div role="radiogroup" aria-label="Period" className="flex shrink-0 rounded-control bg-raised p-0.5">
+            {RANGES.map((r) => {
+              const on = r.id === range
+              return (
+                <button key={r.id} type="button" role="radio" aria-checked={on} aria-label={r.long} onClick={() => setRange(r.id)}
+                  className={cn('h-7 min-w-[2.5rem] rounded-[8px] px-2.5 text-[12px] font-medium transition-colors duration-150 ease-calm',
+                    on ? 'bg-card text-ink shadow-small' : 'text-ink3 hover:text-ink')}>
+                  {r.label}
+                </button>
+              )
+            })}
+          </div>
+        </div>
 
-        <ul className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-[15px] text-ink2">
-          {[
-            ['Completed', DONE_COLOR],
-            ['Added', ADDED_COLOR],
-          ].map(([name, color]) => (
-            <li key={name} className="flex items-center gap-2.5">
-              <span className="h-4 w-4 rounded-[5px]" style={{ background: color }} aria-hidden="true" />
-              {name}
+        <ul className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-ink2">
+          {SERIES.map((s) => (
+            <li key={s.id} className="flex items-center gap-2">
+              <span className="h-3 w-3 rounded-[4px]" style={{ background: s.color }} aria-hidden="true" />
+              {s.name}
             </li>
           ))}
         </ul>
 
-        {/* Top padding leaves room for the tooltip above the tallest bar. */}
-        <div className="mt-2 flex gap-3 pt-[88px]">
-          <div className="relative w-6 shrink-0" style={{ height: PLOT_H }} aria-hidden="true">
+        {/* A little room above the bars for the tooltip, which opens over the card's own heading when the bar is tall. */}
+        <div className="mt-1 flex gap-2 pt-5">
+          <div className="relative w-5 shrink-0" style={{ height: PLOT_H }} aria-hidden="true">
             {Array.from({ length: TICKS + 1 }, (_, i) => (
-              <span key={i} className="tnum absolute right-0 translate-y-1/2 text-[14px] leading-none text-ink3" style={{ bottom: `${(i / TICKS) * 100}%` }}>
+              <span key={i} className="tnum absolute right-0 translate-y-1/2 text-[12px] leading-none text-ink3" style={{ bottom: `${(i / TICKS) * 100}%` }}>
                 {i * step}
               </span>
             ))}
@@ -88,56 +112,45 @@ export function ProductivityPage() {
           <div className="min-w-0 flex-1">
             <div className="relative" style={{ height: PLOT_H }}>
               {Array.from({ length: TICKS + 1 }, (_, i) => (
-                <div
-                  key={i}
-                  aria-hidden="true"
+                <div key={i} aria-hidden="true"
                   className={i === 0 ? 'absolute inset-x-0 border-t border-ink/20' : 'absolute inset-x-0 border-t border-dashed border-ink/10'}
-                  style={{ bottom: `${(i / TICKS) * 100}%` }}
-                />
+                  style={{ bottom: `${(i / TICKS) * 100}%` }} />
               ))}
 
-              <ul className="absolute inset-0 flex" aria-label={`Completed and added tasks for each of the last ${DAYS} days`}>
-                {m.series.map((s, i) => {
-                  const label = i === DAYS - 1 ? 'Today' : dateText(s.day, { weekday: 'long' })
-                  const tallest = Math.max(s.done, s.added)
+              <ul className="absolute inset-0 flex" aria-label={`Added, completed and cancelled tasks, ${title.replace('Tasks in the ', 'for the ')}`}>
+                {series.map((s, i) => {
+                  const tallest = Math.max(s.added, s.completed, s.cancelled)
+                  // The tooltip is as wide as its words, so by the edges of the card it opens inwards instead of off the screen.
+                  const side = i < series.length / 3 ? 'left-0' : i >= (series.length * 2) / 3 ? 'right-0' : 'left-1/2 -translate-x-1/2'
                   return (
-                    <li
-                      key={s.day.toISOString()}
-                      tabIndex={0}
-                      aria-label={`${label}: ${s.done} completed, ${s.added} added`}
-                      className="group relative flex h-full flex-1 items-end justify-center gap-1 rounded-2xl outline-none sm:gap-1.5"
-                    >
-                      {/* Hover and focus highlight with the tooltip on top. */}
-                      <span
-                        aria-hidden="true"
-                        className="pointer-events-none absolute left-1 right-1 z-0 rounded-2xl bg-ink/[0.05] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
-                        style={{ bottom: -10, height: `max(48px, calc(${pct(tallest)} + 20px))` }}
-                      >
-                        <span className="absolute bottom-full left-1/2 mb-2 flex -translate-x-1/2 flex-col gap-2 whitespace-nowrap rounded-xl bg-[#1f2937] px-3.5 py-2.5 text-[15px] leading-none text-white shadow-lg">
-                          {[
-                            [s.done, 'completed', DONE_COLOR],
-                            [s.added, 'added', ADDED_COLOR],
-                          ].map(([n, name, color]) => (
-                            <span key={name as string} className="flex items-center gap-2.5">
-                              <span className="h-4 w-4 rounded-[5px]" style={{ background: color as string }} />
-                              <span className="tnum">{n}</span> {name}
+                    <li key={s.key} tabIndex={0} aria-label={`${s.long}: ${s.added} added, ${s.completed} completed, ${s.cancelled} cancelled`}
+                      className="group relative flex h-full min-w-0 flex-1 items-end justify-center gap-[2px] rounded-xl px-0.5 outline-none sm:gap-1">
+                      {/* Hover, a tap or the keyboard highlights the column and shows the numbers above it. */}
+                      <span aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-0 bottom-[-6px] z-0 rounded-xl bg-ink/[0.05] opacity-0 transition-opacity group-hover:opacity-100 group-focus:opacity-100"
+                        style={{ height: `max(36px, calc(${pct(tallest)} + 12px))` }}>
+                        <span className={cn('absolute bottom-full z-20 mb-2 flex flex-col gap-1.5 whitespace-nowrap rounded-xl bg-[#1f2937] px-3 py-2 text-[13px] leading-none text-white shadow-lg', side)}>
+                          <span className="font-medium">{s.long}</span>
+                          {SERIES.map((x) => (
+                            <span key={x.id} className="flex items-center gap-2">
+                              <span className="h-3 w-3 rounded-[4px]" style={{ background: x.color }} />
+                              <span className="tnum">{s[x.id]}</span> {x.name.toLowerCase()}
                             </span>
                           ))}
                         </span>
                       </span>
-                      <span className="relative z-10 w-3 rounded-lg sm:w-8 lg:w-10" style={{ height: pct(s.done), background: DONE_COLOR }} />
-                      <span className="relative z-10 w-3 rounded-lg sm:w-8 lg:w-10" style={{ height: pct(s.added), background: ADDED_COLOR }} />
+                      {SERIES.map((x) => (
+                        <span key={x.id} className="relative z-10 w-full max-w-6 rounded-md" style={{ height: pct(s[x.id]), minHeight: s[x.id] ? 3 : 0, background: x.color }} />
+                      ))}
                     </li>
                   )
                 })}
               </ul>
             </div>
 
-            <ul className="mt-4 flex" aria-hidden="true">
-              {m.series.map((s, i) => (
-                <li key={s.day.toISOString()} className="flex-1 text-center text-[14px] text-ink3">
-                  {i === DAYS - 1 ? 'Today' : dateText(s.day, { weekday: 'short' })}
-                </li>
+            <ul className="mt-2 flex" aria-hidden="true">
+              {series.map((s) => (
+                <li key={s.key} className={cn('min-w-0 flex-1 text-center text-[12px] text-ink3', s.today && 'font-semibold text-ink')}>{s.label}</li>
               ))}
             </ul>
           </div>

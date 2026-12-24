@@ -31,8 +31,8 @@ function Body() {
   const zone = normalisePreferences(settings.preferences).timeZone // pages start afresh when the time zone changes, so none is left on the old one
   const isDashboard = !!useMatch({ path: '/app', end: true })
   useLoadingHold(loading && !loadError) // the one loading screen stays up while the data comes in
-  // On the dashboard of a phone the tab bar slides down out of the way while the page is being scrolled, and comes back when it has stopped.
-  const scrolling = useScrolling(isDashboard)
+  // On every page of a phone the tab bar slides down out of the way while the page is being scrolled, and comes back when it has stopped.
+  const scrolling = useScrolling(true)
   useReminderNotifier()
   usePushSync()
 

@@ -25,7 +25,8 @@ import { processDictation } from '../ora/dictation'
 import { canSpeak, playCue, speak, stopSpeaking, takeCutShort, trimFollowUp, useSpeaking } from '../ora/voice'
 import { WAIT_WORD_MS, lineFor, markCutOff } from '../ora/spokenLines'
 import { CHAT_CLEARED, CHAT_IDLE_CHECK_MS, CHAT_IDLE_MINUTES, archiveChat, chatTitle, deleteChat, loadChat, loadHistory, saveChat, type PastChat } from './chatMemory'
-import { deletedBetween, forgetDeleted, recordDeleted } from '../tasks/taskHistory'
+import { deletedBetween, deletedTasksBetween, forgetDeleted, recordDeleted } from '../tasks/taskHistory'
+import { forgetCancelled, recordCancelled } from '../tasks/taskLog'
 
 const SUGGESTIONS = [
   { text: 'What do I have today?', icon: CalendarDays },
@@ -319,7 +320,10 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
       if (made.undo || learnt.undo) {
         kept.current = [...kept.current, { ...(made.undo ?? { until: Date.now() + UNDO_WINDOW_MS, ids: [] }), ...(learnt.undo ? { notes: learnt.undo } : {}), messageId: id, undone: false }].slice(-5)
       }
-      if (made.undo) recordDeleted(user!.id, deletedBetween(made.undo.before, made.undo.after)) // for the task history
+      if (made.undo) {
+        recordDeleted(user!.id, deletedBetween(made.undo.before, made.undo.after)) // for the task history
+        recordCancelled(user!.id, deletedTasksBetween(made.undo.before, made.undo.after)) // and the Progress chart
+      }
       if (via === 'called' && thread.current) thread.current = { ...thread.current, at: Date.now() } // the quiet is counted from the answer, not from the question
       if (late) setError(null)
       if (res.proposals.length) void store.refresh()
@@ -387,6 +391,7 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
           await undoChange(data, last.before, last.after)
           last.undone = true
           forgetDeleted(user!.id, deletedBetween(last.before, last.after).map((d) => d.id)) // they are tasks again, so not history
+          forgetCancelled(user!.id, deletedTasksBetween(last.before, last.after)) // and not cancelled
           // The log is told too. If that fails the data is still back as it was, and the cards say so.
           const marked = last.ids.length ? await assistant.markUndone(last.ids).catch(() => [] as AiAction[]) : []
           const logged = new Map(marked.map((a) => [a.id, a]))

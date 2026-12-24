@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { AuthProvider } from '../../src/app/AuthProvider'
@@ -7,6 +7,7 @@ import { CalendarTimeline } from '../../src/features/dashboard/CalendarTimeline'
 import { calendarFocus, clearCalendarFocus, showOnCalendar } from '../../src/features/dashboard/calendarFocus'
 import { SchedulePage } from '../../src/features/schedule/SchedulePage'
 import { backend } from '../../src/services'
+import { setDateTime } from './dateTimeHelpers'
 import { DEMO_EMAIL, DEMO_PASSWORD } from '../../src/services/demoService'
 
 const DAY = 86_400_000
@@ -88,12 +89,8 @@ describe('the dashboard calendar and what is added on My Schedule', () => {
     const day = at(21, 9)
     const starts = within(dialog).getByLabelText('Starts')
     const ends = within(dialog).getByLabelText('Ends')
-    await act(async () => {
-      // datetime-local boxes are set by value
-      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
-      set.call(starts, local(day)); starts.dispatchEvent(new Event('input', { bubbles: true }))
-      set.call(ends, local(at(21, 10))); ends.dispatchEvent(new Event('input', { bubbles: true }))
-    })
+    await setDateTime(user, starts, local(day))
+    await setDateTime(user, ends, local(at(21, 10)))
     await user.click(within(dialog).getByRole('button', { name: 'Add event' }))
     await waitFor(() => expect(calendarFocus()).not.toBeNull())
     expect(calendarFocus()!.toDateString()).toBe(new Date(day).toDateString())

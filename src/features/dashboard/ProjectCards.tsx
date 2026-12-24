@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { CalendarDays, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react'
+import { useAuth } from '../../app/AuthProvider'
 import { useStore } from '../../app/DataProvider'
 import { Button } from '../../components/ui/Button'
 import { ConfirmDialog, Dialog } from '../../components/ui/Dialog'
@@ -10,6 +11,7 @@ import { useAction } from '../../hooks/useAction'
 import { cn } from '../../lib/cn'
 import { formatDay } from '../../lib/dates'
 import { checkListName } from '../../lib/validation'
+import { recordCancelled } from '../tasks/taskLog'
 import type { TaskList } from '../../types'
 
 // The card colours come from the gradient ring round the assistant button, minus its brightest colours (yellow and the
@@ -111,6 +113,7 @@ export function ProjectCards() {
 /** Three-dot menu on a list card: rename or delete. Sits beside the card link, not inside it. */
 function ListMenu({ list, light }: { list: TaskList; light: boolean }) {
   const { tasks, renameList, deleteList } = useStore()
+  const { user } = useAuth()
   const [open, setOpen] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -168,7 +171,11 @@ function ListMenu({ list, light }: { list: TaskList; light: boolean }) {
         <ConfirmDialog title={`Delete “${list.name}”?`} confirmLabel="Delete list" busy={del.busy} error={del.error}
           body={<>This also deletes its {count} {count === 1 ? 'task' : 'tasks'}. This cannot be undone.</>}
           onClose={() => setDeleting(false)}
-          onConfirm={async () => { const ok = await del.run(async () => { await deleteList(list.id); return true }); if (ok) setDeleting(false) }} />
+          onConfirm={async () => {
+            const going = tasks.filter((t) => t.list_id === list.id) // deleted with the list: those not done are cancelled
+            const ok = await del.run(async () => { await deleteList(list.id); return true })
+            if (ok) { if (user) recordCancelled(user.id, going); setDeleting(false) }
+          }} />
       )}
     </div>
   )

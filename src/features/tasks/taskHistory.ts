@@ -1,4 +1,4 @@
-import type { Snapshot } from '../../types'
+import type { Snapshot, Task } from '../../types'
 
 /**
  * Tasks have no "cancelled" state, and a deleted task is simply gone. So that the history can show what was dropped, the app writes
@@ -48,6 +48,12 @@ export function forgetDeleted(userId: string, ids: string[]) {
 
 export function clearDeleted(userId: string) {
   write(userId, [])
+}
+
+/** The same tasks as they were (the day each was added, whether it was done): what the Progress chart counts as cancelled. */
+export function deletedTasksBetween(before: Snapshot, after: Snapshot): Task[] {
+  const still = new Set(after.tasks.map((t) => t.id))
+  return before.tasks.filter((t) => !still.has(t.id))
 }
 
 /** The tasks that are in `before` and not in `after`: what a change deleted. */

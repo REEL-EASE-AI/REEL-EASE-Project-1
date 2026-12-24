@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Trash2 } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
+import { DateTimeField } from '../../components/ui/DateTimeField'
 import { Dialog } from '../../components/ui/Dialog'
 import { Field } from '../../components/ui/Field'
 import { Notice } from '../../components/ui/Notice'
@@ -77,8 +78,8 @@ export function EventDialog({ item, defaultStart, onClose, onSave, onDelete }: {
             </select>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Starts" type="datetime-local" value={start} onChange={(e) => changeStart(e.target.value)} />
-            <Field label="Ends" type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />
+            <DateTimeField label="Starts" value={start} onChange={changeStart} />
+            <DateTimeField label="Ends" value={end} onChange={setEnd} />
           </div>
           <Field label="Venue" value={venue} onChange={(e) => setVenue(e.target.value)} maxLength={VENUE_MAX + 50} placeholder="Where is it? (optional)" />
           {(err || act.error) && <Notice tone="error">{err ?? act.error}</Notice>}

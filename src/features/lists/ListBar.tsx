@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { useAuth } from '../../app/AuthProvider'
 import { useStore } from '../../app/DataProvider'
 import { Button } from '../../components/ui/Button'
 import { ConfirmDialog, Dialog } from '../../components/ui/Dialog'
@@ -9,6 +10,7 @@ import { useAction } from '../../hooks/useAction'
 import { cn } from '../../lib/cn'
 import { checkListName } from '../../lib/validation'
 import { NewTaskDialog } from '../tasks/NewTaskDialog'
+import { recordCancelled } from '../tasks/taskLog'
 import { ListMenu } from './ListMenu'
 import type { TaskList } from '../../types'
 
@@ -23,6 +25,7 @@ export function ListBar({ active, onDeleted }: {
   onDeleted: () => void
 }) {
   const { lists, tasks, openCount, renameList, deleteList } = useStore()
+  const { user } = useAuth()
   const [dialog, setDialog] = useState<'rename' | 'delete' | null>(null)
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState('')
@@ -49,8 +52,9 @@ export function ListBar({ active, onDeleted }: {
 
   const confirmDelete = async () => {
     if (!active) return
+    const going = tasks.filter((t) => t.list_id === active.id) // deleted with the list: those not done are cancelled
     const ok = await act.run(async () => { await deleteList(active.id); return true })
-    if (ok) { setDialog(null); onDeleted() }
+    if (ok) { if (user) recordCancelled(user.id, going); setDialog(null); onDeleted() }
   }
 
   const totalOpen = tasks.filter((t) => !t.is_completed).length

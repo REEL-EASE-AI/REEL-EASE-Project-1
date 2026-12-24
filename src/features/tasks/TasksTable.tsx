@@ -4,6 +4,7 @@ import { useAuth } from '../../app/AuthProvider'
 import { useStore } from '../../app/DataProvider'
 import { Button } from '../../components/ui/Button'
 import { Checkbox } from '../../components/ui/Checkbox'
+import { DateTimeField } from '../../components/ui/DateTimeField'
 import { ConfirmDialog } from '../../components/ui/Dialog'
 import { Notice } from '../../components/ui/Notice'
 import { useAction } from '../../hooks/useAction'
@@ -13,6 +14,7 @@ import { useNow } from '../../hooks/useNow'
 import { checkTaskText, TASK_TEXT_MAX } from '../../lib/validation'
 import type { Priority, Task } from '../../types'
 import { recordDeleted } from './taskHistory'
+import { recordCancelled } from './taskLog'
 import { tickedAt } from '../dashboard/todayTasks'
 import { checkReminderTime, pendingReminder, syncTaskReminder } from './taskReminder'
 
@@ -118,14 +120,9 @@ function TaskTableRow({ task, now, focused, focusKey }: { task: Task; now: numbe
                   {lists.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
                 </select>
               </div>
+              <DateTimeField id={`d-${task.id}`} label="Due" value={due} onChange={setDue} clearable />
               <div>
-                <label htmlFor={`d-${task.id}`} className="label block">Due</label>
-                <input id={`d-${task.id}`} type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} className="mt-1.5 h-10 w-full rounded-control border border-line bg-card px-3 text-[14px]" />
-              </div>
-              <div>
-                <label htmlFor={`r-${task.id}`} className="label block">Remind me</label>
-                <input id={`r-${task.id}`} type="datetime-local" value={remind} onChange={(e) => setRemind(e.target.value)} aria-invalid={!!remindError}
-                  className={cn('mt-1.5 h-10 w-full rounded-control border bg-card px-3 text-[14px]', remindError ? 'border-danger' : 'border-line')} />
+                <DateTimeField id={`r-${task.id}`} label="Remind me" value={remind} onChange={setRemind} invalid={!!remindError} clearable />
                 {remindError && <p role="alert" className="mt-1 text-[13px] text-danger">{remindError}</p>}
               </div>
               <div>
@@ -178,7 +175,7 @@ function TaskTableRow({ task, now, focused, focusKey }: { task: Task; now: numbe
             body={<>“{task.text}” will be removed for good.</>} onClose={() => setConfirming(false)}
             onConfirm={async () => {
               const ok = await del.run(async () => { await deleteTask(task.id); return true })
-              if (ok) { if (user) recordDeleted(user.id, [{ id: task.id, text: task.text, list: listName }]); setConfirming(false) }
+              if (ok) { if (user) { recordDeleted(user.id, [{ id: task.id, text: task.text, list: listName }]); recordCancelled(user.id, [task]) } setConfirming(false) }
             }} />
         )}
       </td>
