@@ -148,20 +148,23 @@ describe('the glass in the stylesheet', () => {
     expect(Number(/rgb\(var\(--card\) \/ ([\d.]+)\)/.exec(rule)![1])).toBeLessThanOrEqual(0.2) // see-through, not milky
   })
 
-  it('has its own tint and shine for the dark theme, a fifth less bright than it was (rim, sheen and corner light, on the bar and on the top bar)', () => {
+  it('has its own tint for the dark theme: a faint reflection (half of what it was), no outline, and the top bar has none of either', () => {
     expect(styles).toContain('.dark .glass {')
     const dark = styles.slice(styles.indexOf('.dark .glass {'), styles.indexOf('}', styles.indexOf('.dark .glass {')))
-    expect(dark).toContain('inset 0 0 0 1px rgb(255 255 255 / 0.22)') // the outline
-    expect(dark).toContain('inset 2px 2px 1px -1px rgb(255 255 255 / 0.42)') // where the light catches it
-    expect(dark).toContain('rgb(255 255 255 / 0.17)') // the sheen
+    expect(dark).not.toContain('inset 0 0 0 1px') // no outline round the bar
+    expect(dark).not.toMatch(/0 0 0 1px rgb\(255 255 255/)
+    expect(dark).toContain('inset 2px 2px 1px -1px rgb(255 255 255 / 0.21)') // where the light catches it
+    expect(dark).toContain('rgb(255 255 255 / 0.085)') // the sheen
     const flat = styles.slice(styles.indexOf('.dark .glass-flat {'), styles.indexOf('}', styles.indexOf('.dark .glass-flat {')))
     expect(flat).toContain('inset 0 -1px 0 rgb(255 255 255 / 0.17)')
-    expect(flat).toContain('rgb(255 255 255 / 0.13)')
   })
 
-  it('has a flat version for a bar held to an edge: a line along its lower edge and no shadow cast on the page', () => {
+  it('has a flat version for a bar held to an edge: a line along its lower edge, no white sheen over it and no shadow cast on the page', () => {
     const rule = styles.slice(styles.indexOf('.glass-flat {'), styles.indexOf('}', styles.indexOf('.glass-flat {')))
     expect(rule).toContain('inset 0 -1px 0')
+    expect(rule).toContain('background-image: none')
+    const dark = styles.slice(styles.indexOf('.dark .glass-flat {'), styles.indexOf('}', styles.indexOf('.dark .glass-flat {')))
+    expect(dark).toContain('background-image: none') // the sheen is what showed as a white light across the dark top bar
     expect(rule).not.toMatch(/\d+px -?\d+px \d+px -?\d+px rgb\(15 23 42/) // no drop shadow with a blur and a spread
     expect(styles).toContain('.dark .glass-flat {')
   })
