@@ -392,10 +392,10 @@ function Bubble({ pendingPrompt, clearPrompt, voice, clearVoice }: { pendingProm
 
   if (loading || !user || holding || !inApp) return null
 
-  // Until the user moves it, the button sits bottom right, above the mobile tab bar.
-  const fabPos = 'bottom-[72px] short:bottom-14 lg:bottom-6'
-  const offerPos = 'bottom-[132px] short:bottom-[116px] lg:bottom-[84px]' // above the button, with a gap
-  const panelPos = 'roomy:bottom-[140px] lg:bottom-24'
+  // Until the user moves it, the button sits bottom right, above the mobile tab bar (a floating pane 12px off the screen's foot).
+  const fabPos = 'bottom-[84px] short:bottom-[68px] lg:bottom-6'
+  const offerPos = 'bottom-[144px] short:bottom-[128px] lg:bottom-[84px]' // above the button, with a gap
+  const panelPos = 'roomy:bottom-[152px] lg:bottom-24'
   const at = spot ? spotToPx(spot) : null
   const box = at && wide ? panelBox(at.left, at.top) : null
   const showNote = petted && listening && !dragging && !called // once the name has been heard there is nothing left to tell them to say

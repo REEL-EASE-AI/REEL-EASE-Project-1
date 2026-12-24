@@ -191,6 +191,15 @@ describe('the tab bar on a phone while a page is scrolled', () => {
     await waitFor(() => expect(tabs()).not.toHaveClass('translate-y-full'), { timeout: 2000 }) // stopped: back where it was
   })
 
+  it('floats as a pane of glass above the foot of the screen, and the space round it does not catch touches', async () => {
+    await openAt('/app')
+    await waitFor(() => expect(screen.getByText('the dashboard')).toBeInTheDocument())
+    const pane = tabs().firstElementChild as HTMLElement
+    expect(tabs()).toHaveClass('pointer-events-none') // the gap round the pane belongs to the page behind it
+    expect(pane).toHaveClass('glass', 'pointer-events-auto', 'rounded-full')
+    expect([...pane.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Home', 'Tasks', 'Schedule', 'Progress'])
+  })
+
   it('stays away for as long as the scrolling goes on', async () => {
     await openAt('/app')
     await waitFor(() => expect(screen.getByText('the dashboard')).toBeInTheDocument())
