@@ -14,7 +14,7 @@ import { useNow } from '../../hooks/useNow'
 import { checkTaskText, TASK_TEXT_MAX } from '../../lib/validation'
 import type { Priority, Task } from '../../types'
 import { recordDeleted } from './taskHistory'
-import { recordCancelled } from './taskLog'
+import { recordDeletions } from './taskLog'
 import { tickedAt } from '../dashboard/todayTasks'
 import { checkReminderTime, pendingReminder, syncTaskReminder } from './taskReminder'
 
@@ -175,7 +175,7 @@ function TaskTableRow({ task, now, focused, focusKey }: { task: Task; now: numbe
             body={<>“{task.text}” will be removed for good.</>} onClose={() => setConfirming(false)}
             onConfirm={async () => {
               const ok = await del.run(async () => { await deleteTask(task.id); return true })
-              if (ok) { if (user) { recordDeleted(user.id, [{ id: task.id, text: task.text, list: listName }]); recordCancelled(user.id, [task]) } setConfirming(false) }
+              if (ok) { if (user) { recordDeleted(user.id, [{ id: task.id, text: task.text, list: listName }]); recordDeletions(user.id, [task]) } setConfirming(false) }
             }} />
         )}
       </td>

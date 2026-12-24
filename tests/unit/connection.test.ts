@@ -12,6 +12,9 @@ vi.mock('../../src/lib/offline', () => ({
 const comesBack = async () => { net.up = true; net.waiters.splice(0).forEach((w) => w()); await vi.advanceTimersByTimeAsync(0) }
 const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms)
 
+// What the browser says: with Wi-Fi off, a cable out or aeroplane mode, `navigator.onLine` is false (a bad network still says true).
+const disconnect = (is: boolean) => Object.defineProperty(navigator, 'onLine', { value: !is, configurable: true })
+
 let stop = () => {}
 const reload = vi.fn()
 const watch = (openedOffline: boolean) => { stop = watchNetwork(openedOffline, { reload }) }
@@ -23,6 +26,7 @@ beforeEach(() => {
   reload.mockClear()
   vi.mocked(networkReachable).mockClear()
   sessionStorage.clear()
+  disconnect(false)
   Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
 })
 afterEach(async () => {
@@ -31,7 +35,7 @@ afterEach(async () => {
   vi.useRealTimers()
 })
 
-describe('a page opened with no network', () => {
+describe('a page opened with a network that is not working (the device says it is connected)', () => {
   it('puts the loading screen up at once, keeps it for seven seconds, and then shows the 404 page in its place', async () => {
     watch(true)
     expect(connectionPhase()).toBe('waiting')
@@ -68,11 +72,11 @@ describe('a page opened with no network', () => {
 })
 
 describe('a page that is open when the network goes', () => {
-  it('does the same without being refreshed: the browser saying it is offline puts the loading screen up at once, and seven seconds later the 404 page', async () => {
+  it('does the same without being refreshed when the network is told to be bad: the loading screen at once, and seven seconds later the 404 page', async () => {
     watch(false)
     expect(connectionPhase()).toBe('ok')
     expect(isLoading()).toBe(false)
-    window.dispatchEvent(new Event('offline'))
+    networkLost()
     expect(connectionPhase()).toBe('waiting')
     expect(isLoading()).toBe(true)
     expect(loadingAtOnce()).toBe(true)
@@ -95,7 +99,7 @@ describe('a page that is open when the network goes', () => {
 
   it('loads the page again when the network is back after the 404 page came up', async () => {
     watch(false)
-    window.dispatchEvent(new Event('offline'))
+    networkLost()
     await pass(LOST_AFTER_MS + 50)
     expect(connectionPhase()).toBe('lost')
     await comesBack()
@@ -113,6 +117,8 @@ describe('a page that is open when the network goes', () => {
     expect(networkReachable).toHaveBeenCalledTimes(2)
     expect(connectionPhase()).toBe('waiting')
     expect(isLoading()).toBe(true)
+    await pass(LOST_AFTER_MS)
+    expect(connectionPhase()).toBe('lost') // a network that does not work is the 404 page
   })
 
   it('does nothing when the second question is answered yes (one slow answer is not a loss)', async () => {
@@ -134,11 +140,115 @@ describe('a page that is open when the network goes', () => {
 
   it('does not start the count twice for a loss that is told twice', async () => {
     watch(false)
-    window.dispatchEvent(new Event('offline'))
+    networkLost()
     await pass(4000)
-    window.dispatchEvent(new Event('offline'))
+    networkLost()
     await pass(3000)
     expect(connectionPhase()).toBe('lost') // seven seconds from the first, not from the second
+  })
+})
+
+describe('a device that is disconnected (Wi-Fi off, cable out, aeroplane mode)', () => {
+  it('opened that way: the loading screen at once, saying offline, and it stays: no 404 page however long it takes', async () => {
+    disconnect(true)
+    watch(true)
+    expect(connectionPhase()).toBe('offline')
+    expect(isLoading()).toBe(true)
+    expect(loadingAtOnce()).toBe(true)
+    await pass(LOST_AFTER_MS + 50)
+    expect(connectionPhase()).toBe('offline')
+    await pass(10 * 60 * 1000)
+    expect(connectionPhase()).toBe('offline')
+    expect(isLoading()).toBe(true)
+    expect(reload).not.toHaveBeenCalled()
+  })
+
+  it('opened that way, loads the page again when it is connected again and the network works', async () => {
+    disconnect(true)
+    watch(true)
+    await pass(30000)
+    disconnect(false)
+    await comesBack()
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('goes offline, not to the 404 page, when the browser says so while the page is open', async () => {
+    watch(false)
+    disconnect(true)
+    window.dispatchEvent(new Event('offline'))
+    expect(connectionPhase()).toBe('offline')
+    expect(isLoading()).toBe(true)
+    expect(loadingAtOnce()).toBe(true)
+    await pass(LOST_AFTER_MS + 50)
+    expect(connectionPhase()).toBe('offline')
+    expect(isLoading()).toBe(true)
+  })
+
+  it('lifts the loading screen with no reload when it is connected again inside the seven seconds', async () => {
+    watch(false)
+    disconnect(true)
+    window.dispatchEvent(new Event('offline'))
+    await pass(3000)
+    disconnect(false)
+    await comesBack()
+    await pass(200)
+    expect(connectionPhase()).toBe('ok')
+    expect(isLoading()).toBe(false)
+    expect(reload).not.toHaveBeenCalled()
+  })
+
+  it('loads the page again when it is connected again after more than seven seconds, so the page is whole', async () => {
+    watch(false)
+    disconnect(true)
+    window.dispatchEvent(new Event('offline'))
+    await pass(LOST_AFTER_MS + 50)
+    expect(connectionPhase()).toBe('offline')
+    disconnect(false)
+    await comesBack()
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('takes a network that was not working, and is now disconnected, off the clock: it is offline, not a bad network', async () => {
+    watch(false)
+    networkLost() // connected, but not working: counting
+    await pass(3000)
+    expect(connectionPhase()).toBe('waiting')
+    disconnect(true)
+    window.dispatchEvent(new Event('offline'))
+    expect(connectionPhase()).toBe('offline')
+    await pass(60000)
+    expect(connectionPhase()).toBe('offline')
+  })
+
+  it('takes the 404 page away when the device is then disconnected: it is the loading screen, saying offline, again', async () => {
+    watch(false)
+    networkLost()
+    await pass(LOST_AFTER_MS + 50)
+    expect(connectionPhase()).toBe('lost')
+    await pass(200)
+    expect(isLoading()).toBe(false)
+    disconnect(true)
+    window.dispatchEvent(new Event('offline'))
+    expect(connectionPhase()).toBe('offline')
+    expect(isLoading()).toBe(true)
+    disconnect(false)
+    await comesBack()
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('is a bad network when it is connected again but nothing answers: seven seconds, then the 404 page', async () => {
+    disconnect(true)
+    watch(true)
+    await pass(20000)
+    expect(connectionPhase()).toBe('offline')
+    disconnect(false)
+    window.dispatchEvent(new Event('online'))
+    expect(connectionPhase()).toBe('waiting')
+    expect(isLoading()).toBe(true)
+    await pass(LOST_AFTER_MS - 1)
+    expect(connectionPhase()).toBe('waiting')
+    await pass(1)
+    expect(connectionPhase()).toBe('lost')
   })
 })
 

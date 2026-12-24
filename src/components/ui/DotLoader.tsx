@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { CloudOff } from 'lucide-react'
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { cn } from '../../lib/cn'
+import { connectionPhase, subscribeConnection } from '../../lib/connection'
 import { isLoading, loadingAtOnce, subscribeLoading } from '../../lib/loading'
 import { BALL_DOTS, STILL_MARK_MS, dotsAt, type Dot } from './dotSphere'
 
@@ -94,8 +96,27 @@ export function DotLoader({ size = 300, label = 'Loading', atOnce = false }: { s
 export const SCREEN_SIZE = 150
 
 /** The whole screen, while the page is loading again (a reload, or opening a page that needs the person's account). `atOnce` skips the short wait before it shows. */
-export function LoadingScreen({ label, atOnce }: { label?: string; atOnce?: boolean }) {
-  return <div className="grid min-h-app place-items-center bg-backdrop"><DotLoader size={SCREEN_SIZE} label={label} atOnce={atOnce} /></div>
+export function LoadingScreen({ label, atOnce, note }: { label?: string; atOnce?: boolean; note?: ReactNode }) {
+  return (
+    <div className="grid min-h-app place-items-center bg-backdrop">
+      {/* The note hangs under the picture without taking any room, so the picture stays where it is when the note comes and goes. */}
+      <div className="relative">
+        <DotLoader size={SCREEN_SIZE} label={label} atOnce={atOnce} />
+        {note}
+      </div>
+    </div>
+  )
+}
+
+/** Under the loading picture when the device has no connection at all (Wi-Fi off, cable out, aeroplane mode): the screen stays, and says why. */
+function OfflineNote() {
+  const offline = useSyncExternalStore(subscribeConnection, connectionPhase) === 'offline'
+  if (!offline) return null
+  return (
+    <p role="status" className="absolute left-1/2 top-full mt-5 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap text-[15px] font-medium text-ink2">
+      <CloudOff size={20} strokeWidth={1.75} aria-hidden="true" />You're offline
+    </p>
+  )
 }
 
 /**
@@ -117,7 +138,7 @@ function Cover() {
   }, [atOnce])
   return (
     <div className={cn('fixed inset-0 z-[100] overflow-hidden transition-opacity duration-300 ease-calm', visible ? 'opacity-100' : 'pointer-events-none opacity-0')}>
-      <LoadingScreen atOnce />
+      <LoadingScreen atOnce note={<OfflineNote />} />
     </div>
   )
 }

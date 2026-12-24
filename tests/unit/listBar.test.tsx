@@ -30,7 +30,7 @@ async function openMenu(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('the three dots beside the lists', () => {
-  it('keep the three choices out of sight until they are pressed, then show their names, with a picture over Rename and Delete', async () => {
+  it('keep the three choices out of sight until they are pressed, then show only pictures: a plus, a pencil and a bin', async () => {
     const user = userEvent.setup()
     await openList(0)
     const dots = screen.getByRole('button', { name: 'List options' })
@@ -42,11 +42,11 @@ describe('the three dots beside the lists', () => {
     const menu = await openMenu(user)
     expect(dots).toHaveAttribute('aria-expanded', 'true')
     const items = within(menu).getAllByRole('menuitem')
-    expect(items.map((i) => i.textContent)).toEqual(['Add task', 'Rename', 'Delete'])
-    // Rename and Delete have their picture over the name; Add task has no plus or any other picture, only its name
-    expect(items.map((i) => i.querySelector('svg') !== null)).toEqual([false, true, true])
-    expect(items[0]!.firstElementChild).toHaveClass('h-[18px]') // the place for the picture stays empty, so the three names are on one line
-    for (const item of items.slice(1)) expect(item.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+    expect(items.map((i) => i.getAttribute('aria-label'))).toEqual(['Add task', 'Rename', 'Delete']) // the names are for screen readers
+    expect(items.map((i) => i.textContent)).toEqual(['', '', '']) // nothing is written in the card
+    expect(items.map((i) => i.querySelector('svg')?.getAttribute('class')?.match(/lucide-(plus|pencil|trash)/)?.[1])).toEqual(['plus', 'pencil', 'trash'])
+    for (const item of items) expect(item.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+    expect(items[2]).toHaveClass('text-danger') // the bin is red
     // the dots on the button run up and down
     expect(dots.querySelector('svg')).toHaveClass('lucide-ellipsis-vertical')
     expect(menu.parentElement).toBe(document.body) // drawn over the page, so the sliding row cannot cut it off
@@ -65,7 +65,7 @@ describe('the three dots beside the lists', () => {
     expect(width).toBeLessThanOrEqual(window.innerWidth - 16) // inside the screen, with room at both sides
     expect(parseFloat(menu.style.left)).toBeGreaterThanOrEqual(8)
     expect(parseFloat(menu.style.left) + width).toBeLessThanOrEqual(window.innerWidth - 8)
-    for (const item of within(menu).getAllByRole('menuitem')) expect(item).toHaveClass('flex-1', 'flex-col') // each: its picture over its name, sharing the row
+    for (const item of within(menu).getAllByRole('menuitem')) expect(item).toHaveClass('h-11', 'w-11') // each a square with its picture, side by side
   })
 
   it('stay inside a narrow screen: the card gets narrower, it does not run off the side', async () => {
@@ -86,12 +86,12 @@ describe('the three dots beside the lists', () => {
     const user = userEvent.setup()
     await openList('all')
     const menu = await openMenu(user)
-    expect(within(menu).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Add task'])
-    // alone it is just the word in a box that fits it: one short line, no room kept for a picture, and a card as wide as the word
+    expect(within(menu).getAllByRole('menuitem').map((i) => i.getAttribute('aria-label'))).toEqual(['Add task'])
+    // alone it is just the plus in its square, and a card as wide as that
     const [only] = within(menu).getAllByRole('menuitem')
-    expect(only).toHaveClass('h-10', 'px-4')
-    expect(only).not.toHaveClass('h-16', 'flex-col')
-    expect(only!.querySelector('span[aria-hidden]')).toBeNull()
+    expect(only).toHaveClass('h-11', 'w-11')
+    expect(only!.textContent).toBe('')
+    expect(only!.querySelector('svg')).toHaveClass('lucide-plus')
     expect(menu).toHaveClass('w-max')
     expect(menu.style.width).toBe('')
   })

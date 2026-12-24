@@ -50,7 +50,7 @@ export function clearDeleted(userId: string) {
   write(userId, [])
 }
 
-/** The same tasks as they were (the day each was added, whether it was done): what the Progress chart counts as cancelled. */
+/** The same tasks as they were (the day each was added, whether it was done): what the Progress chart counts as deleted. */
 export function deletedTasksBetween(before: Snapshot, after: Snapshot): Task[] {
   const still = new Set(after.tasks.map((t) => t.id))
   return before.tasks.filter((t) => !still.has(t.id))

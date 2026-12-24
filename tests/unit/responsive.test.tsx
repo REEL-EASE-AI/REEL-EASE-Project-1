@@ -98,7 +98,7 @@ describe('the app’s header on a phone', () => {
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Your account' }))
     const menu = screen.getByRole('menu', { name: 'Your account' })
-    expect(within(menu).getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['My profile', 'ORA', 'Landing page', expect.stringMatching(/^TimezoneAuto \(/), 'Log out'])
+    expect(within(menu).getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['My profile', 'ORA', 'Return to web', expect.stringMatching(/^TimezoneAuto \(/), 'Log out'])
     expect(within(menu).getByRole('group', { name: 'Theme' })).toBeInTheDocument()
     expect(within(menu).getByRole('menuitem', { name: 'My profile' })).toHaveAttribute('href', '/app/settings')
     // the time zone list opens under its row inside the card on a phone: beside the card there is no room

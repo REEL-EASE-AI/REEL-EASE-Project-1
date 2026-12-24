@@ -4,14 +4,14 @@ import { dayKey, type TaskLog } from '../tasks/taskLog'
 /** How far back the Progress chart looks. */
 export type Range = '7d' | '1m' | '4m' | '1y'
 
-export const RANGES: ReadonlyArray<{ id: Range; label: string; long: string; title: string }> = [
-  { id: '7d', label: '7D', long: 'Last 7 days', title: 'Tasks in the last 7 days' },
-  { id: '1m', label: '1M', long: 'Last month', title: 'Tasks in the last month' },
-  { id: '4m', label: '4M', long: 'Last 4 months', title: 'Tasks in the last 4 months' },
-  { id: '1y', label: '1Y', long: 'Last year', title: 'Tasks in the last year' },
+export const RANGES: ReadonlyArray<{ id: Range; label: string; long: string }> = [
+  { id: '7d', label: '7D', long: 'Last 7 days' },
+  { id: '1m', label: '1M', long: 'Last month' },
+  { id: '4m', label: '4M', long: 'Last 4 months' },
+  { id: '1y', label: '1Y', long: 'Last year' },
 ]
 
-/** One bar group: the tasks added, completed and cancelled in a stretch of days. */
+/** One bar group: the tasks added, completed and deleted in a stretch of days. */
 export interface Bucket {
   key: string
   /** Under the bars. */
@@ -22,7 +22,7 @@ export interface Bucket {
   today?: boolean
   added: number
   completed: number
-  cancelled: number
+  deleted: number
 }
 
 interface Span { start: Date; end: Date; label: string; long: string; today?: boolean }
@@ -62,8 +62,8 @@ function spans(range: Range, now: Date): Span[] {
 }
 
 /**
- * What to draw. Added counts the tasks added in each stretch that are still tasks, and those cancelled since. Completed counts the tasks completed
- * in it, and Cancelled the tasks deleted before they were done (see taskLog).
+ * What to draw. Added counts the tasks added in each stretch that are still tasks, and those deleted since. Completed counts the tasks completed
+ * in it, again with those deleted since, and Deleted the tasks deleted in it, done or not (see taskLog).
  */
 export function buildSeries(range: Range, tasks: ReadonlyArray<{ created_at: string; completed_at: string | null }>, log: TaskLog, now = new Date()): Bucket[] {
   const tomorrow = addDays(startOfDay(now), 1).getTime()
@@ -72,12 +72,14 @@ export function buildSeries(range: Range, tasks: ReadonlyArray<{ created_at: str
     const to = s.end.getTime()
     const within = (iso: string | null) => { if (!iso) return false; const t = Date.parse(iso); return t >= from && t < to }
     let made = 0
-    let cancelled = 0
+    let done = 0
+    let deleted = 0
     // The log counts by day; days to come have no counts, so a month that has not finished is read only up to today.
     for (let d = s.start; d.getTime() < Math.min(to, tomorrow); d = addDays(d, 1)) {
       const k = dayKey(d)
       made += log.made[k] ?? 0
-      cancelled += log.cancelled[k] ?? 0
+      done += log.done[k] ?? 0
+      deleted += log.deleted[k] ?? 0
     }
     return {
       key: s.start.toISOString(),
@@ -85,8 +87,8 @@ export function buildSeries(range: Range, tasks: ReadonlyArray<{ created_at: str
       long: s.long,
       today: s.today,
       added: tasks.filter((t) => within(t.created_at)).length + made,
-      completed: tasks.filter((t) => within(t.completed_at)).length,
-      cancelled,
+      completed: tasks.filter((t) => within(t.completed_at)).length + done,
+      deleted,
     }
   })
 }

@@ -1,33 +1,28 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { EllipsisVertical, Pencil, Trash2, type LucideIcon } from 'lucide-react'
+import { EllipsisVertical, Pencil, Plus, Trash2, type LucideIcon } from 'lucide-react'
 import { cn } from '../../lib/cn'
 
-/**
- * One choice: its picture over its name (Add task has no picture, only its name). When it is the only choice it is just its name on one line, in a
- * box that fits the word, not the tall box the three share.
- */
-function Item({ icon: Icon, label, onChoose, danger, alone }: { icon?: LucideIcon; label: string; onChoose: () => void; danger?: boolean; alone?: boolean }) {
+/** One choice: only its picture. Its name is what a screen reader says (and what a test finds it by), not something written in the card. */
+function Item({ icon: Icon, label, onChoose, danger }: { icon: LucideIcon; label: string; onChoose: () => void; danger?: boolean }) {
   return (
-    <button type="button" role="menuitem" onClick={onChoose}
-      className={cn('flex min-w-0 items-center justify-center rounded-control font-medium transition-colors duration-150 ease-calm focus:outline-none',
-        alone ? 'h-10 whitespace-nowrap px-4 text-[13px]' : 'h-16 flex-1 flex-col gap-1.5 px-1 text-[12px]',
+    <button type="button" role="menuitem" aria-label={label} onClick={onChoose}
+      className={cn('grid h-11 w-11 shrink-0 place-items-center rounded-control transition-colors duration-150 ease-calm focus:outline-none',
         danger ? 'text-danger hover:bg-danger/10 focus-visible:bg-danger/10' : 'text-ink hover:bg-raised focus-visible:bg-raised')}>
-      {/* Without a picture the space for it stays empty (beside two that have one), so the three names sit on one line. */}
-      {Icon ? <Icon size={18} strokeWidth={1.5} className="shrink-0" aria-hidden="true" /> : !alone && <span aria-hidden="true" className="h-[18px] shrink-0" />}<span className="max-w-full truncate">{label}</span>
+      <Icon size={20} strokeWidth={1.5} aria-hidden="true" />
     </button>
   )
 }
 
-const ITEM_W = 84 // px each choice
+const ITEM_W = 44 // px each choice
 const GAP = 4
 const PAD = 6
 const MARGIN = 8 // from the edge of the screen
 
 /**
- * The three dots beside the lists. They open a small card with what can be done with the list that is open, side by side in one row, each
- * with its name (and a picture, except for Add task): Add task, Rename and Delete (the last two only when a list is open, not with All lists). The card is as
- * wide as its choices (never wider than the screen), so nothing in it has to be scrolled to. It is drawn over the page, not inside the bar,
+ * The three dots beside the lists. They open a small card with what can be done with the list that is open, side by side in one row, as
+ * pictures only: a plus (Add task), a pencil (Rename) and a bin in red (Delete); the last two only when a list is open, not with All lists. The
+ * card is as wide as its choices (never wider than the screen), so nothing in it has to be scrolled to. It is drawn over the page, not inside the bar,
  * so the bar's row that slides sideways cannot cut it off.
  */
 export function ListMenu({ canEdit, onAdd, onRename, onDelete }: { canEdit: boolean; onAdd: () => void; onRename: () => void; onDelete: () => void }) {
@@ -41,7 +36,7 @@ export function ListMenu({ canEdit, onAdd, onRename, onDelete }: { canEdit: bool
   const show = () => {
     const r = button.current!.getBoundingClientRect()
     if (count === 1) {
-      // Alone, the card is as wide as the word (and its padding): only its right edge is placed, under the dots' right edge.
+      // Alone, the card is as wide as its one picture (and its padding): only its right edge is placed, under the dots' right edge.
       setAt({ top: r.bottom + 8, right: Math.max(MARGIN, window.innerWidth - r.right) })
       setOpen(true)
       return
@@ -93,7 +88,7 @@ export function ListMenu({ canEdit, onAdd, onRename, onDelete }: { canEdit: bool
       {open && createPortal(
         <div ref={menu} role="menu" aria-label="List options" aria-orientation="horizontal" onKeyDown={onKey} style={at}
           className={cn('fixed z-40 flex animate-rise gap-1 overflow-hidden rounded-card border border-line bg-card p-1.5 shadow-float', count === 1 && 'w-max max-w-[calc(100vw-1rem)]')}>
-          <Item label="Add task" onChoose={choose(onAdd)} alone={count === 1} />
+          <Item icon={Plus} label="Add task" onChoose={choose(onAdd)} />
           {canEdit && <Item icon={Pencil} label="Rename" onChoose={choose(onRename)} />}
           {canEdit && <Item icon={Trash2} label="Delete" onChoose={choose(onDelete)} danger />}
         </div>,

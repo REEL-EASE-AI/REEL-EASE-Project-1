@@ -1,4 +1,4 @@
-import { Check, ChevronRight, House, Search, Sparkles, UserRound, type LucideIcon } from 'lucide-react'
+import { Check, ChevronRight, Globe, Search, Sparkles, UserRound, type LucideIcon } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../app/AuthProvider'
@@ -92,7 +92,7 @@ export function AccountMenu({ withLinks = true }: {
             </button>
             {/* Back to the page people first see, from inside the app, on a phone and on a desktop (this is the same menu). */}
             <Link role="menuitem" to="/" onClick={() => setOpen(false)} className={ROW}>
-              <House size={15} strokeWidth={1.5} aria-hidden="true" />Landing page
+              <Globe size={15} strokeWidth={1.5} aria-hidden="true" />Return to web
             </Link>
           </div>}
 
@@ -114,7 +114,7 @@ export function AccountMenu({ withLinks = true }: {
 
           <div className={SECTION}>
             <button type="button" role="menuitem" onClick={() => void signOut()} className={ROW}>
-              <span aria-hidden="true" className="h-[15px] w-[15px] shrink-0" />Log out
+              Log out
             </button>
           </div>
         </div>

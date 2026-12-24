@@ -6,69 +6,108 @@ import { AuthProvider } from '../../src/app/AuthProvider'
 import { DataProvider } from '../../src/app/DataProvider'
 import { buildSeries } from '../../src/features/productivity/series'
 import { ProductivityPage } from '../../src/features/productivity/ProductivityPage'
-import { dayKey, forgetCancelled, loadTaskLog, recordCancelled, TASK_LOG_CHANGED } from '../../src/features/tasks/taskLog'
+import { recordDeleted } from '../../src/features/tasks/taskHistory'
+import { dayKey, ensureBackfilled, forgetDeletions, loadTaskLog, recordDeletions, TASK_LOG_CHANGED } from '../../src/features/tasks/taskLog'
 import { TasksPage } from '../../src/features/tasks/TasksPage'
 import { setTimeZone } from '../../src/lib/dates'
 import { backend } from '../../src/services'
 import { peekDemoCode } from '../../src/services/demoService'
 
 /**
- * The Progress chart: Added, Completed and Cancelled for the last 7 days, month, 4 months or year. Tasks have no "cancelled" state, so a task
- * deleted before it was done is counted when it is deleted (on this device), by the day it was added and the day it was cancelled.
+ * The Progress chart: Added, Completed and Deleted for the last 7 days, month, 4 months or year. A deleted task is simply gone, so every task
+ * that is deleted (done or not) is counted when it is deleted (on this device), by the day it was deleted, added and completed.
  */
 
 const NOW = new Date('2026-12-24T15:00:00Z') // a Thursday
+const EMPTY = { deleted: {}, made: {}, done: {}, backfilled: false }
 beforeEach(() => { localStorage.clear(); setTimeZone('UTC') })
 afterEach(() => { cleanup(); setTimeZone('') })
 
-describe('the count of cancelled tasks', () => {
-  it('counts a task deleted before it was done by the day it was cancelled and the day it was added, and not one that was done', () => {
-    const n = recordCancelled('u1', [
-      { created_at: '2026-12-20T09:00:00Z', is_completed: false },
-      { created_at: '2026-12-20T18:00:00Z', is_completed: false },
-      { created_at: '2026-12-01T09:00:00Z', is_completed: true }, // done: not cancelled
+describe('the count of deleted tasks', () => {
+  it('counts every deleted task by the day it was deleted, added and completed, whether it was done or not', () => {
+    const n = recordDeletions('u1', [
+      { created_at: '2026-12-20T09:00:00Z', completed_at: null },
+      { created_at: '2026-12-20T18:00:00Z', completed_at: null },
+      { created_at: '2026-12-01T09:00:00Z', completed_at: '2026-12-03T09:00:00Z' }, // done, and deleted all the same
     ], NOW)
-    expect(n).toBe(2)
-    expect(loadTaskLog('u1')).toEqual({ cancelled: { '2026-12-24': 2 }, made: { '2026-12-20': 2 } })
-    expect(recordCancelled('u1', [{ created_at: '2026-12-01T09:00:00Z', is_completed: true }], NOW)).toBe(0)
+    expect(n).toBe(3)
+    expect(loadTaskLog('u1')).toEqual({ deleted: { '2026-12-24': 3 }, made: { '2026-12-20': 2, '2026-12-01': 1 }, done: { '2026-12-03': 1 }, backfilled: false })
+    expect(recordDeletions('u1', [], NOW)).toBe(0)
   })
 
   it('belongs to one person, tells a chart that is open, and reads a damaged value as nothing', () => {
     let told = 0
     const on = () => { told++ }
     window.addEventListener(TASK_LOG_CHANGED, on)
-    recordCancelled('u1', [{ created_at: '2026-12-23T09:00:00Z', is_completed: false }], NOW)
+    recordDeletions('u1', [{ created_at: '2026-12-23T09:00:00Z', completed_at: null }], NOW)
     window.removeEventListener(TASK_LOG_CHANGED, on)
     expect(told).toBe(1)
-    expect(loadTaskLog('u2')).toEqual({ cancelled: {}, made: {} })
+    expect(loadTaskLog('u2')).toEqual(EMPTY)
     localStorage.setItem('taskflow.task-log.u3', '{not json')
-    expect(loadTaskLog('u3')).toEqual({ cancelled: {}, made: {} })
-    localStorage.setItem('taskflow.task-log.u4', JSON.stringify({ cancelled: { 'x': 3, '2026-12-01': -1, '2026-12-02': 'a', '2026-12-03': 2 }, made: 7 }))
-    expect(loadTaskLog('u4')).toEqual({ cancelled: { '2026-12-03': 2 }, made: {} })
+    expect(loadTaskLog('u3')).toEqual(EMPTY)
+    localStorage.setItem('taskflow.task-log.u4', JSON.stringify({ deleted: { 'x': 3, '2026-12-01': -1, '2026-12-02': 'a', '2026-12-03': 2 }, made: 7 }))
+    expect(loadTaskLog('u4')).toEqual({ ...EMPTY, deleted: { '2026-12-03': 2 } })
+  })
+
+  it('still reads what the first version kept as "cancelled": those are deleted tasks too', () => {
+    localStorage.setItem('taskflow.task-log.u1', JSON.stringify({ cancelled: { '2026-12-22': 2 }, made: { '2026-12-20': 2 } }))
+    expect(loadTaskLog('u1')).toEqual({ deleted: { '2026-12-22': 2 }, made: { '2026-12-20': 2 }, done: {}, backfilled: false })
   })
 
   it('is taken back when the deletion is: the task is a task again', () => {
-    const task = { created_at: '2026-12-22T09:00:00Z', is_completed: false }
-    recordCancelled('u1', [task, task], NOW)
-    forgetCancelled('u1', [task], NOW)
-    expect(loadTaskLog('u1')).toEqual({ cancelled: { '2026-12-24': 1 }, made: { '2026-12-22': 1 } })
-    forgetCancelled('u1', [task], NOW)
-    forgetCancelled('u1', [task], NOW) // nothing left to take back: it stays at nothing, never below
-    expect(loadTaskLog('u1')).toEqual({ cancelled: {}, made: {} })
+    const task = { created_at: '2026-12-22T09:00:00Z', completed_at: '2026-12-23T09:00:00Z' }
+    recordDeletions('u1', [task, task], NOW)
+    forgetDeletions('u1', [task], NOW)
+    expect(loadTaskLog('u1')).toEqual({ deleted: { '2026-12-24': 1 }, made: { '2026-12-22': 1 }, done: { '2026-12-23': 1 }, backfilled: false })
+    forgetDeletions('u1', [task], NOW)
+    forgetDeletions('u1', [task], NOW) // nothing left to take back: it stays at nothing, never below
+    expect(loadTaskLog('u1')).toEqual(EMPTY)
     expect(localStorage.getItem('taskflow.task-log.u1')).toBeNull()
   })
 
   it('keeps only the last 400 days', () => {
-    recordCancelled('u1', [{ created_at: '2024-01-01T00:00:00Z', is_completed: false }], new Date('2024-01-02T00:00:00Z'))
-    expect(loadTaskLog('u1')).toEqual({ cancelled: {}, made: {} }) // both days are long ago
-    recordCancelled('u1', [{ created_at: '2026-12-23T09:00:00Z', is_completed: false }])
-    expect(loadTaskLog('u1').cancelled[dayKey(new Date())]).toBe(1)
+    recordDeletions('u1', [{ created_at: '2024-01-01T00:00:00Z', completed_at: '2024-01-01T12:00:00Z' }], new Date('2024-01-02T00:00:00Z'))
+    expect(loadTaskLog('u1')).toEqual(EMPTY) // every day is long ago
+    recordDeletions('u1', [{ created_at: '2026-12-23T09:00:00Z', completed_at: null }])
+    expect(loadTaskLog('u1').deleted[dayKey(new Date())]).toBe(1)
+  })
+})
+
+describe('the deletions made before the counts were kept', () => {
+  const gone = (id: string) => [{ id, text: `Task ${id}`, list: 'Garden' }]
+
+  it('are read from this device\'s task history, once', () => {
+    recordDeleted('u1', [...gone('a'), ...gone('b')], '2026-12-20T09:00:00Z')
+    recordDeleted('u1', gone('c'), '2026-12-22T09:00:00Z')
+    ensureBackfilled('u1')
+    expect(loadTaskLog('u1')).toEqual({ deleted: { '2026-12-20': 2, '2026-12-22': 1 }, made: {}, done: {}, backfilled: true })
+    recordDeleted('u1', gone('d'), '2026-12-23T09:00:00Z')
+    ensureBackfilled('u1') // once: what is deleted from now on is counted as it happens
+    expect(loadTaskLog('u1').deleted['2026-12-23']).toBeUndefined()
+  })
+
+  it('are not counted twice when a day already has them', () => {
+    recordDeletions('u1', [{ created_at: '2026-12-23T09:00:00Z', completed_at: null }], NOW) // counted as it happened, and in the history too
+    recordDeleted('u1', gone('a'), NOW.toISOString())
+    recordDeleted('u1', gone('b'), '2026-12-22T09:00:00Z')
+    ensureBackfilled('u1')
+    expect(loadTaskLog('u1').deleted).toEqual({ '2026-12-24': 1, '2026-12-22': 1 })
+  })
+
+  it('leave an empty history as it is, and are still remembered as read', () => {
+    ensureBackfilled('u1')
+    expect(loadTaskLog('u1')).toEqual({ ...EMPTY, backfilled: true })
   })
 })
 
 describe('what the chart draws', () => {
   const task = (made: string, done: string | null = null) => ({ created_at: made, completed_at: done })
-  const log = { cancelled: { '2026-12-24': 2, '2026-12-22': 1, '2026-11-10': 4 }, made: { '2026-12-20': 3, '2026-11-09': 4 } }
+  const log = {
+    deleted: { '2026-12-24': 2, '2026-12-22': 1, '2026-11-10': 4 },
+    made: { '2026-12-20': 3, '2026-11-09': 4 },
+    done: { '2026-12-21': 2, '2026-11-10': 1 },
+    backfilled: false,
+  }
   const tasks = [
     task('2026-12-24T08:00:00Z', '2026-12-24T09:00:00Z'), // added and completed today
     task('2026-12-24T10:00:00Z'),
@@ -83,27 +122,28 @@ describe('what the chart draws', () => {
     expect(s.map((b) => b.today ?? false)).toEqual([false, false, false, false, false, false, true])
     expect(s[6]!.long).toBe('Today')
     expect(s[5]!.long).toMatch(/Wednesday/)
-    expect(s[6]).toMatchObject({ added: 2, completed: 2, cancelled: 2 })
-    expect(s[5]).toMatchObject({ added: 1, completed: 0, cancelled: 0 }) // Wed 23: one task
-    expect(s[4]).toMatchObject({ added: 0, completed: 0, cancelled: 1 }) // Tue 22: one cancelled
-    expect(s[2]).toMatchObject({ added: 1 + 3, completed: 0, cancelled: 0 }) // Sun 20: one task, and three since cancelled
-    expect(s.reduce((n, b) => n + b.cancelled, 0)).toBe(3)
+    expect(s[6]).toMatchObject({ added: 2, completed: 2, deleted: 2 })
+    expect(s[5]).toMatchObject({ added: 1, completed: 0, deleted: 0 }) // Wed 23: one task
+    expect(s[4]).toMatchObject({ added: 0, completed: 0, deleted: 1 }) // Tue 22: one deleted
+    expect(s[3]).toMatchObject({ added: 0, completed: 2, deleted: 0 }) // Mon 21: two completed that are deleted now: they were completed
+    expect(s[2]).toMatchObject({ added: 1 + 3, completed: 0, deleted: 0 }) // Sun 20: one task, and three since deleted
+    expect(s.reduce((n, b) => n + b.deleted, 0)).toBe(3)
   })
 
   it('has the last month as six stretches of five days, and counts every day of the 30 once', () => {
     const s = buildSeries('1m', tasks, log, NOW)
     expect(s).toHaveLength(6)
-    expect(s.reduce((n, b) => n + b.cancelled, 0)).toBe(3) // 24th: 2, 22nd: 1; the 10 November counts are outside
-    expect(s.reduce((n, b) => n + b.completed, 0)).toBe(3)
-    expect(s.reduce((n, b) => n + b.added, 0)).toBe(5 + 3) // five tasks added since 25 November, and three cancelled that were added on the 20th
+    expect(s.reduce((n, b) => n + b.deleted, 0)).toBe(3) // 24th: 2, 22nd: 1; the 10 November counts are outside
+    expect(s.reduce((n, b) => n + b.completed, 0)).toBe(3 + 2) // three tasks completed, and two since deleted that were completed on the 21st
+    expect(s.reduce((n, b) => n + b.added, 0)).toBe(5 + 3) // five tasks added since 25 November, and three deleted that were added on the 20th
     expect(s[5]!.long).toMatch(/to 24 Dec|Dec 24/)
   })
 
   it('has the last 4 and 12 months a month each, this one included', () => {
     const four = buildSeries('4m', tasks, log, NOW)
     expect(four.map((b) => b.label.slice(0, 3))).toEqual(['Sep', 'Oct', 'Nov', 'Dec'])
-    expect(four[3]).toMatchObject({ added: 4 + 3, completed: 3, cancelled: 3 })
-    expect(four[2]).toMatchObject({ added: 1 + 4, completed: 0, cancelled: 4 })
+    expect(four[3]).toMatchObject({ added: 4 + 3, completed: 3 + 2, deleted: 3 })
+    expect(four[2]).toMatchObject({ added: 1 + 4, completed: 1, deleted: 4 })
     const year = buildSeries('1y', tasks, log, NOW)
     expect(year).toHaveLength(12)
     expect(year[11]!.long).toBe('December 2026')
@@ -113,48 +153,60 @@ describe('what the chart draws', () => {
 
   it('reads days in the zone in use, so a late evening in Lagos is still that day', () => {
     setTimeZone('Africa/Lagos') // UTC+1
-    const s = buildSeries('7d', [task('2026-12-23T23:30:00Z')], { cancelled: {}, made: {} }, NOW)
+    const s = buildSeries('7d', [task('2026-12-23T23:30:00Z')], EMPTY, NOW)
     expect(s[6]!.added).toBe(1) // 00:30 on the 24th there
     expect(s[5]!.added).toBe(0)
   })
 })
 
 describe('the Progress page', () => {
+  const page = () => render(<MemoryRouter><AuthProvider><DataProvider><ProductivityPage /></DataProvider></AuthProvider></MemoryRouter>)
   async function open(seed?: (data: ReturnType<typeof backend.data>, listId: string) => Promise<void>) {
     await backend.auth.register('progress@example.com', 'correct-horse-1', true)
     const me = await backend.auth.confirmEmail('progress@example.com', peekDemoCode('progress@example.com')!, '')
     const data = backend.data(me.id)
     const list = await data.createList('Garden')
     await seed?.(data, list.id)
-    render(<MemoryRouter><AuthProvider><DataProvider><ProductivityPage /></DataProvider></AuthProvider></MemoryRouter>)
-    await screen.findByRole('heading', { name: 'Tasks in the last 7 days' }, { timeout: 4000 })
+    page()
+    await screen.findByRole('heading', { name: 'Task in the last' }, { timeout: 4000 })
     return { me, data, user: userEvent.setup() }
   }
-  const groups = () => within(screen.getByRole('list', { name: /^Added, completed and cancelled tasks/ })).getAllByRole('listitem')
+  const groups = () => within(screen.getByRole('list', { name: /^Added, completed and deleted tasks/ })).getAllByRole('listitem')
 
-  it('lists Added, Completed and Cancelled, in that order, and is a short card', async () => {
+  it('lists Added, Completed and Deleted, in that order, and is a short card', async () => {
     await open()
     const card = screen.getByRole('region', { name: 'Tasks over time' })
     const legend = within(card).getAllByRole('listitem').slice(0, 3).map((li) => li.textContent)
-    expect(legend).toEqual(['Added', 'Completed', 'Cancelled'])
+    expect(legend).toEqual(['Added', 'Completed', 'Deleted'])
     expect(card.className).toMatch(/p-4/) // not the roomy card it was
     expect(card.querySelector('[style*="height: 132px"]')).not.toBeNull() // and a short plot
   })
 
-  it('has 7D, 1M, 4M and 1Y, on 7D to begin with, and the heading and the bars follow the choice', async () => {
+  it('is headed "Task in the last", always, with the choice of period right after it', async () => {
+    const { user } = await open()
+    const heading = screen.getByRole('heading', { name: 'Task in the last' })
+    expect(heading.nextElementSibling).toBe(screen.getByRole('radiogroup', { name: 'Period' })) // it reads as one line: Task in the last [7D 1M 4M 1Y]
+    expect(heading.parentElement!.className).not.toMatch(/flex-wrap/) // and it is one line on every phone: the row never wraps
+    expect(heading.className).toMatch(/whitespace-nowrap/)
+    await user.click(screen.getByRole('radio', { name: 'Last year' }))
+    expect(screen.getByRole('heading', { name: 'Task in the last' })).toBe(heading) // the same words whatever the period
+    expect(screen.queryByRole('heading', { name: /last year|last 7 days/i })).not.toBeInTheDocument()
+  })
+
+  it('has 7D, 1M, 4M and 1Y, on 7D to begin with, and the bars follow the choice', async () => {
     const { user } = await open()
     const radios = within(screen.getByRole('radiogroup', { name: 'Period' })).getAllByRole('radio')
     expect(radios.map((r) => r.textContent)).toEqual(['7D', '1M', '4M', '1Y'])
     expect(radios.map((r) => r.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false', 'false'])
     expect(groups()).toHaveLength(7)
     await user.click(screen.getByRole('radio', { name: 'Last month' }))
-    expect(screen.getByRole('heading', { name: 'Tasks in the last month' })).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Added, completed and deleted tasks, for the last month' })).toBeInTheDocument()
     expect(groups()).toHaveLength(6)
     await user.click(screen.getByRole('radio', { name: 'Last 4 months' }))
-    expect(screen.getByRole('heading', { name: 'Tasks in the last 4 months' })).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Added, completed and deleted tasks, for the last 4 months' })).toBeInTheDocument()
     expect(groups()).toHaveLength(4)
     await user.click(screen.getByRole('radio', { name: 'Last year' }))
-    expect(screen.getByRole('heading', { name: 'Tasks in the last year' })).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Added, completed and deleted tasks, for the last year' })).toBeInTheDocument()
     expect(groups()).toHaveLength(12)
     await user.click(screen.getByRole('radio', { name: 'Last 7 days' }))
     expect(screen.getByRole('radio', { name: 'Last 7 days' })).toHaveAttribute('aria-checked', 'true')
@@ -167,32 +219,51 @@ describe('the Progress page', () => {
     expect(letters).toHaveLength(7)
     for (const l of letters) expect(l).toMatch(/^[SMTWF]$/)
     expect(card.querySelectorAll('ul[aria-hidden="true"] > li.font-semibold')).toHaveLength(1) // today
-    expect(groups().at(-1)).toHaveAccessibleName(/^Today: \d+ added, \d+ completed, \d+ cancelled$/)
+    expect(groups().at(-1)).toHaveAccessibleName(/^Today: \d+ added, \d+ completed, \d+ deleted$/)
   })
 
-  it('draws what was added, completed and cancelled today, and shows the numbers on focus', async () => {
+  it('draws what was added, completed and deleted today, and shows the numbers on focus', async () => {
     const { me, user } = await open(async (data, list) => {
       const a = await data.createTask({ list_id: list, text: 'Mow' })
       await data.updateTask(a.id, { is_completed: true })
       await data.createTask({ list_id: list, text: 'Rake' })
     })
-    act(() => { recordCancelled(me.id, [{ created_at: new Date().toISOString(), is_completed: false }]) }) // the page reads it as it changes
+    act(() => { recordDeletions(me.id, [{ created_at: new Date().toISOString(), completed_at: null }]) }) // the page reads it as it changes
     cleanup()
-    render(<MemoryRouter><AuthProvider><DataProvider><ProductivityPage /></DataProvider></AuthProvider></MemoryRouter>)
-    await screen.findByRole('heading', { name: 'Tasks in the last 7 days' }, { timeout: 4000 })
-    await screen.findByLabelText(/^Today: 3 added, 1 completed, 1 cancelled$/, {}, { timeout: 4000 }) // two tasks, and the one cancelled counts as added too
+    page()
+    await screen.findByRole('heading', { name: 'Task in the last' }, { timeout: 4000 })
+    await screen.findByLabelText(/^Today: 3 added, 1 completed, 1 deleted$/, {}, { timeout: 4000 }) // two tasks, and the one deleted counts as added too
     const today = groups().at(-1)!
     await user.click(today) // a tap focuses it: the numbers open above the bars
     expect(today).toHaveFocus()
     expect(within(today).getByText('3')).toBeInTheDocument()
     expect(within(today).getByText(/^added$/)).toBeInTheDocument()
-    expect(within(today).getByText(/^cancelled$/)).toBeInTheDocument()
+    expect(within(today).getByText(/^deleted$/)).toBeInTheDocument()
   })
 
-  it('counts a task deleted from My Tasks as cancelled, and a completed one as not', async () => {
+  it('shows a deleted task that was done too: it stays in Added and Completed, and is in Deleted', async () => {
+    const { me } = await open()
+    const at = new Date().toISOString()
+    act(() => {
+      recordDeletions(me.id, [{ created_at: at, completed_at: null }, { created_at: at, completed_at: at }])
+    })
+    await screen.findByLabelText(/^Today: 2 added, 1 completed, 2 deleted$/, {}, { timeout: 4000 })
+  })
+
+  it('shows the deletions made before, from this device\'s history, the first time it opens', async () => {
+    const { me } = await open()
+    recordDeleted(me.id, [{ id: 'old1', text: 'Old one', list: 'Garden' }, { id: 'old2', text: 'Old two', list: 'Garden' }], new Date().toISOString())
+    localStorage.removeItem(`taskflow.task-log.${me.id}`) // as it was before the counts were kept
+    cleanup()
+    page()
+    await screen.findByLabelText(/^Today: 0 added, 0 completed, 2 deleted$/, {}, { timeout: 4000 })
+    expect(loadTaskLog(me.id).backfilled).toBe(true)
+  })
+
+  it('counts a task deleted from My Tasks as deleted, and a completed one too', async () => {
     localStorage.clear()
-    await backend.auth.register('cancel-count@example.com', 'correct-horse-1', true)
-    const me = await backend.auth.confirmEmail('cancel-count@example.com', peekDemoCode('cancel-count@example.com')!, '')
+    await backend.auth.register('delete-count@example.com', 'correct-horse-1', true)
+    const me = await backend.auth.confirmEmail('delete-count@example.com', peekDemoCode('delete-count@example.com')!, '')
     const data = backend.data(me.id)
     const list = await data.createList('Garden')
     await data.createTask({ list_id: list.id, text: 'Mow the lawn' })
@@ -204,9 +275,9 @@ describe('the Progress page', () => {
     await user.click(await screen.findByRole('button', { name: 'Delete Mow the lawn' }))
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete task' }))
     const today = dayKey(new Date())
-    expect(loadTaskLog(me.id)).toEqual({ cancelled: { [today]: 1 }, made: { [today]: 1 } })
+    expect(loadTaskLog(me.id)).toEqual({ deleted: { [today]: 1 }, made: { [today]: 1 }, done: {}, backfilled: false })
     await user.click(await screen.findByRole('button', { name: 'Delete Water the plants' }))
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete task' }))
-    expect(loadTaskLog(me.id)).toEqual({ cancelled: { [today]: 1 }, made: { [today]: 1 } }) // a done task that is removed is not cancelled
+    expect(loadTaskLog(me.id)).toEqual({ deleted: { [today]: 2 }, made: { [today]: 2 }, done: { [today]: 1 }, backfilled: false }) // the done one is recorded too
   })
 })

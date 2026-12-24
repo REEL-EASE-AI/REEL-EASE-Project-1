@@ -137,7 +137,7 @@ describe('the top bar on a desktop screen', () => {
     const menu = screen.getByRole('menu', { name: 'Your account' })
     expect(await within(menu).findByText('Demo user')).toBeInTheDocument() // their name, and under it their email
     expect(within(menu).getByText(DEMO_EMAIL)).toBeInTheDocument()
-    expect(within(menu).getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['My profile', 'ORA', 'Landing page', expect.stringMatching(/^TimezoneAuto \(/), 'Log out'])
+    expect(within(menu).getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['My profile', 'ORA', 'Return to web', expect.stringMatching(/^TimezoneAuto \(/), 'Log out'])
     expect(within(menu).getByRole('menuitem', { name: 'ORA' })).not.toHaveAttribute('href') // it opens the chat (tested with the menu), it is not a link
     expect(within(menu).getByRole('group', { name: 'Theme' })).toBeInTheDocument()
     expect(within(menu).getAllByRole('menuitemradio').map((r) => r.textContent)).toEqual(['System', 'Dark', 'Light'])
@@ -148,11 +148,11 @@ describe('the top bar on a desktop screen', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 
-  it('has a Landing page row, a link to the landing page, that closes the menu', async () => {
+  it('has a Return to web row, a link to the landing page, that closes the menu', async () => {
     const user = userEvent.setup()
     await show('/app/settings')
     await user.click(await screen.findByRole('button', { name: 'Your account' }))
-    const row = within(screen.getByRole('menu', { name: 'Your account' })).getByRole('menuitem', { name: 'Landing page' })
+    const row = within(screen.getByRole('menu', { name: 'Your account' })).getByRole('menuitem', { name: 'Return to web' })
     expect(row).toHaveAttribute('href', '/')
     await user.click(row)
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(/^\/$/))

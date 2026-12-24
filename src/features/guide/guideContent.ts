@@ -36,9 +36,9 @@ export const GUIDE: DocumentContent = {
       blocks: [
         {
           list: [
-            'Open My Tasks and pick a list from the bar at the top. To make a list, type its name in the Add a list box at the top and press Enter or the + button. The three dots beside the lists open a small menu with Add task, Rename and Delete for the list you have open.',
+            'Open My Tasks and pick a list from the bar at the top. To make a list, type its name in the Add a list box at the top and press Enter or the + button. The three dots beside the lists open a small menu of pictures for the list you have open: a plus to add a task, a pencil to rename it and a red bin to delete it.',
             'Deleting a list deletes every task in it, and that cannot be undone. Deleting a single task removes only that task.',
-            'Open the three dots beside the lists and choose Add task to add a task under the list you have open. A box opens for the task, its list, when it is due and a reminder, if you want one.',
+            'Open the three dots beside the lists and choose the plus to add a task under the list you have open. A box opens for the task, its list, when it is due and a reminder, if you want one.',
             'Tick the box beside a task when it is done. Tick it again to reopen it. A task you have ticked stays in the list for an hour, then it leaves the list. It is not lost: Task history has it from the moment you ticked it.',
             'Use the pencil on a task to change its words, its due date, its priority (High, Medium, Low or None) or its reminder. A task that is past its date shows in red.',
             'Use the bin on a task to delete it. Taskflo asks first.',
@@ -81,7 +81,7 @@ export const GUIDE: DocumentContent = {
     {
       title: '6. Productivity',
       blocks: [
-        'Productivity counts your tasks that are done, open and overdue. Its chart shows how many tasks you added, completed and cancelled (deleted before they were done) over the last 7 days, month, 4 months or year: choose 7D, 1M, 4M or 1Y above it. Tap or point at a bar to see its numbers. Cancelled tasks are counted on the device where you deleted them.',
+        'Productivity counts your tasks that are done, open and overdue. Its chart shows how many tasks you added, completed and deleted (every deleted task is recorded, done or not) over the last 7 days, month, 4 months or year: choose 7D, 1M, 4M or 1Y beside "Task in the last". Tap or point at a bar to see its numbers. Deleted tasks are counted on the device where you deleted them.',
       ],
     },
     {

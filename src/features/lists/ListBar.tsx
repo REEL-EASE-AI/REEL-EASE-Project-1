@@ -10,7 +10,7 @@ import { useAction } from '../../hooks/useAction'
 import { cn } from '../../lib/cn'
 import { checkListName } from '../../lib/validation'
 import { NewTaskDialog } from '../tasks/NewTaskDialog'
-import { recordCancelled } from '../tasks/taskLog'
+import { recordDeletions } from '../tasks/taskLog'
 import { ListMenu } from './ListMenu'
 import type { TaskList } from '../../types'
 
@@ -52,9 +52,9 @@ export function ListBar({ active, onDeleted }: {
 
   const confirmDelete = async () => {
     if (!active) return
-    const going = tasks.filter((t) => t.list_id === active.id) // deleted with the list: those not done are cancelled
+    const going = tasks.filter((t) => t.list_id === active.id) // deleted with the list, so they count as deleted
     const ok = await act.run(async () => { await deleteList(active.id); return true })
-    if (ok) { if (user) recordCancelled(user.id, going); setDialog(null); onDeleted() }
+    if (ok) { if (user) recordDeletions(user.id, going); setDialog(null); onDeleted() }
   }
 
   const totalOpen = tasks.filter((t) => !t.is_completed).length

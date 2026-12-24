@@ -4,14 +4,14 @@ import { useStore } from '../../app/DataProvider'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { cn } from '../../lib/cn'
 import { isOverdue } from '../../lib/dates'
-import { loadTaskLog, TASK_LOG_CHANGED, type TaskLog } from '../tasks/taskLog'
+import { ensureBackfilled, loadTaskLog, TASK_LOG_CHANGED, type TaskLog } from '../tasks/taskLog'
 import { buildSeries, RANGES, type Range } from './series'
 
 /** In the order they are drawn, and listed. */
 const SERIES = [
   { id: 'added', name: 'Added', color: '#b3c4e6' },
   { id: 'completed', name: 'Completed', color: '#5b57f5' },
-  { id: 'cancelled', name: 'Cancelled', color: '#ee8a8f' },
+  { id: 'deleted', name: 'Deleted', color: '#ee8a8f' },
 ] as const
 const TICKS = 4
 const PLOT_H = 132
@@ -22,11 +22,12 @@ function scale(maxCount: number): { step: number; top: number } {
   return { step, top: step * TICKS }
 }
 
-/** The counts of cancelled tasks kept on this device, read again whenever they change (here, in another tab, or by ORA). */
+/** The counts of deleted tasks kept on this device, read again whenever they change (here, in another tab, or by ORA). */
 function useTaskLog(userId: string): TaskLog {
   const [log, setLog] = useState(() => loadTaskLog(userId))
   useEffect(() => {
     const read = () => setLog(loadTaskLog(userId))
+    if (userId) ensureBackfilled(userId) // the deletions made before the counts were kept, read in once
     read()
     window.addEventListener(TASK_LOG_CHANGED, read)
     window.addEventListener('storage', read)
@@ -48,9 +49,9 @@ export function ProductivityPage() {
     return { done, open, overdue, total: tasks.length }
   }, [tasks])
   const series = useMemo(() => buildSeries(range, tasks, log), [range, tasks, log])
-  const title = RANGES.find((r) => r.id === range)!.title
+  const period = RANGES.find((r) => r.id === range)!.long.toLowerCase()
 
-  const { step, top } = scale(Math.max(0, ...series.flatMap((s) => [s.added, s.completed, s.cancelled])))
+  const { step, top } = scale(Math.max(0, ...series.flatMap((s) => [s.added, s.completed, s.deleted])))
   const rate = m.total ? Math.round((m.done / m.total) * 100) : 0
   const pct = (n: number) => `${(n / top) * 100}%`
 
@@ -74,14 +75,15 @@ export function ProductivityPage() {
       </dl>
 
       <section aria-label="Tasks over time" className="card mt-6 p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
-          <h2 className="text-[17px] font-semibold leading-6">{title}</h2>
+        {/* One line on every screen: the heading and the choice of period never wrap (the choice is a little smaller on a phone to fit beside it). */}
+        <div className="flex items-center gap-x-2 sm:gap-x-3">
+          <h2 className="whitespace-nowrap text-[16px] font-semibold leading-6 sm:text-[17px]">Task in the last</h2>
           <div role="radiogroup" aria-label="Period" className="flex shrink-0 rounded-control bg-raised p-0.5">
             {RANGES.map((r) => {
               const on = r.id === range
               return (
                 <button key={r.id} type="button" role="radio" aria-checked={on} aria-label={r.long} onClick={() => setRange(r.id)}
-                  className={cn('h-7 min-w-[2.5rem] rounded-[8px] px-2.5 text-[12px] font-medium transition-colors duration-150 ease-calm',
+                  className={cn('h-7 min-w-[1.875rem] rounded-[8px] px-1.5 text-[12px] font-medium transition-colors duration-150 ease-calm sm:min-w-[2.5rem] sm:px-2.5',
                     on ? 'bg-card text-ink shadow-small' : 'text-ink3 hover:text-ink')}>
                   {r.label}
                 </button>
@@ -117,13 +119,13 @@ export function ProductivityPage() {
                   style={{ bottom: `${(i / TICKS) * 100}%` }} />
               ))}
 
-              <ul className="absolute inset-0 flex" aria-label={`Added, completed and cancelled tasks, ${title.replace('Tasks in the ', 'for the ')}`}>
+              <ul className="absolute inset-0 flex" aria-label={`Added, completed and deleted tasks, for the ${period}`}>
                 {series.map((s, i) => {
-                  const tallest = Math.max(s.added, s.completed, s.cancelled)
+                  const tallest = Math.max(s.added, s.completed, s.deleted)
                   // The tooltip is as wide as its words, so by the edges of the card it opens inwards instead of off the screen.
                   const side = i < series.length / 3 ? 'left-0' : i >= (series.length * 2) / 3 ? 'right-0' : 'left-1/2 -translate-x-1/2'
                   return (
-                    <li key={s.key} tabIndex={0} aria-label={`${s.long}: ${s.added} added, ${s.completed} completed, ${s.cancelled} cancelled`}
+                    <li key={s.key} tabIndex={0} aria-label={`${s.long}: ${s.added} added, ${s.completed} completed, ${s.deleted} deleted`}
                       className="group relative flex h-full min-w-0 flex-1 items-end justify-center gap-[2px] rounded-xl px-0.5 outline-none sm:gap-1">
                       {/* Hover, a tap or the keyboard highlights the column and shows the numbers above it. */}
                       <span aria-hidden="true"

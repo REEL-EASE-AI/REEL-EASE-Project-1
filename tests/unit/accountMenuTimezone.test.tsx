@@ -60,7 +60,7 @@ describe('the Timezone row in the account menu', () => {
     await show()
     await user.click(await screen.findByRole('button', { name: 'Your account' }))
     const items = within(screen.getByRole('menu')).getAllByRole('menuitem')
-    expect(items.map((i) => i.textContent)).toEqual(['My profile', 'ORA', 'Landing page', `TimezoneAuto (${deviceZone()})`, 'Log out'])
+    expect(items.map((i) => i.textContent)).toEqual(['My profile', 'ORA', 'Return to web', `TimezoneAuto (${deviceZone()})`, 'Log out'])
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument() // closed until the pointer rests on it
   })
 

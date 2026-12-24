@@ -11,7 +11,7 @@ import { useAction } from '../../hooks/useAction'
 import { cn } from '../../lib/cn'
 import { formatDay } from '../../lib/dates'
 import { checkListName } from '../../lib/validation'
-import { recordCancelled } from '../tasks/taskLog'
+import { recordDeletions } from '../tasks/taskLog'
 import type { TaskList } from '../../types'
 
 // The card colours come from the gradient ring round the assistant button, minus its brightest colours (yellow and the
@@ -172,9 +172,9 @@ function ListMenu({ list, light }: { list: TaskList; light: boolean }) {
           body={<>This also deletes its {count} {count === 1 ? 'task' : 'tasks'}. This cannot be undone.</>}
           onClose={() => setDeleting(false)}
           onConfirm={async () => {
-            const going = tasks.filter((t) => t.list_id === list.id) // deleted with the list: those not done are cancelled
+            const going = tasks.filter((t) => t.list_id === list.id) // deleted with the list, so they count as deleted
             const ok = await del.run(async () => { await deleteList(list.id); return true })
-            if (ok) { if (user) recordCancelled(user.id, going); setDeleting(false) }
+            if (ok) { if (user) recordDeletions(user.id, going); setDeleting(false) }
           }} />
       )}
     </div>
