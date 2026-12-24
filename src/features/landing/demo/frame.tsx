@@ -1,13 +1,14 @@
-import { Bell, CalendarDays, Check, ChartNoAxesColumn, LayoutGrid, ListChecks, Search, Settings, type LucideIcon } from 'lucide-react'
+import { Bell, CalendarDays, Check, ChartNoAxesColumn, CircleHelp, LayoutGrid, ListChecks, Search, Settings, type LucideIcon } from 'lucide-react'
 import { useRef, type ReactNode, type RefObject } from 'react'
 import { Logo } from '../../../components/ui/Logo'
+import { LiquidGlass } from '../../../components/ui/LiquidGlass'
 import { cn } from '../../../lib/cn'
 import { Pointer, useWidth, type PointerState } from './engine'
 
 /** The size the drawing is made at, and the size it is made at for a narrow screen. It is then scaled to the width it has. */
-const WIDE = { w: 880, h: 500 }
-const NARROW = { w: 520, h: 560 }
-/** Below this width (of the window) the drawing is the narrow one. */
+const WIDE = { w: 880, h: 540 }
+const NARROW = { w: 520, h: 640 }
+/** Below this width (of the window) the drawing is the narrow one: a phone, with the tab bar along the bottom. */
 const NARROW_BELOW = 640
 
 /** Red, yellow and green, the same fill as the window buttons on the rest of the page. */
@@ -43,36 +44,126 @@ export function DemoWindow({ canvas, pointer, pulse, children }: {
   )
 }
 
-/** The bar along the top of the app: the logo and the page, then feedback, search, notifications and the account. */
-export function AppBar({ page, compact }: { page: string; compact: boolean }) {
+export type Place = 'dashboard' | 'tasks' | 'schedule' | 'productivity'
+
+const PLACES: Array<{ id: Place; name: string; short: string; icon: LucideIcon }> = [
+  { id: 'dashboard', name: 'Dashboard', short: 'Home', icon: LayoutGrid },
+  { id: 'tasks', name: 'My Tasks', short: 'Tasks', icon: ListChecks },
+  { id: 'schedule', name: 'My Schedule', short: 'Schedule', icon: CalendarDays },
+  { id: 'productivity', name: 'Productivity', short: 'Progress', icon: ChartNoAxesColumn },
+]
+
+/** The little face on the assistant's button. */
+function OraFace() {
   return (
-    <div className="flex h-[46px] shrink-0 items-center justify-between border-b border-line bg-card px-4">
-      <div className="flex items-center gap-2 text-[13px]">
-        <Logo mark size={12} /><span className="text-ink3">/</span><span className="font-medium">{page}</span>
-      </div>
-      <div className="flex items-center gap-3 text-[12px]">
-        {!compact && <span className="text-ink2">Feedback</span>}
-        {!compact && (
-          <span className="flex h-8 w-[130px] items-center gap-2 rounded-full border border-line px-3 text-ink3"><Search size={13} strokeWidth={1.5} />Search…</span>
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden="true">
+      <rect x="3" y="5" width="18" height="14" rx="5" stroke="#fff" strokeWidth="2" />
+      <circle cx="9" cy="12" r="1.6" fill="#fff" /><circle cx="15" cy="12" r="1.6" fill="#fff" />
+    </svg>
+  )
+}
+
+/**
+ * The app around a page, as it is drawn on the screen it is on. On a desktop: the slim bar along the top (logo and where you are on the left;
+ * feedback, search, help, notifications and your account on the right) and the rail of icons down the left. On a phone: the small header with
+ * the bell and the picture, and the tab bar, a pane of glass floating over the foot of the page. The assistant's button is on every page.
+ * `ora` draws its ring while its chat is open.
+ */
+export function Shell({ place, list, compact, ora, children }: { place: Place; list?: string; compact: boolean; ora?: boolean; children: ReactNode }) {
+  const page = PLACES.find((p) => p.id === place)!
+  const bell = (
+    <span className="relative grid h-8 w-8 place-items-center rounded-full border border-line bg-card"><Bell size={14} strokeWidth={1.5} />
+      <span className="absolute -right-1.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-danger px-1 text-[9px] font-semibold text-white">5</span>
+    </span>
+  )
+  const avatar = <span className="grid h-8 w-8 place-items-center rounded-full bg-accent text-[11px] font-semibold text-white">DU</span>
+  return (
+    <div className="relative h-full overflow-hidden">
+      <div className="flex h-full flex-col">
+        {compact ? (
+          <div className="flex h-[48px] shrink-0 items-center justify-between border-b border-line bg-card px-4">
+            <Logo size={12} />
+            <div className="flex items-center gap-2.5">{bell}{avatar}</div>
+          </div>
+        ) : (
+          <div className="flex h-[46px] shrink-0 items-center justify-between border-b border-line bg-card px-4">
+            <div className="flex items-center gap-2 text-[13px]">
+              <Logo mark size={14} /><span className="text-ink3">/</span>
+              {list ? <><span className="font-medium text-ink2">{page.name}</span><span className="text-ink3">/</span><span className="font-medium">{list}</span></> : <span className="font-medium">{page.name}</span>}
+            </div>
+            <div className="flex items-center gap-2 text-[12px]">
+              <span className="px-1 text-ink2">Feedback</span>
+              <span className="flex h-8 w-[130px] items-center gap-2 rounded-full border border-line bg-card px-3 text-ink3"><Search size={13} strokeWidth={1.5} />Search...</span>
+              <span className="grid h-8 w-8 place-items-center rounded-full border border-line bg-card"><CircleHelp size={14} strokeWidth={1.5} /></span>
+              {bell}{avatar}
+            </div>
+          </div>
         )}
-        <span className="relative grid h-8 w-8 place-items-center rounded-full border border-line"><Bell size={14} strokeWidth={1.5} />
-          <span className="absolute -right-1 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-danger px-1 text-[9px] font-semibold text-white">5</span>
-        </span>
-        <span className="grid h-8 w-8 place-items-center rounded-full bg-accent text-[11px] font-semibold text-white">DU</span>
+        <div className="flex min-h-0 flex-1">
+          {!compact && (
+            <div className="flex w-[44px] shrink-0 flex-col items-center gap-1 border-r border-line bg-card px-1.5 pt-3">
+              {PLACES.map((p) => (
+                <span key={p.id} className={cn('grid h-8 w-full place-items-center rounded-control', p.id === place ? 'bg-accent/12 text-accent' : 'text-ink2')}><p.icon size={16} strokeWidth={1.5} /></span>
+              ))}
+              <span className="my-1.5 h-px w-5 bg-line" />
+              <span className="grid h-8 w-full place-items-center rounded-control text-ink2"><Settings size={16} strokeWidth={1.5} /></span>
+            </div>
+          )}
+          <div className="relative min-w-0 flex-1 overflow-hidden">{children}</div>
+        </div>
+      </div>
+
+      {compact && (
+        <div className="absolute inset-x-3 bottom-3 z-20">
+          <LiquidGlass className="grid grid-cols-4 rounded-full px-1">
+            {PLACES.map((p) => (
+              <span key={p.id} className={cn('flex h-[50px] flex-col items-center justify-center gap-1 text-[10px] leading-none', p.id === place ? 'font-semibold text-accent' : 'text-ink2')}>
+                <p.icon size={17} strokeWidth={1.5} />{p.short}
+              </span>
+            ))}
+          </LiquidGlass>
+        </div>
+      )}
+      <span className={cn('absolute right-4 z-30 grid h-11 w-11 place-items-center rounded-full bg-accent shadow-glow', compact ? 'bottom-[82px]' : 'bottom-4')}>
+        {ora && <span aria-hidden="true" className="assistant-ring pointer-events-none absolute -inset-[6px] rounded-full" />}
+        <OraFace />
+      </span>
+    </div>
+  )
+}
+
+/** The app's page heading: the title, a line under it, and what goes at the right. */
+export function PageHeading({ title, sub, children }: { title: string; sub?: string; children?: ReactNode }) {
+  return (
+    <div className="flex items-end justify-between gap-3">
+      <div className="min-w-0">
+        <h3 className="text-[18px] font-semibold leading-6">{title}</h3>
+        {sub && <p className="mt-0.5 text-[13px] text-ink2">{sub}</p>}
+      </div>
+      {children && <div className="flex shrink-0 items-center gap-2">{children}</div>}
+    </div>
+  )
+}
+
+/** A card the app draws over the page: a see-through wash behind it, the card in the middle on a desktop and rising from the bottom on a phone. */
+export function Modal({ compact, title, footer, children }: { compact: boolean; title: string; footer: ReactNode; children: ReactNode }) {
+  return (
+    <div className={cn('absolute inset-0 z-40 flex bg-scrim', compact ? 'items-end' : 'items-center justify-center')}>
+      <div className={cn('flex flex-col bg-card shadow-float', compact ? 'w-full rounded-t-panel p-5' : 'w-[400px] rounded-panel p-6')}>
+        <p className="text-[18px] font-medium leading-6">{title}</p>
+        <div className="mt-3">{children}</div>
+        <div className="mt-5 flex justify-end gap-2">{footer}</div>
       </div>
     </div>
   )
 }
 
-const RAIL: Array<[string, LucideIcon]> = [['dashboard', LayoutGrid], ['tasks', ListChecks], ['schedule', CalendarDays], ['productivity', ChartNoAxesColumn]]
-
-/** The slim column of icons down the left of the app. */
-export function SideRail({ active }: { active: string }) {
+/** A field in a card: its name above, and its box (what is in it, and a small picture at the right if it opens something). */
+export function Labelled({ label, tag, focus, className, children }: { label: string; tag?: string; focus?: boolean; className?: string; children: ReactNode }) {
   return (
-    <div className="flex w-[46px] shrink-0 flex-col items-center gap-5 border-r border-line bg-card pt-5">
-      {RAIL.map(([id, Icon]) => <Icon key={id} size={17} strokeWidth={1.5} className={id === active ? 'text-accent' : 'text-ink2'} />)}
-      <span className="h-px w-5 bg-line" />
-      <Settings size={17} strokeWidth={1.5} className="text-ink2" />
+    <div className={className}>
+      <p className="label">{label}</p>
+      <div data-t={tag} className={cn('mt-1.5 flex h-10 items-center justify-between gap-2 rounded-control border bg-card px-3 text-[14px] transition-shadow', focus ? 'border-accent ring-2 ring-accent/20' : 'border-line')}>{children}</div>
     </div>
   )
 }
@@ -80,8 +171,8 @@ export function SideRail({ active }: { active: string }) {
 /** The app's checkbox. */
 export function Box({ done, ...rest }: { done?: boolean; 'data-t'?: string }) {
   return (
-    <span {...rest} className={cn('grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[6px] border transition-colors duration-300', done ? 'border-accent bg-accent' : 'border-ink/30')}>
-      {done && <Check size={12} strokeWidth={2.75} color="#fff" />}
+    <span {...rest} className={cn('grid h-5 w-5 shrink-0 place-items-center rounded-[6px] border transition-colors duration-300', done ? 'border-accent bg-accent' : 'border-ink/30')}>
+      {done && <Check size={13} strokeWidth={2.75} color="#fff" />}
     </span>
   )
 }
@@ -91,5 +182,7 @@ export function Caret() {
   return <span className="ml-px inline-block h-[15px] w-px translate-y-[3px] animate-pulse bg-ink" />
 }
 
-/** A button as the app draws it, in the brand blue. */
-export const BLUE_BUTTON = 'inline-flex h-9 items-center justify-center gap-1.5 rounded-control bg-accent px-4 text-[13px] font-semibold text-white'
+/** A button as the app draws it, in the brand blue (`h-9` for a small one, `h-10` or `h-11` for the bigger ones). */
+export const blueButton = (height = 'h-9') => cn('inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-control bg-accent px-4 text-[13px] font-semibold text-white', height)
+/** The plain button beside it (Cancel). */
+export const plainButton = 'inline-flex h-10 items-center justify-center rounded-control border border-line bg-card px-4 text-[13px] font-medium'

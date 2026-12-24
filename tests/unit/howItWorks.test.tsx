@@ -13,11 +13,13 @@ function reducedMotion(on: boolean) {
 
 const region = () => within(screen.getByRole('region', { name: 'How it works' }))
 const picture = () => document.querySelector('[role="tabpanel"] [aria-hidden="true"].select-none') as HTMLElement
+const target = (name: string) => picture().querySelector(`[data-t="${name}"]`) as HTMLElement | null
 const show = () => render(<MemoryRouter><HowItWorks /></MemoryRouter>)
 
 afterEach(() => {
   cleanup()
   vi.useRealTimers()
+  vi.restoreAllMocks()
   delete (window as { matchMedia?: unknown }).matchMedia
 })
 
@@ -33,12 +35,13 @@ describe('How it works', () => {
     const user = userEvent.setup()
     show()
     const panel = () => region().getByRole('tabpanel')
-    expect(panel()).toHaveTextContent('My Tasks: pick a list, type a task and press Add')
+    expect(panel()).toHaveTextContent('My Tasks: pick a list, press the plus, fill in the task and press Add task')
     await user.click(region().getByRole('tab', { name: 'Taskflo AI (ORA)' }))
     expect(panel()).toHaveTextContent('Say undo within 30 seconds and it puts everything back')
     expect(screen.getByText('Ready when you are')).toBeInTheDocument() // the assistant's own empty chat
     await user.keyboard('{ArrowRight}')
     expect(region().getByRole('tab', { selected: true })).toHaveTextContent('Productivity')
+    expect(panel()).toHaveTextContent('last week, two weeks or month')
     expect(region().getByRole('tab', { selected: true })).toHaveFocus()
     await user.keyboard('{Home}')
     expect(region().getByRole('tab', { selected: true })).toHaveTextContent('My Tasks')
@@ -61,13 +64,118 @@ describe('How it works', () => {
   })
 })
 
+describe('the pictures are the app as it is now', () => {
+  it('My Tasks: the box for a new list, the lists with their counts, the plus, and a table of task, list and due', () => {
+    reducedMotion(false)
+    show()
+    const pic = within(picture())
+    expect(pic.getByText('My Tasks', { selector: 'h3' })).toBeInTheDocument()
+    expect(pic.getByText('6 unfinished across 2 lists')).toBeInTheDocument()
+    expect(pic.getByText('Add a list')).toBeInTheDocument() // the box at the top makes a list, as in the app
+    expect(pic.queryByText('Add a task')).not.toBeInTheDocument() // it is not a box for tasks
+    expect(pic.getByText('All lists').parentElement).toHaveTextContent('All lists6')
+    expect(pic.getByText('Website launch', { selector: 'span:not([data-t])' }).parentElement).toHaveTextContent('Website launch3')
+    expect(target('pill-home')).toHaveTextContent('Home and errands3')
+    expect(target('plus')).not.toBeNull() // on a desktop the choices are icons in the row, not three dots
+    expect(target('dots')).toBeNull()
+    expect(['Task', 'List', 'Due'].map((h) => pic.getByText(h))).toHaveLength(3)
+    expect(pic.getByText('15hr Late')).toHaveClass('text-danger', { exact: false } as never) // how late, not a date
+    expect(pic.getByText('Today, 14:30')).toBeInTheDocument() // a reminder, under the due date
+    expect(pic.getByText('Buy a birthday card')).toHaveClass('line-through')
+    expect(pic.getByText('Feedback')).toBeInTheDocument() // the app's own top bar
+    expect(pic.getByText('Search...')).toBeInTheDocument()
+  })
+
+  it('My Schedule: only what was scheduled, in days with a light blue heading, under a month and a year', async () => {
+    reducedMotion(false)
+    const user = userEvent.setup()
+    show()
+    await user.click(region().getByRole('tab', { name: 'My Schedule' }))
+    const pic = within(picture())
+    expect(pic.getByText('Add event')).toBeInTheDocument()
+    expect(pic.getByText('December')).toBeInTheDocument()
+    expect(pic.getByText('2026')).toBeInTheDocument()
+    expect(pic.getByText('Thursday').parentElement).toHaveClass('bg-[#d6e4ff]') // today's heading is a little stronger
+    expect(pic.getByText('24 Dec · today')).toBeInTheDocument()
+    expect(pic.getByText('Friday').parentElement).toHaveClass('bg-[#eaf1ff]')
+    expect(pic.getByText('13:00–14:00 · Appointment')).toBeInTheDocument()
+    expect(pic.getByText('14:00–14:30 · Appointment')).toBeInTheDocument()
+    expect(pic.queryByText(/Task due|Reminder/)).not.toBeInTheDocument() // tasks and reminders are not on the schedule
+  })
+
+  it('the assistant: the dashboard behind its chat, with the lists, the calendar with no title over it, and the day panel', async () => {
+    reducedMotion(false)
+    const user = userEvent.setup()
+    show()
+    await user.click(region().getByRole('tab', { name: 'Taskflo AI (ORA)' }))
+    const pic = within(picture())
+    expect(pic.getByText('Lists', { selector: 'h3' })).toBeInTheDocument()
+    expect(pic.getAllByText('Website launch').length).toBeGreaterThan(0) // a card for each list
+    expect(pic.getAllByText('3 Activities')).toHaveLength(2)
+    expect(pic.queryByText('Calendar')).not.toBeInTheDocument()
+    expect(pic.getAllByText('Add event')).toHaveLength(1) // at the right of the calendar's controls
+    expect(pic.getByText('Your Tasks')).toBeInTheDocument()
+    expect(pic.getByText('Overdue · Yesterday, 17:00')).toBeInTheDocument()
+    expect(pic.getByText('Ready when you are')).toBeInTheDocument() // the chat is open, floating over the page
+    expect(pic.getAllByText('Dentist')).toHaveLength(1)
+  })
+
+  it('Productivity: the chart is lines under a title, a switch of 1W, 2W and 1M, and the three things counted', async () => {
+    reducedMotion(false)
+    const user = userEvent.setup()
+    show()
+    await user.click(region().getByRole('tab', { name: 'Productivity' }))
+    const pic = within(picture())
+    expect(pic.getByText('Task in the last')).toBeInTheDocument()
+    expect(pic.queryByText(/Tasks in the last 7 days/)).not.toBeInTheDocument()
+    expect(['1W', '2W', '1M'].map((p) => pic.getByText(p))).toHaveLength(3)
+    expect(pic.getByText('1W')).toHaveClass('bg-card')
+    expect(['Added', 'Completed', 'Deleted'].map((l) => pic.getAllByText(l)[0])).toHaveLength(3)
+    expect(picture().querySelectorAll('svg[viewBox="0 0 100 100"] path[stroke]')).toHaveLength(3) // a line for each
+    const letters = [...picture().querySelectorAll('.text-center')].map((e) => e.textContent).join('')
+    expect(letters).toContain('FSSMTWT') // the last seven days, ending on a Thursday
+  })
+})
+
+describe('the phone’s picture', () => {
+  it('has the small header and the tab bar of glass along the bottom, and the assistant button above it', async () => {
+    reducedMotion(false)
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(500)
+    show()
+    const pic = within(picture())
+    expect(pic.getByText('Home')).toBeInTheDocument()
+    expect(['Home', 'Tasks', 'Schedule', 'Progress'].map((t) => pic.getByText(t))).toHaveLength(4)
+    expect(pic.getByText('Tasks').closest('.glass')).not.toBeNull()
+    expect(pic.getByText('Tasks')).toHaveClass('text-accent') // the page that is open
+    expect(pic.getByText('Schedule')).toHaveClass('text-ink2')
+    expect(pic.queryByText('Feedback')).not.toBeInTheDocument() // the desktop bar is not on a phone
+    expect(target('dots')).not.toBeNull() // the list's choices are behind the three dots
+    expect(target('plus')).toBeNull()
+  })
+
+  it('opens the dots, and the plus in them, before the task is typed', async () => {
+    reducedMotion(false)
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(500)
+    vi.useFakeTimers()
+    show()
+    const run = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+    expect(target('menu-plus')).toBeNull()
+    await run(3_300) // the list is picked and the dots pressed
+    expect(target('menu-plus')).not.toBeNull()
+    expect(screen.queryByText('New task')).not.toBeInTheDocument()
+    await run(1_300) // the plus is pressed: the card opens and the menu closes
+    expect(target('menu-plus')).toBeNull()
+    expect(screen.getByText('New task')).toBeInTheDocument()
+  })
+})
+
 describe('the pictures, for someone who asked for less motion', () => {
   it('show how each scene ends, and do not move', async () => {
     reducedMotion(true)
     const user = userEvent.setup()
     show()
     expect(screen.getByText('Buy milk')).toBeInTheDocument()
-    expect(screen.getByText('6 unfinished across 2 lists')).toBeInTheDocument() // one added, one ticked off
+    expect(screen.getByText('3 unfinished in Home and errands')).toBeInTheDocument() // the list is open, one added, one ticked off
     expect(picture().querySelector('.demo-pulse')).toBeNull()
 
     await user.click(region().getByRole('tab', { name: 'My Schedule' }))
@@ -77,6 +185,7 @@ describe('the pictures, for someone who asked for less motion', () => {
     await user.click(region().getByRole('tab', { name: 'Taskflo AI (ORA)' }))
     expect(screen.getByText('Add a plan to your schedule')).toBeInTheDocument()
     expect(screen.getByText('Done')).toBeInTheDocument()
+    expect(within(picture()).getAllByText('Finish the pricing page copy').length).toBeGreaterThan(1) // in the chat and as a bar on the calendar
     expect(screen.queryByText('Say undo within 30 seconds to take it back.')).not.toBeInTheDocument() // the demo shows what it really says, and it does not say that
 
     await user.click(region().getByRole('tab', { name: 'Productivity' }))
@@ -88,26 +197,37 @@ describe('the pictures, for someone who asked for less motion', () => {
 describe('the pictures, playing', () => {
   const run = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
 
-  it('My Tasks: picks the list, types a task, adds it, and ticks one off, step by step', async () => {
+  it('My Tasks: picks the list, presses the plus, types the task in the card, adds it, and ticks one off, step by step', async () => {
     reducedMotion(false)
     vi.useFakeTimers()
     show()
     expect(screen.getByText('6 unfinished across 2 lists')).toBeInTheDocument()
     expect(screen.queryByText('Buy milk')).not.toBeInTheDocument()
+    expect(screen.queryByText('New task')).not.toBeInTheDocument()
 
-    const typed = () => picture().querySelector('[data-t="input"]')!.textContent
-    expect(typed()).toBe('Add a task')
-    await run(3_300) // the pointer has gone to the list and the box, and starts to type
-    expect(typed()).toMatch(/^Buy/)
-    expect(typed()).not.toBe('Buy milk') // not all of it yet
-    await run(900)
-    expect(typed()).toBe('Buy milk') // all of it, in the box and not yet in the list
+    await run(1_800) // the pointer has gone to the list and pressed it
+    expect(screen.getByText('3 unfinished in Home and errands')).toBeInTheDocument()
+    expect(screen.queryByText('Call Sandra about Friday dinner')).toBeInTheDocument()
+    expect(screen.queryByText('Send the invoice to Marlow Studio')).not.toBeInTheDocument() // only that list's tasks
+    await run(1_500) // and the plus is pressed
+    expect(screen.getByText('New task')).toBeInTheDocument()
+    expect(within(picture()).getByText('Add task')).toBeInTheDocument()
+    expect(within(picture()).getAllByText('Not set')).toHaveLength(2) // Due and Remind me
+    expect(target('nt-text')!.textContent).toBe('')
+
+    await run(1_600) // the pointer is in the box, and starts to type
+    expect(target('nt-text')!.textContent).toMatch(/^Buy/)
+    expect(target('nt-text')!.textContent).not.toBe('Buy milk') // not all of it yet
+    await run(400)
+    expect(target('nt-text')!.textContent).toBe('Buy milk') // all of it, in the card and not yet in the list
     expect(screen.getAllByText('Buy milk')).toHaveLength(1)
-    await run(1_300) // Add is pressed
-    expect(screen.getByText('7 unfinished across 2 lists')).toBeInTheDocument()
-    await run(2_500) // and Visit the bank is ticked off
-    expect(screen.getByText('6 unfinished across 2 lists')).toBeInTheDocument()
-    expect(picture().querySelector('.line-through')).not.toBeNull()
+    await run(1_400) // Add task is pressed
+    expect(screen.queryByText('New task')).not.toBeInTheDocument()
+    expect(screen.getByText('4 unfinished in Home and errands')).toBeInTheDocument()
+    expect(screen.getByText('Buy milk')).toBeInTheDocument()
+    await run(2_300) // and Visit the bank is ticked off
+    expect(screen.getByText('3 unfinished in Home and errands')).toBeInTheDocument()
+    expect(screen.getByText('Visit the bank')).toHaveClass('line-through')
   })
 
   it('starts over when it has finished, and again from the start when another tab is picked', async () => {
@@ -117,13 +237,50 @@ describe('the pictures, playing', () => {
     await run(11_000) // the whole scene and the pause after it
     await run(1_000)
     expect(screen.getByText('6 unfinished across 2 lists')).toBeInTheDocument()
-    expect(screen.queryByText('7 unfinished across 2 lists')).not.toBeInTheDocument() // back at the start
+    expect(screen.queryByText('4 unfinished in Home and errands')).not.toBeInTheDocument() // back at the start
 
     const pick = region().getByRole('tab', { name: 'Taskflo AI (ORA)' })
     await act(async () => { pick.click() })
     expect(screen.getByText('Ready when you are')).toBeInTheDocument()
     await run(12_000)
     expect(screen.getByText('Add a plan to your schedule')).toBeInTheDocument() // asked, and made
+  })
+
+  it('the assistant: the plan appears as green bars on Thursday, the dentist moves down to make room, and undo takes them away', async () => {
+    reducedMotion(false)
+    vi.useFakeTimers()
+    show()
+    await act(async () => { region().getByRole('tab', { name: 'Taskflo AI (ORA)' }).click() })
+    const bars = () => [...picture().querySelectorAll<HTMLElement>('div.absolute.rounded-control')].map((b) => b.textContent)
+    expect(bars().filter((t) => t?.startsWith('Dentist'))).toHaveLength(1)
+    expect(bars().filter((t) => t?.startsWith('Finish the pricing'))).toHaveLength(0)
+    await run(6_200) // asked, and made
+    expect(bars().filter((t) => t?.startsWith('Finish the pricing'))).toHaveLength(1)
+    expect(bars().filter((t) => t?.startsWith('Send the invoice'))).toHaveLength(1)
+    const plan = [...picture().querySelectorAll<HTMLElement>('div.absolute.rounded-control')].find((b) => b.textContent?.startsWith('Finish the pricing'))!
+    expect(plan.style.background).toMatch(/#2fbf71|rgb\(47, 191, 113\)/) // a time block is green, an appointment purple
+    await run(6_500) // "undo" typed and sent
+    expect(screen.getByText('Ok, I’ve undone that. Anything else?')).toBeInTheDocument()
+    expect(bars().filter((t) => t?.startsWith('Finish the pricing'))).toHaveLength(0)
+    expect(bars().filter((t) => t?.startsWith('Dentist'))).toHaveLength(1)
+  })
+
+  it('Productivity: the numbers count up, the lines are drawn, and the pointer shows two days', async () => {
+    reducedMotion(false)
+    vi.useFakeTimers()
+    show()
+    await act(async () => { region().getByRole('tab', { name: 'Productivity' }).click() })
+    const tip = () => picture().querySelector('.bg-raised.shadow-small')
+    expect(screen.getByText('0%')).toBeInTheDocument()
+    expect(tip()).toBeNull()
+    await run(2_000)
+    expect(screen.getByText('40%')).toBeInTheDocument()
+    await run(2_500) // the pointer is on Tuesday
+    expect(tip()).toHaveTextContent('Tuesday 22 Dec')
+    expect(tip()).toHaveTextContent('2added')
+    expect(tip()).toHaveTextContent('1completed')
+    await run(2_000) // and then Wednesday
+    expect(tip()).toHaveTextContent('Wednesday 23 Dec')
   })
 
   it('stops for good, with no timer left running, when it goes off the page', async () => {

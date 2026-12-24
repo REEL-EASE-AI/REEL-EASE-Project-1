@@ -6,10 +6,10 @@ import { Heading } from './sections'
 import { reveal } from './styles'
 
 const TABS: Array<{ id: string; label: string; Scene: (props: SceneProps) => JSX.Element; about: string }> = [
-  { id: 'tasks', label: 'My Tasks', Scene: TasksScene, about: 'My Tasks: pick a list, type a task and press Add. Tick a task when it is done and the counts change.' },
+  { id: 'tasks', label: 'My Tasks', Scene: TasksScene, about: 'My Tasks: pick a list, press the plus, fill in the task and press Add task. Tick a task when it is done and the counts change.' },
   { id: 'schedule', label: 'My Schedule', Scene: ScheduleScene, about: 'My Schedule: press Add event, give it a title and a time, and it appears on its day.' },
   { id: 'ora', label: 'Taskflo AI (ORA)', Scene: OraScene, about: 'Taskflo AI (ORA): ask it to plan your day and the time blocks appear at once. Say undo within 30 seconds and it puts everything back.' },
-  { id: 'productivity', label: 'Productivity', Scene: ProductivityScene, about: 'Productivity: how many tasks are done, open and overdue, and a chart of the last 7 days.' },
+  { id: 'productivity', label: 'Productivity', Scene: ProductivityScene, about: 'Productivity: how many tasks are done, open and overdue, and a chart of the tasks added, completed and deleted in the last week, two weeks or month.' },
 ]
 
 /**
