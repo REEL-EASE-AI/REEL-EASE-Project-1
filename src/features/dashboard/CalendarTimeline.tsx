@@ -88,11 +88,11 @@ export function CalendarTimeline() {
   return (
     <section aria-label="Calendar" className="border-t border-line">
       <div className="flex px-4 sm:px-6 lg:px-8">
-        {/* The controls start at the left edge, with no title above them. On a phone they fill the whole line: Add event is only its picture there, so the month and the year have room to be read. */}
-        <div className="flex w-full items-center gap-1.5 py-3 sm:w-auto sm:flex-wrap sm:gap-2">
+        {/* The arrows, the month and the year start at the left edge, with no title above them, and only Add event is at the right edge. On a phone Add event is only its picture, so the month and the year have room to be read. */}
+        <div className="flex w-full items-center gap-1.5 py-3 sm:flex-wrap sm:gap-2">
           <button aria-label="Previous week" onClick={() => setFirst(addDays(first, -7))} className="grid h-9 w-9 shrink-0 place-items-center rounded-control border border-line text-ink2 transition-colors duration-150 ease-calm hover:bg-raised"><ChevronLeft size={16} strokeWidth={1.5} /></button>
           <label className="sr-only" htmlFor="cal-month">Month</label>
-          <select id="cal-month" value={monthOf(mid)} onChange={(e) => jump(yearOf(mid), Number(e.target.value))} className="h-9 min-w-0 flex-1 rounded-control border border-line bg-card px-2 text-[13px] font-semibold">
+          <select id="cal-month" value={monthOf(mid)} onChange={(e) => jump(yearOf(mid), Number(e.target.value))} className="h-9 min-w-0 flex-1 rounded-control border border-line bg-card px-2 text-[13px] font-semibold sm:flex-none">
             {Array.from({ length: 12 }, (_, m) => <option key={m} value={m}>{monthName(m)}</option>)}
           </select>
           <label className="sr-only" htmlFor="cal-year">Year</label>
@@ -100,7 +100,7 @@ export function CalendarTimeline() {
             {(years.includes(yearOf(mid)) ? years : [...years, yearOf(mid)].sort()).map((y) => <option key={y} value={y}>{y}</option>)}
           </select>
           <button aria-label="Next week" onClick={() => setFirst(addDays(first, 7))} className="grid h-9 w-9 shrink-0 place-items-center rounded-control border border-line text-ink2 transition-colors duration-150 ease-calm hover:bg-raised"><ChevronRight size={16} strokeWidth={1.5} /></button>
-          <button onClick={() => setAdding(nextFullHour())} className="inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-control bg-accent text-[13px] font-semibold text-white transition-colors duration-150 ease-calm hover:bg-accent-hover sm:w-auto sm:px-3"><Plus size={16} strokeWidth={1.75} aria-hidden="true" /><span className="sr-only sm:not-sr-only">Add event</span></button>
+          <button onClick={() => setAdding(nextFullHour())} className="ml-auto inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-control bg-accent text-[13px] font-semibold text-white transition-colors duration-150 ease-calm hover:bg-accent-hover sm:w-auto sm:px-3"><Plus size={16} strokeWidth={1.75} aria-hidden="true" /><span className="sr-only sm:not-sr-only">Add event</span></button>
         </div>
       </div>
       <div ref={wrap} className="no-scrollbar overflow-x-auto border-t border-line">

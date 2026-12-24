@@ -28,5 +28,6 @@ describe('the dashboard calendar header', () => {
     const group = previous.parentElement as HTMLElement
     expect(group.parentElement?.className).not.toMatch(/justify-between/)
     expect(group.parentElement).toHaveClass('flex')
+    expect(calendar.getByRole('button', { name: 'Add event' })).toHaveClass('ml-auto') // only Add event is pushed to the right edge
   })
 })
