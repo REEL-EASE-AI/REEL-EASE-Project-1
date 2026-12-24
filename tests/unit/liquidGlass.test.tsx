@@ -148,8 +148,15 @@ describe('the glass in the stylesheet', () => {
     expect(Number(/rgb\(var\(--card\) \/ ([\d.]+)\)/.exec(rule)![1])).toBeLessThanOrEqual(0.2) // see-through, not milky
   })
 
-  it('has its own tint and shine for the dark theme', () => {
+  it('has its own tint and shine for the dark theme, a fifth less bright than it was (rim, sheen and corner light, on the bar and on the top bar)', () => {
     expect(styles).toContain('.dark .glass {')
+    const dark = styles.slice(styles.indexOf('.dark .glass {'), styles.indexOf('}', styles.indexOf('.dark .glass {')))
+    expect(dark).toContain('inset 0 0 0 1px rgb(255 255 255 / 0.22)') // the outline
+    expect(dark).toContain('inset 2px 2px 1px -1px rgb(255 255 255 / 0.42)') // where the light catches it
+    expect(dark).toContain('rgb(255 255 255 / 0.17)') // the sheen
+    const flat = styles.slice(styles.indexOf('.dark .glass-flat {'), styles.indexOf('}', styles.indexOf('.dark .glass-flat {')))
+    expect(flat).toContain('inset 0 -1px 0 rgb(255 255 255 / 0.17)')
+    expect(flat).toContain('rgb(255 255 255 / 0.13)')
   })
 
   it('has a flat version for a bar held to an edge: a line along its lower edge and no shadow cast on the page', () => {
