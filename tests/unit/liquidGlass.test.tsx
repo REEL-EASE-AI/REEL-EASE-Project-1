@@ -13,13 +13,29 @@ const CHROME = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like 
 const CHROME_ON_IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/126.0.0.0 Mobile/15E148 Safari/604.1'
 const SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1'
 
+/** A canvas that keeps what is drawn on it, so the map can be read back (jsdom has none). `draws: false` is a browser that cannot. */
+function stubCanvas(draws = true) {
+  const pic = { data: new Uint8ClampedArray(0), width: 0, height: 0 }
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation((() => draws ? {
+    createImageData: (width: number, height: number) => { pic.width = width; pic.height = height; pic.data = new Uint8ClampedArray(width * height * 4); return { data: pic.data, width, height } },
+    putImageData: () => {},
+  } : null) as never)
+  vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,MAP')
+  return pic
+}
+/** Red and green of the map at a point. */
+const at = (pic: { data: Uint8ClampedArray; width: number }, x: number, y: number) => { const i = (y * pic.width + x) * 4; return [pic.data[i]!, pic.data[i + 1]!] }
+
 /** The component decides once, when it loads, whether this browser can bend what is behind the glass. */
-async function glassIn(userAgent: string, size = { width: 366, height: 56 }) {
+async function load(userAgent: string, size = { width: 366, height: 56 }) {
   vi.resetModules()
   Object.defineProperty(window.navigator, 'userAgent', { value: userAgent, configurable: true })
   vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(size.width)
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(size.height)
-  const { LiquidGlass } = await import('../../src/components/ui/LiquidGlass')
+  return import('../../src/components/ui/LiquidGlass')
+}
+async function glassIn(userAgent: string, size?: { width: number; height: number }) {
+  const { LiquidGlass } = await load(userAgent, size)
   const view = render(<LiquidGlass className="rounded-full"><button>Home</button></LiquidGlass>)
   return { ...view, pane: view.container.firstElementChild as HTMLElement }
 }
@@ -33,19 +49,22 @@ describe('LiquidGlass', () => {
     expect(pane).toHaveClass('glass', 'rounded-full')
   })
 
-  it('bends what is behind it in Chrome and Edge: the backdrop goes through a filter made for the pane’s size', async () => {
+  it('bends what is behind it in Chrome and Edge: the backdrop goes through a filter made for the pane’s size, with a map drawn for it', async () => {
+    stubCanvas()
     const { pane, container } = await glassIn(CHROME)
     const filter = container.querySelector('filter')
     expect(filter).not.toBeNull()
     expect(filter!.getAttribute('width')).toBe('366')
     expect(filter!.getAttribute('height')).toBe('56')
+    expect(filter!.querySelectorAll('feImage')).toHaveLength(1)
+    expect(filter!.querySelector('feImage')!.getAttribute('href')).toBe('data:image/png;base64,MAP')
     expect(filter!.querySelector('feDisplacementMap')).not.toBeNull()
-    expect(filter!.querySelectorAll('feImage')).toHaveLength(2)
     expect(pane.style.backdropFilter).toContain(`url(#${filter!.id})`)
     expect(pane).toHaveAttribute('data-bends')
   })
 
   it('does not draw the filter on screen or offer it to a screen reader', async () => {
+    stubCanvas()
     const { container } = await glassIn(CHROME)
     const svg = container.querySelector('svg')!
     expect(svg).toHaveAttribute('aria-hidden', 'true')
@@ -54,25 +73,31 @@ describe('LiquidGlass', () => {
   })
 
   it.each([['Safari', SAFARI], ['Chrome on an iPhone (which is Safari inside)', CHROME_ON_IPHONE], ['jsdom', 'Mozilla/5.0 (linux) AppleWebKit/537.36 (KHTML, like Gecko) jsdom/22.1.0']])(
-    'is frosted only in %s: blurred and tinted by the stylesheet, with no filter of its own', async (_name, ua) => {
+    'is frosted only in %s: blurred by the stylesheet, with no filter of its own', async (_name, ua) => {
+      stubCanvas()
       const { pane, container } = await glassIn(ua)
       expect(container.querySelector('filter')).toBeNull()
       expect(pane.style.backdropFilter).toBeFalsy()
       expect(pane).not.toHaveAttribute('data-bends')
     })
 
+  it('is frosted too where the browser cannot draw the map, instead of showing nothing', async () => {
+    stubCanvas(false)
+    const { pane, container } = await glassIn(CHROME)
+    expect(container.querySelector('filter')).toBeNull()
+    expect(pane.style.backdropFilter).toBeFalsy()
+  })
+
   it('waits until it has a size before it asks for the filter, so the page never goes blank behind it', async () => {
+    stubCanvas()
     const { pane, container } = await glassIn(CHROME, { width: 0, height: 0 })
     expect(container.querySelector('filter')).toBeNull()
     expect(pane.style.backdropFilter).toBeFalsy()
   })
 
   it('gives each pane its own filter name', async () => {
-    vi.resetModules()
-    Object.defineProperty(window.navigator, 'userAgent', { value: CHROME, configurable: true })
-    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(200)
-    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(50)
-    const { LiquidGlass } = await import('../../src/components/ui/LiquidGlass')
+    stubCanvas()
+    const { LiquidGlass } = await load(CHROME, { width: 200, height: 50 })
     const { container } = render(<><LiquidGlass>one</LiquidGlass><LiquidGlass>two</LiquidGlass></>)
     const ids = [...container.querySelectorAll('filter')].map((f) => f.id)
     expect(ids).toHaveLength(2)
@@ -80,13 +105,47 @@ describe('LiquidGlass', () => {
   })
 })
 
+describe('the map the glass bends by', () => {
+  it('pulls the picture in from the middle along the edge, most at the rim, and leaves the middle alone', async () => {
+    const pic = stubCanvas()
+    const { lensMap } = await load(CHROME)
+    expect(lensMap(200, 60, 30)).toBe('data:image/png;base64,MAP')
+    const [leftR, leftG] = at(pic, 0, 30)
+    expect(leftR).toBeGreaterThan(240) // the left rim: the picture comes from the right (red up)
+    expect(Math.abs(leftG - 128)).toBeLessThan(5) // and not from up or down
+    expect(at(pic, 199, 30)[0]).toBeLessThan(15) // the right rim: from the left (red down)
+    expect(at(pic, 100, 0)[1]).toBeGreaterThan(240) // the top: from below (green up)
+    expect(at(pic, 100, 59)[1]).toBeLessThan(15) // the bottom: from above (green down)
+    expect(at(pic, 100, 30)).toEqual([128, 128]) // the middle: not moved
+  })
+
+  it('weakens the bend gently from the rim inwards, and stops at the bezel', async () => {
+    const pic = stubCanvas()
+    const { lensMap } = await load(CHROME)
+    lensMap(200, 60, 30)
+    const along = [0, 4, 8, 12, 16, 20].map((x) => at(pic, x, 30)[0])
+    for (let i = 1; i < along.length; i++) expect(along[i]!).toBeLessThanOrEqual(along[i - 1]!)
+    expect(at(pic, 30, 30)).toEqual([128, 128]) // further in than the bezel
+  })
+
+  it('bends round the curved ends of a pill the way the edge faces: up and to the left at the top left', async () => {
+    const pic = stubCanvas()
+    const { lensMap } = await load(CHROME)
+    lensMap(200, 60, 30)
+    const [r, g] = at(pic, 9, 9) // the curve at the top left
+    expect(r).toBeGreaterThan(128)
+    expect(g).toBeGreaterThan(128)
+  })
+})
+
 describe('the glass in the stylesheet', () => {
-  it('is frosted without any filter from the component: blur, tint, a bright rim and a shadow under it', () => {
+  it('is almost clear: a little blur, a thin bright rim, a brighter corner and a shadow under it', () => {
     const rule = styles.slice(styles.indexOf('.glass {'), styles.indexOf('}', styles.indexOf('.glass {')))
     expect(rule).toContain('backdrop-filter: blur(')
     expect(rule).toContain('-webkit-backdrop-filter: blur(')
-    expect(rule).toMatch(/inset 0 1px 0/)
+    expect(rule).toContain('inset 0 0 0 1px rgb(255 255 255')
     expect(rule).toContain('background-color: rgb(var(--card)')
+    expect(Number(/rgb\(var\(--card\) \/ ([\d.]+)\)/.exec(rule)![1])).toBeLessThanOrEqual(0.2) // see-through, not milky
   })
 
   it('has its own tint and shine for the dark theme', () => {
