@@ -40,7 +40,7 @@ export function ProductivityPage() {
   const { tasks } = useStore()
   const { user } = useAuth()
   const log = useTaskLog(user?.id ?? '')
-  const [range, setRange] = useState<Range>('7d')
+  const [range, setRange] = useState<Range>('1w')
 
   const m = useMemo(() => {
     const done = tasks.filter((t) => t.is_completed).length
@@ -54,6 +54,7 @@ export function ProductivityPage() {
   const { step, top } = scale(Math.max(0, ...series.flatMap((s) => [s.added, s.completed, s.deleted])))
   const rate = m.total ? Math.round((m.done / m.total) * 100) : 0
   const pct = (n: number) => `${(n / top) * 100}%`
+  const dense = series.length > 8 // 14 days: the bars sit closer so each stays wide enough to see
 
   return (
     <>
@@ -126,7 +127,7 @@ export function ProductivityPage() {
                   const side = i < series.length / 3 ? 'left-0' : i >= (series.length * 2) / 3 ? 'right-0' : 'left-1/2 -translate-x-1/2'
                   return (
                     <li key={s.key} tabIndex={0} aria-label={`${s.long}: ${s.added} added, ${s.completed} completed, ${s.deleted} deleted`}
-                      className="group pointer-events-none relative flex h-full min-w-0 flex-1 items-end justify-center gap-[2px] rounded-xl px-0.5 outline-none sm:gap-1">
+                      className={cn('group pointer-events-none relative flex h-full min-w-0 flex-1 items-end justify-center rounded-xl outline-none', dense ? 'gap-px px-px' : 'gap-[2px] px-0.5 sm:gap-1')}>
                       {/* Pointing at a bar, tapping it, or the keyboard highlights the column and shows the numbers above it. Only the bars take the
                           pointer (the column itself does not), so the empty space around them does nothing. */}
                       <span aria-hidden="true"

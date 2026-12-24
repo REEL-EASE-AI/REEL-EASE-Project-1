@@ -1,14 +1,13 @@
-import { addDays, atWall, dateText, startOfDay, wallOf } from '../../lib/dates'
+import { addDays, dateText, startOfDay } from '../../lib/dates'
 import { dayKey, type TaskLog } from '../tasks/taskLog'
 
 /** How far back the Progress chart looks. */
-export type Range = '7d' | '1m' | '4m' | '1y'
+export type Range = '1w' | '2w' | '1m'
 
 export const RANGES: ReadonlyArray<{ id: Range; label: string; long: string }> = [
-  { id: '7d', label: '7D', long: 'Last 7 days' },
+  { id: '1w', label: '1W', long: 'Last 7 days' },
+  { id: '2w', label: '2W', long: 'Last 14 days' },
   { id: '1m', label: '1M', long: 'Last month' },
-  { id: '4m', label: '4M', long: 'Last 4 months' },
-  { id: '1y', label: '1Y', long: 'Last year' },
 ]
 
 /** One bar group: the tasks added, completed and deleted in a stretch of days. */
@@ -18,7 +17,7 @@ export interface Bucket {
   label: string
   /** In the tooltip and for a screen reader. */
   long: string
-  /** The last day of the last 7 days: it is marked under the bars. */
+  /** The last day of the days shown a day each: it is marked under the bars. */
   today?: boolean
   added: number
   completed: number
@@ -28,36 +27,25 @@ export interface Bucket {
 interface Span { start: Date; end: Date; label: string; long: string; today?: boolean }
 
 /**
- * The stretches of days the chart groups by, ending with today: the last 7 days a day each, named by the first letter of the day (S M T W T F S);
- * the last 30 days in six stretches of five; the last four and the last twelve months (this one included) a month each, so the bars are never too
- * thin to see.
+ * The stretches of days the chart groups by, ending with today: the last 7 or 14 days a day each, named by the first letter of the day (S M T W T F S);
+ * the last 30 days in six stretches of five, so the bars are never too thin to see.
  */
 function spans(range: Range, now: Date): Span[] {
   const today = startOfDay(now)
   const day = (d: Date) => dateText(d, { day: 'numeric', month: 'short' })
-  if (range === '7d') {
-    return Array.from({ length: 7 }, (_, i) => {
-      const start = addDays(today, i - 6)
-      const last = i === 6
+  if (range === '1w' || range === '2w') {
+    const days = range === '1w' ? 7 : 14
+    return Array.from({ length: days }, (_, i) => {
+      const start = addDays(today, i - (days - 1))
+      const last = i === days - 1
       return { start, end: addDays(start, 1), label: dateText(start, { weekday: 'narrow' }), today: last, long: last ? 'Today' : dateText(start, { weekday: 'long', day: 'numeric', month: 'short' }) }
     })
   }
-  if (range === '1m') {
-    const first = addDays(today, -29)
-    return Array.from({ length: 6 }, (_, i) => {
-      const start = addDays(first, i * 5)
-      const end = addDays(start, 5)
-      return { start, end, label: day(start), long: `${day(start)} to ${day(addDays(end, -1))}` }
-    })
-  }
-  const months = range === '4m' ? 4 : 12
-  const w = wallOf(now)
-  return Array.from({ length: months }, (_, i) => {
-    const back = months - 1 - i
-    const start = atWall(w.year, w.month - back, 1)
-    const end = atWall(w.year, w.month - back + 1, 1)
-    // Twelve names do not fit under the bars on a phone, so a year is J F M A M J J A S O N D.
-    return { start, end, label: dateText(start, { month: months === 12 ? 'narrow' : 'short' }), long: dateText(start, { month: 'long', year: 'numeric' }) }
+  const first = addDays(today, -29)
+  return Array.from({ length: 6 }, (_, i) => {
+    const start = addDays(first, i * 5)
+    const end = addDays(start, 5)
+    return { start, end, label: day(start), long: `${day(start)} to ${day(addDays(end, -1))}` }
   })
 }
 

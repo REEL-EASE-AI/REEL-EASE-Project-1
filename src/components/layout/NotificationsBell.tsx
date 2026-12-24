@@ -128,7 +128,7 @@ export function NotificationsBell() {
           <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3.5">
             <div className="flex min-w-0 items-center gap-2">
               <h2 className="text-[15px] font-semibold leading-5">Notifications</h2>
-              {count > 0 && <span className="tnum rounded-full bg-accent px-2 text-[11px] font-semibold leading-5 text-white">{count}</span>}
+              {count > 0 && <span className="tnum text-[14px] font-semibold leading-5 text-ink2">{count}</span>}
             </div>
             {count > 0 && (
               // A double tick, not words: its name is for a screen reader and for the tooltip.

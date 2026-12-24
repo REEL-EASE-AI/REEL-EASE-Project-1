@@ -8,6 +8,7 @@ import { Dialog } from '../../components/ui/Dialog'
 import { Field } from '../../components/ui/Field'
 import { Notice } from '../../components/ui/Notice'
 import { useAction } from '../../hooks/useAction'
+import { useMedia } from '../../hooks/useMedia'
 import { AVATAR_ACCEPT, fileToAvatar } from '../../lib/avatarImage'
 import { composePhone, defaultCountry, formatPhone, samePhone, splitPhone, type Country } from '../../lib/phone'
 import { BIO_MAX, checkBio, checkUsername } from '../../lib/validation'
@@ -18,6 +19,9 @@ import { coverById } from './covers'
 import { PhoneField } from './PhoneField'
 
 const NAME_MAX = 80
+/** The picture is 96px on a phone and 1.4 times that on a desktop. */
+const AVATAR = 96
+const AVATAR_DESKTOP = Math.round(AVATAR * 1.4)
 const PROVIDER_NAMES: Record<string, string> = { google: 'Google', discord: 'Discord' }
 
 /** The two parts of a saved phone number as the edit form shows them: the country, and the rest. A number saved before country codes is shown whole. */
@@ -33,6 +37,7 @@ function phoneParts(saved: string | null | undefined): { country: Country; numbe
 export function ProfileHeader() {
   const { user, changeEmail } = useAuth()
   const { settings, saveSettings } = useStore()
+  const desktop = useMedia('(min-width: 1024px)')
   const outside = user?.provider && user.provider !== 'email' ? (PROVIDER_NAMES[user.provider] ?? user.provider) : null
   const [editing, setEditing] = useState(false)
   const [choosingCover, setChoosingCover] = useState(false)
@@ -117,13 +122,13 @@ export function ProfileHeader() {
       </div>
 
       <div className="px-5 pb-5 sm:px-7">
-        {/* On a phone everything is centred: the picture in the middle of the cover's lower edge, and the name, the details and the button under it.
-            On a desktop it is all on the left, under the cover's left edge. */}
-        <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
-          <div className="flex min-w-0 max-w-full flex-col items-center lg:items-start">
+        {/* Everything is centred on every screen: the picture in the middle of the cover's lower edge, and the name, the details and the button under it.
+            On a desktop the picture is 1.4 times as big. */}
+        <div className="flex flex-col items-center text-center">
+          <div className="flex min-w-0 max-w-full flex-col items-center">
             {/* The avatar overlaps the cover; the name and email sit fully below it. */}
-            <span className="relative z-10 -mt-12 shrink-0 rounded-full ring-4 ring-card sm:-mt-14">
-              <Avatar name={shownName} size={96} src={savedPhoto} />
+            <span className="relative z-10 -mt-12 shrink-0 rounded-full ring-4 ring-card sm:-mt-14 lg:-mt-[67px]">
+              <Avatar name={shownName} size={desktop ? AVATAR_DESKTOP : AVATAR} src={savedPhoto} />
               <button type="button" onClick={() => picker.current?.click()} disabled={photo.busy}
                 aria-label={savedPhoto ? 'Change profile picture' : 'Add profile picture'}
                 className="absolute bottom-0 right-0 grid h-8 w-8 place-items-center rounded-full border-2 border-card bg-accent text-white shadow-sm transition-colors duration-150 ease-calm hover:bg-accent-hover disabled:opacity-60">
@@ -133,8 +138,8 @@ export function ProfileHeader() {
             <div className="mt-3 min-w-0 max-w-full">
               <h1 className="break-words text-[20px] font-semibold leading-7">{shownName}</h1>
               {settings.username && <p className="inline-flex items-center gap-1 text-[13px] text-ink2"><AtSign size={13} strokeWidth={1.5} aria-hidden="true" />{settings.username}</p>}
-              {settings.bio && <p className="mx-auto mt-1.5 max-w-md break-words text-[14px] leading-5 text-ink2 lg:mx-0">{settings.bio}</p>}
-              <p className="mt-1.5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[13px] text-ink2 lg:justify-start">
+              {settings.bio && <p className="mx-auto mt-1.5 max-w-md break-words text-[14px] leading-5 text-ink2">{settings.bio}</p>}
+              <p className="mt-1.5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[13px] text-ink2">
                 <span className="inline-flex min-w-0 items-center gap-1.5"><Mail size={14} strokeWidth={1.5} aria-hidden="true" className="shrink-0" /><span className="truncate">{user?.email}</span></span>
                 {settings.phone && <span className="inline-flex items-center gap-1.5"><Phone size={14} strokeWidth={1.5} aria-hidden="true" />{formatPhone(settings.phone)}</span>}
                 {since && <span className="inline-flex items-center gap-1.5"><CalendarDays size={14} strokeWidth={1.5} aria-hidden="true" />Member since {since}</span>}

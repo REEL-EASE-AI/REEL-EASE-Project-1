@@ -51,6 +51,16 @@ describe('notifications bell', () => {
     expect(screen.getByRole('button', { name: 'Notifications, 2 to look at' })).toHaveTextContent('2')
   })
 
+  it('shows the number beside the card title as plain text, with no blue circle around it', async () => {
+    const user = userEvent.setup()
+    await signedInWith(2)
+    await user.click(await screen.findByRole('button', { name: 'Notifications, 2 to look at' }, { timeout: 4000 }))
+    const card = within(await screen.findByRole('dialog', { name: 'Notifications' }))
+    const number = card.getByRole('heading', { name: 'Notifications' }).nextElementSibling as HTMLElement
+    expect(number).toHaveTextContent('2')
+    expect(number.className).not.toMatch(/bg-accent|rounded-full/)
+  })
+
   it('lists each thing with a plain dot (blue, red when overdue), not a round badge with a picture in it', async () => {
     const user = userEvent.setup()
     await signedInWith(1, 2)

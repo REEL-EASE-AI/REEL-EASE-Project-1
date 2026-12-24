@@ -87,10 +87,9 @@ export function CalendarTimeline() {
 
   return (
     <section aria-label="Calendar" className="border-t border-line">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 sm:px-6 lg:px-8">
-        <h2 className="border-b-2 border-ink py-4 text-[15px] font-semibold">Calendar</h2>
-        {/* On a phone the controls fill one line of their own under the title: Add event is only its picture there, so the month and the year have room to be read. */}
-        <div className="flex w-full items-center gap-1.5 py-2 sm:w-auto sm:flex-wrap sm:gap-2">
+      <div className="flex px-4 sm:px-6 lg:px-8">
+        {/* The controls start at the left edge, with no title above them. On a phone they fill the whole line: Add event is only its picture there, so the month and the year have room to be read. */}
+        <div className="flex w-full items-center gap-1.5 py-3 sm:w-auto sm:flex-wrap sm:gap-2">
           <button aria-label="Previous week" onClick={() => setFirst(addDays(first, -7))} className="grid h-9 w-9 shrink-0 place-items-center rounded-control border border-line text-ink2 transition-colors duration-150 ease-calm hover:bg-raised"><ChevronLeft size={16} strokeWidth={1.5} /></button>
           <label className="sr-only" htmlFor="cal-month">Month</label>
           <select id="cal-month" value={monthOf(mid)} onChange={(e) => jump(yearOf(mid), Number(e.target.value))} className="h-9 min-w-0 flex-1 rounded-control border border-line bg-card px-2 text-[13px] font-semibold">
