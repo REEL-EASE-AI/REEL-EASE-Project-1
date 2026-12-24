@@ -1,4 +1,4 @@
-import { checkEmail, checkListName, checkPassword, checkTaskText } from '../../src/lib/validation'
+import { BIO_MAX, checkBio, checkEmail, checkListName, checkPassword, checkTaskText } from '../../src/lib/validation'
 
 describe('validation', () => {
   it('requires a list name and caps it at 80 characters', () => {
@@ -18,5 +18,20 @@ describe('validation', () => {
     expect(checkPassword('short', true).ok).toBe(false)
     expect(checkPassword('long-enough', true).ok).toBe(true)
     expect(checkPassword('x', false).ok).toBe(true)
+  })
+})
+
+describe('checkBio', () => {
+  it('makes one paragraph of it: no stray spaces, and line breaks become a space', () => {
+    expect(checkBio('  Designer.\n\n  Tea   first.  ')).toEqual({ ok: true, value: 'Designer. Tea first.' })
+  })
+  it('treats an empty or blank bio as none', () => {
+    expect(checkBio('')).toEqual({ ok: true, value: '' })
+    expect(checkBio('  \n ')).toEqual({ ok: true, value: '' })
+  })
+  it('allows 160 characters and refuses more', () => {
+    expect(BIO_MAX).toBe(160)
+    expect(checkBio('a'.repeat(160)).ok).toBe(true)
+    expect(checkBio('a'.repeat(161))).toMatchObject({ ok: false, error: 'A bio can be up to 160 characters' })
   })
 })

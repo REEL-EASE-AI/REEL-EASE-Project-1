@@ -1,6 +1,7 @@
 export const LIST_NAME_MAX = 80
 export const TASK_TEXT_MAX = 500
 export const VENUE_MAX = 200
+export const BIO_MAX = 160
 
 export interface Checked {
   ok: boolean
@@ -40,6 +41,13 @@ export function checkUsername(raw: string): Checked {
   if (!value) return { ok: true, value }
   if (value.length < USERNAME_MIN || value.length > USERNAME_MAX) return { ok: false, value, error: `Use ${USERNAME_MIN} to ${USERNAME_MAX} characters` }
   if (!/^[a-z0-9_]+$/.test(value)) return { ok: false, value, error: 'Use only letters, numbers and underscores' }
+  return { ok: true, value }
+}
+
+/** A short bio: tidied into one paragraph (runs of spaces and line breaks become one space). Empty means "none". */
+export function checkBio(raw: string): Checked {
+  const value = raw.replace(/\s+/g, ' ').trim()
+  if (value.length > BIO_MAX) return { ok: false, value, error: `A bio can be up to ${BIO_MAX} characters` }
   return { ok: true, value }
 }
 

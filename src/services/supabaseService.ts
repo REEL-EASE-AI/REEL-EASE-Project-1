@@ -201,7 +201,7 @@ const auth: AuthService = {
 const TASK_COLS = 'id,list_id,text,is_completed,completed_at,due_at,priority,created_at'
 const SCHED_COLS = 'id,title,kind,starts_at,ends_at,task_id,source,venue'
 const REM_COLS = 'id,task_id,title,remind_at,status'
-const SET_COLS = 'display_name,avatar_url,cover_style,username,phone,browser_notifications,day_start,day_end,ora_settings,preferences'
+const SET_COLS = 'display_name,avatar_url,cover_style,username,bio,phone,browser_notifications,day_start,day_end,ora_settings,preferences'
 const ACT_COLS = 'id,kind,summary,payload,status,error,created_at'
 
 const DEFAULT_SETTINGS: UserSettings = {

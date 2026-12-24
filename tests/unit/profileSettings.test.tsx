@@ -362,6 +362,63 @@ describe('Account settings', () => {
     await expect(backend.auth.login(DEMO_EMAIL, 'Another-pass-2')).resolves.toBeTruthy()
   })
 
+  it('lets the person write a bio, shows it centred under the name, tidies it, and keeps it', async () => {
+    const user = userEvent.setup()
+    const me = await open()
+    expect(screen.queryByTestId('bio')).not.toBeInTheDocument() // nothing under the name until there is one
+    await user.click(screen.getByRole('button', { name: 'Edit profile' }))
+    const dialog = screen.getByRole('dialog', { name: 'Edit profile' })
+    const box = within(dialog).getByLabelText('Bio') as HTMLTextAreaElement
+    expect(box.tagName).toBe('TEXTAREA')
+    expect(box).toHaveAttribute('maxlength', '160')
+    expect(box).toHaveValue('')
+    await user.type(box, '  Product designer in Lagos.{Enter}{Enter}   Tea first, then tasks.  ')
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit profile' })).not.toBeInTheDocument())
+    const text = 'Product designer in Lagos. Tea first, then tasks.'
+    expect((await stored(me.id)).bio).toBe(text) // one paragraph, no stray spaces or line breaks
+    const profile = within(screen.getByRole('region', { name: 'Personal information' }))
+    const shown = profile.getByText(text)
+    expect(shown.closest('.items-center.text-center')).not.toBeNull() // in the centred column
+    const name = profile.getByRole('heading', { level: 1 })
+    expect(name.compareDocumentPosition(shown) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy() // under the name
+    expect(profile.getByText(DEMO_EMAIL).compareDocumentPosition(shown) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy() // and above the email line
+  })
+
+  it('opens the edit box with the saved bio, and emptying it takes the bio away', async () => {
+    const user = userEvent.setup()
+    const me = await open()
+    await user.click(screen.getByRole('button', { name: 'Edit profile' }))
+    await user.type(within(screen.getByRole('dialog', { name: 'Edit profile' })).getByLabelText('Bio'), 'Here to get things done')
+    await user.click(within(screen.getByRole('dialog', { name: 'Edit profile' })).getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit profile' })).not.toBeInTheDocument())
+    expect(screen.getByText('Here to get things done')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Edit profile' }))
+    const box = within(screen.getByRole('dialog', { name: 'Edit profile' })).getByLabelText('Bio')
+    expect(box).toHaveValue('Here to get things done')
+    await user.clear(box)
+    await user.click(within(screen.getByRole('dialog', { name: 'Edit profile' })).getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit profile' })).not.toBeInTheDocument())
+    expect(screen.queryByText('Here to get things done')).not.toBeInTheDocument()
+    expect((await stored(me.id)).bio).toBeNull() // an empty bio is none, not an empty string
+  })
+
+  it('stops a bio at 160 characters, and Cancel keeps what was saved', async () => {
+    const user = userEvent.setup()
+    const me = await open()
+    await user.click(screen.getByRole('button', { name: 'Edit profile' }))
+    const dialog = screen.getByRole('dialog', { name: 'Edit profile' })
+    const box = within(dialog).getByLabelText('Bio') as HTMLTextAreaElement
+    await user.click(box)
+    await user.paste('x'.repeat(200))
+    expect(box.value).toHaveLength(160) // no more goes in
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect((await stored(me.id)).bio ?? null).toBeNull() // nothing was saved
+    await user.click(screen.getByRole('button', { name: 'Edit profile' }))
+    expect(within(screen.getByRole('dialog', { name: 'Edit profile' })).getByLabelText('Bio')).toHaveValue('') // and the box starts again from what is saved
+  })
+
   it('has the Delete beside Delete account as red words, with no box round them', async () => {
     await open()
     const del = card('Account settings').getByRole('button', { name: 'Delete' })

@@ -163,7 +163,7 @@ src/
   services/     backend services, assistant clients
   types/
 supabase/
-  migrations/   schema, constraints, RLS (0001 to 0013)
+  migrations/   schema, constraints, RLS (0001 to 0014)
   functions/    ai-assistant, verify-human, delete-account, send-reminders
                 (_shared/brain.ts: model providers, tools and rules; _shared/ora.ts: ORA's settings;
                  _shared/dialogue.ts: how a message is understood)

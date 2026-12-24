@@ -113,7 +113,7 @@ export const GUIDE: DocumentContent = {
       blocks: [
         {
           list: [
-            'Settings opens your profile. Edit profile changes your name, username and phone number, Change email changes your email, the camera on your picture changes your profile picture, and the pencil on the banner changes the banner.',
+            'Settings opens your profile. Edit profile changes your name, username, bio (a short line about you, up to 160 characters, shown under your name) and phone number, Change email changes your email, the camera on your picture changes your profile picture, and the pencil on the banner changes the banner.',
             'Under Account settings you can change your password, log out, or delete your account. Deleting asks for your password and permanently removes your account and everything in it.',
             'Your account menu (your picture, top right) has Theme, for light or dark, and Timezone.',
             'Feedback, in the top bar, sends a message to the team.',
