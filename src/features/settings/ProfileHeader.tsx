@@ -98,17 +98,15 @@ export function ProfileHeader() {
 
   return (
     <section aria-label="Personal information" className="card overflow-hidden">
-      {/* Cover: one of seven templates the user picks. Gradients get soft shapes, solid colours stay plain. */}
+      {/* Cover: one of eight gradient templates the user picks, with soft shapes over it. */}
       <div className="relative">
         <div aria-hidden="true" className="relative h-[120px] overflow-hidden sm:h-[148px]" style={{ background: cover.background }}>
-          {cover.kind === 'gradient' && (
-            <svg viewBox="0 0 600 150" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
-              <circle cx="120" cy="190" r="170" fill="none" stroke="#fff" strokeOpacity="0.45" strokeWidth="2" />
-              <circle cx="120" cy="190" r="120" fill="#fff" fillOpacity="0.14" />
-              <path d="M470 0 C520 30 560 20 600 70 L600 0 Z" fill="#fff" fillOpacity="0.25" />
-              <path d="M520 0 C540 40 580 50 600 110 L600 0 Z" fill="#8a5a3c" fillOpacity="0.1" />
-            </svg>
-          )}
+          <svg viewBox="0 0 600 150" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
+            <circle cx="120" cy="190" r="170" fill="none" stroke="#fff" strokeOpacity="0.45" strokeWidth="2" />
+            <circle cx="120" cy="190" r="120" fill="#fff" fillOpacity="0.14" />
+            <path d="M470 0 C520 30 560 20 600 70 L600 0 Z" fill="#fff" fillOpacity="0.25" />
+            <path d="M520 0 C540 40 580 50 600 110 L600 0 Z" fill="#8a5a3c" fillOpacity="0.1" />
+          </svg>
           <div className="absolute inset-0 hidden bg-card dark:block" style={{ opacity: cover.darkDim }} />
         </div>
         {/* Only the pencil: its name is for a screen reader and the tooltip. */}
@@ -119,9 +117,10 @@ export function ProfileHeader() {
       </div>
 
       <div className="px-5 pb-5 sm:px-7">
-        {/* Everything is centred: the picture sits in the middle of the cover's lower edge, and the name, the details and the button under it. */}
-        <div className="flex flex-col items-center text-center">
-          <div className="flex min-w-0 max-w-full flex-col items-center">
+        {/* On a phone everything is centred: the picture in the middle of the cover's lower edge, and the name, the details and the button under it.
+            On a desktop it is all on the left, under the cover's left edge. */}
+        <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
+          <div className="flex min-w-0 max-w-full flex-col items-center lg:items-start">
             {/* The avatar overlaps the cover; the name and email sit fully below it. */}
             <span className="relative z-10 -mt-12 shrink-0 rounded-full ring-4 ring-card sm:-mt-14">
               <Avatar name={shownName} size={96} src={savedPhoto} />
@@ -134,8 +133,8 @@ export function ProfileHeader() {
             <div className="mt-3 min-w-0 max-w-full">
               <h1 className="break-words text-[20px] font-semibold leading-7">{shownName}</h1>
               {settings.username && <p className="inline-flex items-center gap-1 text-[13px] text-ink2"><AtSign size={13} strokeWidth={1.5} aria-hidden="true" />{settings.username}</p>}
-              {settings.bio && <p className="mx-auto mt-1.5 max-w-md break-words text-[14px] leading-5 text-ink2">{settings.bio}</p>}
-              <p className="mt-1.5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[13px] text-ink2">
+              {settings.bio && <p className="mx-auto mt-1.5 max-w-md break-words text-[14px] leading-5 text-ink2 lg:mx-0">{settings.bio}</p>}
+              <p className="mt-1.5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[13px] text-ink2 lg:justify-start">
                 <span className="inline-flex min-w-0 items-center gap-1.5"><Mail size={14} strokeWidth={1.5} aria-hidden="true" className="shrink-0" /><span className="truncate">{user?.email}</span></span>
                 {settings.phone && <span className="inline-flex items-center gap-1.5"><Phone size={14} strokeWidth={1.5} aria-hidden="true" />{formatPhone(settings.phone)}</span>}
                 {since && <span className="inline-flex items-center gap-1.5"><CalendarDays size={14} strokeWidth={1.5} aria-hidden="true" />Member since {since}</span>}

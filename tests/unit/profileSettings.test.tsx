@@ -332,7 +332,7 @@ describe('Personal information', () => {
     expect(within(screen.getByRole('dialog', { name: 'Edit profile' })).queryByRole('button', { name: /Remove/ })).not.toBeInTheDocument()
   })
 
-  it('has everything on the profile card in the centre: the picture, the name, the details and the Edit profile button', async () => {
+  it('has everything on the profile card in one column, centred on a phone and on the left on a desktop: the picture, the name, the details and the Edit profile button', async () => {
     await open()
     const profile = within(screen.getByRole('region', { name: 'Personal information' }))
     const name = profile.getByRole('heading', { level: 1 })
@@ -342,7 +342,11 @@ describe('Personal information', () => {
     expect(column).toContainElement(profile.getByRole('button', { name: /profile picture/ })) // the picture's own button is on the picture
     expect(column).toContainElement(profile.getByRole('button', { name: 'Edit profile' }))
     expect(profile.getByText(DEMO_EMAIL).closest('p')).toHaveClass('justify-center') // and the details line is centred when it wraps
-    expect(column.className).not.toMatch(/justify-between|items-start/) // not the old left and right halves
+    expect(column.className).not.toMatch(/justify-between/) // not the old left and right halves
+    expect(column.className).not.toMatch(/(^|\s)items-start/) // centred on a phone...
+    expect(column.className).toMatch(/lg:items-start/) // ...and on the left on a desktop
+    expect(column.className).toMatch(/lg:text-left/)
+    expect(profile.getByText(DEMO_EMAIL).closest('p')).toHaveClass('lg:justify-start')
   })
 
   it('has only a pencil for Change cover, with its name for a screen reader and the tooltip', async () => {
@@ -354,16 +358,20 @@ describe('Personal information', () => {
     expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
   })
 
-  it('lets the user choose one of seven covers and keeps the choice', async () => {
+  it('lets the user choose one of eight gradient covers, with no solid colours, and keeps the choice', async () => {
     const user = userEvent.setup()
     const me = await open()
     await user.click(screen.getByRole('button', { name: 'Change cover' }))
     const dialog = screen.getByRole('dialog', { name: 'Choose a cover' })
-    expect(within(dialog).getAllByRole('button', { name: /cover$/ })).toHaveLength(7)
+    const covers = within(dialog).getAllByRole('button', { name: /cover$/ })
+    expect(covers.map((c) => c.getAttribute('aria-label'))).toEqual(['Dawn cover', 'Ocean cover', 'Aurora cover', 'Sunset cover', 'Blossom cover', 'Meadow cover', 'Midnight cover', 'Ember cover'])
+    expect(within(dialog).getByRole('group', { name: 'Gradients' })).toBeInTheDocument()
+    expect(within(dialog).queryByText('Solid colours')).not.toBeInTheDocument()
+    for (const gone of ['Blue', 'Graphite', 'Forest']) expect(within(dialog).queryByRole('button', { name: `${gone} cover` })).not.toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: 'Dawn cover' })).toHaveAttribute('aria-pressed', 'true')
-    await user.click(within(dialog).getByRole('button', { name: 'Forest cover' }))
-    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Forest cover' })).toHaveAttribute('aria-pressed', 'true'))
-    expect((await stored(me.id)).cover_style).toBe('forest')
+    await user.click(within(dialog).getByRole('button', { name: 'Ember cover' }))
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Ember cover' })).toHaveAttribute('aria-pressed', 'true'))
+    expect((await stored(me.id)).cover_style).toBe('ember')
   })
 
   it('changes the email after the password is checked, and says where it was applied', async () => {
