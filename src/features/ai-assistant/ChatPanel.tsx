@@ -50,6 +50,67 @@ const SUGGESTIONS = [
  */
 type Kept = { until: number; ids: string[]; before?: Snapshot; after?: Snapshot; notes?: { added: string[]; removed: string[] }; messageId: string; undone: boolean }
 
+/** How long to wait, after Stop or Send, for the browser to finish writing down what was said. After that, what it has already heard is used. */
+const FINISH_WAIT_MS = 4000
+/** The browser's speech service ends its sessions by itself now and then (after a silence, or after about a minute). While the person is still recording it is started again, this many times at most. */
+const MAX_RESTARTS = 30
+/** A session that ends this soon after it started, this many times in a row, is not working: it is not started again. */
+const QUICK_END_MS = 1000
+const MAX_QUICK_ENDS = 3
+/** Errors that mean the microphone or the speech service cannot be used: starting again would not help. */
+const FATAL_ERRORS: Record<string, string> = {
+  'not-allowed': 'The microphone is blocked. Allow this site to use it, then try again',
+  'service-not-allowed': 'The microphone is blocked. Allow this site to use it, then try again',
+  'audio-capture': 'No microphone was found, or another app is using it',
+  network: 'Voice typing could not reach the speech service. Check the connection and try again',
+  'language-not-supported': 'Voice typing does not support this language. Change it in Settings, ORA',
+}
+const NOTHING_HEARD = 'Nothing was heard. Try again'
+
+/** One recording by voice. Everything the browser's speech service says is kept here, not in shared variables, so a recording that is still being written down can never mix with the next one. */
+interface Dictation {
+  r: Recognizer | null
+  /** What earlier sessions of the browser's service heard during this recording. */
+  base: string
+  /** What the current session has heard: the finished phrases and the one still being said. */
+  now: string
+  stopping: boolean
+  /** Ended with Send: what was said goes straight to the assistant. */
+  sendIt: boolean
+  cancelled: boolean
+  ended: boolean
+  restarts: number
+  quick: number
+  startedAt: number
+  /** The error that ended it, if the browser reported one. */
+  error: string | null
+  timer: number | undefined
+  /** Ends the recording with what has been heard (set when it starts). */
+  done: () => void
+}
+
+/** Lets go of a recogniser: it says nothing more and the microphone is free. */
+function detach(r: Recognizer | null) {
+  if (!r) return
+  r.onresult = null
+  r.onerror = null
+  r.onend = null
+  try { r.abort() } catch { /* already stopped */ }
+}
+
+/** Ends a recording without using anything it heard. */
+function discardDictation(d: Dictation | null) {
+  if (!d) return
+  d.cancelled = true
+  d.ended = true
+  window.clearTimeout(d.timer)
+  detach(d.r)
+}
+
+/** Everything the recogniser has heard in its session so far, the finished phrases and the one still being said, in order. */
+const heardIn = (results: ArrayLike<ArrayLike<{ transcript: string }>>) =>
+  Array.from({ length: results.length }, (_, i) => results[i]?.[0]?.transcript ?? '').join(' ').replace(/\s+/g, ' ').trim()
+
 /** How long the chat waits for an answer before saying so. Not a setting. */
 /** How long the chat waits before it says there is no answer yet: something said aloud has the server's short limit, something typed may be a long answer. */
 const ANSWER_WAIT_SECONDS = { spoken: 10, typed: 30 }
@@ -97,15 +158,14 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
   const [error, setError] = useState<string | null>(null)
   const [showHistory, setShowHistory] = useState(false)
   const [listening, setListening] = useState(false)
+  /** Stop or Send was pressed and the browser is still writing down what was said: a new recording waits for it. */
+  const [finishing, setFinishing] = useState(false)
   const [atBottom, setAtBottom] = useState(true)
   const scroller = useRef<HTMLDivElement>(null)
   const end = useRef<HTMLDivElement>(null)
   const field = useRef<HTMLInputElement>(null)
-  const recognizer = useRef<Recognizer | null>(null)
-  const heard = useRef('')
-  const cancelled = useRef(false)
-  /** Set when dictation was ended with Send: what was said goes straight to the assistant instead of into the message box. */
-  const sendAfter = useRef(false)
+  /** The recording in progress, or being written down. */
+  const dictation = useRef<Dictation | null>(null)
   const canDictate = useMemo(() => recognizerCtor() !== null, [])
   const hasChat = messages.length > 0 || thinking
   const lang = recognitionLang(account)
@@ -164,7 +224,7 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
     return () => window.removeEventListener(CHAT_CLEARED, clear)
   }, [])
 
-  useEffect(() => () => { cancelled.current = true; recognizer.current?.abort() }, [])
+  useEffect(() => () => { discardDictation(dictation.current) }, [])
 
   // Escape stops speech, wherever the focus is.
   useEffect(() => {
@@ -482,58 +542,91 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
 
   const startDictation = () => {
     const Ctor = recognizerCtor()
-    if (!Ctor || !device.micAllowed) return
+    if (!Ctor || !device.micAllowed || finishing) return
     stopSpeaking()
-    const r = new Ctor()
-    r.lang = lang
-    r.interimResults = false
-    r.continuous = true // keep listening until the user presses stop
-    heard.current = ''
-    cancelled.current = false
-    sendAfter.current = false
-    r.onresult = (e) => {
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        if (e.results[i].isFinal) heard.current += ` ${e.results[i][0]?.transcript ?? ''}`
-      }
-    }
-    r.onerror = (e) => {
-      // No speech and a deliberate cancel are not failures.
-      if (e.error !== 'no-speech' && e.error !== 'aborted') setError('Could not use the microphone. Check that this site is allowed to use it')
-    }
-    r.onend = () => {
+    discardDictation(dictation.current) // one still open is let go of first: the browser can listen for only one at a time
+    const d: Dictation = { r: null, base: '', now: '', stopping: false, sendIt: false, cancelled: false, ended: false, restarts: 0, quick: 0, startedAt: 0, error: null, timer: undefined, done: () => {} }
+    dictation.current = d
+
+    /** The recording is over: what was said goes into the message box, or to the assistant with Send. Never more than once. */
+    const done = () => {
+      if (d.ended) return
+      d.ended = true
+      window.clearTimeout(d.timer)
+      detach(d.r) // lets go of the microphone even if the browser never said it had finished
+      if (dictation.current === d) dictation.current = null
       setListening(false)
-      const said = processDictation(heard.current, { ...live.current.account, lang })
-      heard.current = ''
-      const sendIt = sendAfter.current
-      sendAfter.current = false
-      if (cancelled.current) return
+      setFinishing(false)
+      if (d.cancelled) return
+      const said = processDictation([d.base, d.now].filter(Boolean).join(' '), { ...live.current.account, lang })
+      const typed = live.current.input.trim()
+      if (!said && !(d.sendIt && typed)) {
+        // Nothing to write down: it says why, never nothing at all.
+        const why = d.error ? (FATAL_ERRORS[d.error] ?? (d.error === 'no-speech' || d.error === 'aborted' ? NOTHING_HEARD : 'Could not use the microphone. Try again')) : NOTHING_HEARD
+        setError(why)
+        window.setTimeout(() => field.current?.focus(), 0)
+        return
+      }
       // Send: what was already typed in the box and what was said go to the assistant at once. If it is still answering something else
       // the words are not lost: they wait in the box like any other dictation.
-      const typed = live.current.input.trim()
-      if (sendIt && !live.current.thinking && (typed || said)) void sendNow.current([typed, said].filter(Boolean).join(' '), 'dictated')
+      if (d.sendIt && !live.current.thinking) void sendNow.current([typed, said].filter(Boolean).join(' '), 'dictated')
       else if (said) setInput((cur) => (cur ? `${cur} ${said}` : said))
       window.setTimeout(() => field.current?.focus(), 0)
     }
-    recognizer.current = r
+    d.done = done
+
+    /** One session of the browser's speech service. There may be several in one recording (see MAX_RESTARTS). */
+    const open = () => {
+      const r = new Ctor()
+      r.lang = lang
+      r.interimResults = true // what was said is known as it is said, not only once the browser has finished a phrase
+      r.continuous = true // keep listening until the user presses stop
+      d.r = r
+      d.now = ''
+      d.startedAt = Date.now()
+      const mine = () => !d.ended && d.r === r // anything a session says after it was let go of is ignored
+      r.onresult = (e) => { if (mine()) d.now = heardIn(e.results) }
+      r.onerror = (e) => { if (mine() && e.error) d.error = e.error }
+      r.onend = () => {
+        if (!mine()) return
+        d.quick = Date.now() - d.startedAt < QUICK_END_MS ? d.quick + 1 : 0
+        const fatal = d.error !== null && d.error in FATAL_ERRORS
+        if (d.stopping || fatal || d.restarts >= MAX_RESTARTS || d.quick >= MAX_QUICK_ENDS) { done(); return }
+        // The service ended by itself while the person is still recording: it starts again, with what it heard kept.
+        d.restarts += 1
+        d.base = [d.base, d.now].filter(Boolean).join(' ')
+        d.error = null
+        open()
+      }
+      try { r.start() } catch { d.error = 'start'; done() }
+    }
+
     setError(null)
+    setFinishing(false)
     setListening(true)
     if (device.soundEffects) playCue('start', device.volume)
-    try { r.start() } catch { setListening(false) }
+    open()
   }
 
   /** Stop listening and turn what was said into text: in the message box to read first, or (with `thenSend`) sent at once. */
   const finishDictation = (thenSend = false) => {
-    sendAfter.current = thenSend
+    const d = dictation.current
     setListening(false)
-    recognizer.current?.stop()
+    if (!d || d.ended) return
+    d.sendIt = thenSend
+    d.stopping = true
+    setFinishing(true) // the browser is writing down the last words: shown until it has, and a new recording waits for it
+    // The browser ends the session itself once it has the last words. If it does not, what it has heard so far is used.
+    d.timer = window.setTimeout(d.done, FINISH_WAIT_MS)
+    try { d.r?.stop() } catch { d.done() }
   }
 
   /** Stop listening and throw away what was said. */
   const cancelDictation = () => {
-    cancelled.current = true
-    sendAfter.current = false
+    discardDictation(dictation.current)
+    dictation.current = null
     setListening(false)
-    recognizer.current?.abort()
+    setFinishing(false)
   }
 
   // The earlier conversations, read when the list is opened (newest first). The one on screen is not in it: it is the chat itself.
@@ -542,7 +635,7 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
   const iconBtn = 'grid h-9 w-9 place-items-center rounded-full text-ink2 transition-colors duration-150 ease-calm hover:bg-raised hover:text-ink'
   const lastReply = [...messages].reverse().find((m) => m.role === 'assistant')
   // What it is doing right now, in one word, so it is never unclear whether it is listening, thinking or speaking. Nothing is shown when it is doing none of these.
-  const status = speaking ? 'Speaking' : listening ? 'Listening' : thinking ? 'Thinking' : null
+  const status = speaking ? 'Speaking' : listening ? 'Listening' : thinking || finishing ? 'Thinking' : null
   // The head of the panel is what the conversation is about (its first request, as in the history list). It stays the same for the
   // whole conversation and changes only when a new one starts.
   const topic = messages.length ? chatTitle(messages) : 'New conversation'
@@ -624,7 +717,7 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
             placeholder={`Ask ${twin.name}`} autoComplete="off"
             className="h-full min-w-0 flex-1 bg-transparent text-[14px] outline-none placeholder:text-ink3" />
           {canDictate && (
-            <button type="button" onClick={startDictation} aria-label="Dictate" disabled={!device.micAllowed}
+            <button type="button" onClick={startDictation} aria-label="Dictate" disabled={!device.micAllowed || finishing}
               title={!device.micAllowed ? 'The microphone is switched off for this device (Settings, ORA)' : undefined}
               className={cn(round, 'text-ink2 hover:bg-card hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent')}>
               <Mic size={17} strokeWidth={1.5} />

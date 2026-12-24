@@ -17,6 +17,15 @@ import { peekDemoCode } from '../../src/services/demoService'
 /** The browser's speech recogniser, stood in for: when told to stop it reports what it "heard", then ends. */
 class FakeRecognizer {
   static heard = ''
+  static instances: FakeRecognizer[] = []
+  /** A stopped recogniser waits for `release()` before it reports what it heard and ends, as the browser's online service can take a while. */
+  static slow = false
+  /** A stopped recogniser never says it has ended. */
+  static neverEnds = false
+  /** Reports this error as soon as it is started, then ends. */
+  static errorOnStart = ''
+  aborted = false
+  release: (() => void) | null = null
   lang = ''
   interimResults = false
   continuous = false
@@ -25,14 +34,22 @@ class FakeRecognizer {
   onresult: ((e: { resultIndex: number; results: unknown[] }) => void) | null = null
   onend: (() => void) | null = null
   onerror: ((e: { error?: string }) => void) | null = null
-  start() {}
-  stop() {
-    window.setTimeout(() => {
-      if (FakeRecognizer.heard) this.onresult?.({ resultIndex: 0, results: [Object.assign([{ transcript: FakeRecognizer.heard }], { isFinal: true })] })
-      this.onend?.()
-    }, 0)
+  constructor() { FakeRecognizer.instances.push(this) }
+  start() {
+    if (FakeRecognizer.errorOnStart) window.setTimeout(() => { this.onerror?.({ error: FakeRecognizer.errorOnStart }); this.onend?.() }, 0)
   }
-  abort() { window.setTimeout(() => this.onend?.(), 0) }
+  /** Says something: a phrase that is finished, or one that is still being said. */
+  say(text: string, final = true) { this.onresult?.({ resultIndex: 0, results: [Object.assign([{ transcript: text }], { isFinal: final })] }) }
+  finish() {
+    if (FakeRecognizer.heard) this.say(FakeRecognizer.heard)
+    this.onend?.()
+  }
+  stop() {
+    if (FakeRecognizer.neverEnds) return
+    if (FakeRecognizer.slow) { this.release = () => this.finish(); return }
+    window.setTimeout(() => this.finish(), 0)
+  }
+  abort() { this.aborted = true; window.setTimeout(() => this.onend?.(), 0) }
 }
 
 /** The browser's speech synthesis, stood in for: it only records what it was asked to say. */
@@ -83,6 +100,10 @@ beforeEach(() => {
   Object.defineProperty(window, 'speechSynthesis', { value: synth, configurable: true })
   ;(globalThis as unknown as { SpeechSynthesisUtterance: unknown }).SpeechSynthesisUtterance = FakeUtterance
   FakeRecognizer.heard = ''
+  FakeRecognizer.instances = []
+  FakeRecognizer.slow = false
+  FakeRecognizer.neverEnds = false
+  FakeRecognizer.errorOnStart = ''
   ;(window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition = FakeRecognizer
   window.matchMedia = ((q: string) => ({ media: q, matches: q.includes('min-width'), addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia
   Element.prototype.scrollTo = (() => {}) as typeof Element.prototype.scrollTo
@@ -175,6 +196,7 @@ describe('recording a message by voice', () => {
     await new Promise((r) => setTimeout(r, 50))
     expect(box().value).toBe('')
     expect(within(dialog).queryByRole('log')).not.toBeInTheDocument()
+    expect(await within(dialog).findByText('Nothing was heard. Try again')).toBeInTheDocument() // and it says so, never nothing at all
   })
 
   it('cannot Send while the assistant is still answering, but can still Stop to read what was said', async () => {
@@ -186,6 +208,68 @@ describe('recording a message by voice', () => {
     expect(within(bar).getByRole('button', { name: 'Stop recording and send what you said' })).toBeDisabled()
     await user.click(within(bar).getByRole('button', { name: 'Stop recording and review what you said' }))
     await waitFor(() => expect(box().value).toMatch(/remind me to buy milk/i))
+  })
+
+  it('waits for the browser to finish writing down what was said, and a new recording cannot start in the middle of that', async () => {
+    FakeRecognizer.slow = true
+    const { user, dialog, box, record } = await openChat()
+    const bar = await record('remind me to buy milk')
+    await user.click(within(bar).getByRole('button', { name: 'Stop recording and send what you said' }))
+    expect(within(dialog).queryByRole('group', { name: 'Recording' })).not.toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Dictate' })).toBeDisabled() // not while the last one is being written down
+    expect(within(dialog).getByTestId('chat-status')).toHaveTextContent('Thinking')
+    expect(FakeRecognizer.instances).toHaveLength(1)
+    FakeRecognizer.instances[0]!.release!() // the browser has it now
+    expect(await within(dialog).findByText(/Ok Ada, I.ve added that/)).toBeInTheDocument()
+    expect(box().value).toBe('')
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Dictate' })).toBeEnabled())
+    // and the next recording works, and is its own: the first one's words are not in it
+    FakeRecognizer.slow = false
+    const bar2 = await record('remind me to buy bread')
+    expect(FakeRecognizer.instances).toHaveLength(2)
+    await user.click(within(bar2).getByRole('button', { name: 'Stop recording and send what you said' }))
+    const log = await within(dialog).findByRole('log', { name: 'Conversation' })
+    await waitFor(() => expect(within(log).getByText('Remind me to buy bread.')).toBeInTheDocument())
+    expect(within(log).getAllByText('Remind me to buy milk.')).toHaveLength(1) // said once, sent once
+  })
+
+  it('starts the browser listening again when it ends by itself in the middle of a recording, and keeps what was heard', async () => {
+    const { user, data, dialog, record } = await openChat()
+    const bar = await record('buy milk')
+    const first = FakeRecognizer.instances[0]!
+    first.say('remind me to', false) // being said, not finished
+    first.onend?.() // the browser's service ends its session by itself, as it does after a silence
+    expect(FakeRecognizer.instances).toHaveLength(2) // it listens again
+    expect(within(dialog).getByRole('group', { name: 'Recording' })).toBe(bar) // the recording bar is still there
+    await user.click(within(bar).getByRole('button', { name: 'Stop recording and send what you said' }))
+    const log = await within(dialog).findByRole('log', { name: 'Conversation' })
+    expect(within(log).getByText(/remind me to buy milk/i)).toBeInTheDocument() // both parts, in order
+    expect(await within(dialog).findByText(/Ok Ada, I.ve added that/)).toBeInTheDocument()
+    expect((await data.load()).tasks).toHaveLength(1)
+  })
+
+  it('uses what it had heard if the browser never says it has finished, and lets go of the microphone', async () => {
+    FakeRecognizer.neverEnds = true
+    const { user, dialog, record } = await openChat()
+    const bar = await record('')
+    FakeRecognizer.instances[0]!.say('remind me to buy milk', false) // heard, but never finished
+    await user.click(within(bar).getByRole('button', { name: 'Stop recording and send what you said' }))
+    const log = await within(dialog).findByRole('log', { name: 'Conversation' }, { timeout: 7000 })
+    expect(within(log).getByText(/remind me to buy milk/i)).toBeInTheDocument()
+    expect(FakeRecognizer.instances[0]!.aborted).toBe(true)
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Dictate' })).toBeEnabled())
+  }, 15000)
+
+  it('says when the microphone is blocked, and the next try works once it is allowed', async () => {
+    FakeRecognizer.errorOnStart = 'not-allowed'
+    const { user, dialog, record } = await openChat()
+    await user.click(within(dialog).getByRole('button', { name: 'Dictate' }))
+    expect(await within(dialog).findByText(/The microphone is blocked/)).toBeInTheDocument()
+    expect(within(dialog).queryByRole('group', { name: 'Recording' })).not.toBeInTheDocument()
+    FakeRecognizer.errorOnStart = ''
+    const bar = await record('remind me to buy milk')
+    await user.click(within(bar).getByRole('button', { name: 'Stop recording and send what you said' }))
+    expect(await within(dialog).findByText(/Ok Ada, I.ve added that/)).toBeInTheDocument()
   })
 
   it('answers something typed in text only, even with every voice switch on', async () => {
