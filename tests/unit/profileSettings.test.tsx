@@ -348,7 +348,7 @@ describe('Personal information', () => {
     expect(profile.getByRole('button', { name: 'Edit profile' }).className).not.toMatch(/ml-auto/)
   })
 
-  it('draws the picture 96px on a phone and 1.4 times that, 134px, on a desktop', async () => {
+  it('draws the picture 96px on a phone and 201px on a desktop, 1.5 times the 134px it was', async () => {
     const size = () => {
       const circle = screen.getByRole('button', { name: /profile picture/ }).parentElement as HTMLElement
       return (circle.firstElementChild as HTMLElement).style.width
@@ -363,7 +363,7 @@ describe('Personal information', () => {
     try {
       render(<MemoryRouter><AuthProvider><DataProvider><Ready /><SettingsPage /></DataProvider></AuthProvider></MemoryRouter>)
       await screen.findByRole('region', { name: 'Personal information' })
-      await waitFor(() => expect(size()).toBe('134px'))
+      await waitFor(() => expect(size()).toBe('201px'))
     } finally { delete (window as { matchMedia?: unknown }).matchMedia }
   })
 

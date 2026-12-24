@@ -19,9 +19,9 @@ import { coverById } from './covers'
 import { PhoneField } from './PhoneField'
 
 const NAME_MAX = 80
-/** The picture is 96px on a phone and 1.4 times that on a desktop. */
+/** The picture is 96px on a phone. On a desktop it is 201px: 1.5 times the 134px (1.4 times 96) it was. */
 const AVATAR = 96
-const AVATAR_DESKTOP = Math.round(AVATAR * 1.4)
+const AVATAR_DESKTOP = 201
 const PROVIDER_NAMES: Record<string, string> = { google: 'Google', discord: 'Discord' }
 
 /** The two parts of a saved phone number as the edit form shows them: the country, and the rest. A number saved before country codes is shown whole. */
@@ -123,15 +123,15 @@ export function ProfileHeader() {
 
       <div className="px-5 pb-5 sm:px-7">
         {/* Everything is centred on every screen: the picture in the middle of the cover's lower edge, and the name, the details and the button under it.
-            On a desktop the picture is 1.4 times as big. */}
+            On a desktop the picture is much bigger, and half of it is over the cover. */}
         <div className="flex flex-col items-center text-center">
           <div className="flex min-w-0 max-w-full flex-col items-center">
             {/* The avatar overlaps the cover; the name and email sit fully below it. */}
-            <span className="relative z-10 -mt-12 shrink-0 rounded-full ring-4 ring-card sm:-mt-14 lg:-mt-[67px]">
+            <span className="relative z-10 -mt-12 shrink-0 rounded-full ring-4 ring-card sm:-mt-14 lg:-mt-[100px]">
               <Avatar name={shownName} size={desktop ? AVATAR_DESKTOP : AVATAR} src={savedPhoto} />
               <button type="button" onClick={() => picker.current?.click()} disabled={photo.busy}
                 aria-label={savedPhoto ? 'Change profile picture' : 'Add profile picture'}
-                className="absolute bottom-0 right-0 grid h-8 w-8 place-items-center rounded-full border-2 border-card bg-accent text-white shadow-sm transition-colors duration-150 ease-calm hover:bg-accent-hover disabled:opacity-60">
+                className="absolute bottom-0 right-0 grid h-8 w-8 place-items-center rounded-full border-2 border-card bg-accent text-white shadow-sm transition-colors duration-150 ease-calm hover:bg-accent-hover disabled:opacity-60 lg:bottom-3 lg:right-3">
                 {photo.busy ? <LoaderCircle size={14} strokeWidth={2} aria-hidden="true" className="animate-spin" /> : <Camera size={14} strokeWidth={1.75} aria-hidden="true" />}
               </button>
             </span>
