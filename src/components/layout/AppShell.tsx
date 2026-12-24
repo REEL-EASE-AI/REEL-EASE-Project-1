@@ -62,8 +62,8 @@ function Body() {
 
   return (
     <div className="min-h-app">
-      {/* On a phone or a tablet in the dark theme the pages are on a night picture (a blue light on black) that stays put while the page scrolls under the glass bars. */}
-      <div aria-hidden="true" data-testid="wallpaper" className="pointer-events-none fixed inset-0 -z-10 hidden bg-cover bg-top bg-no-repeat dark:block dark:lg:hidden" style={{ backgroundImage: `url(${night})` }} />
+      {/* On a phone or a tablet in the dark theme the pages are on a night picture (a blue light on black, 70% see-through so it only tints the page) that stays put while the page scrolls under the glass bars. */}
+      <div aria-hidden="true" data-testid="wallpaper" className="pointer-events-none fixed inset-0 -z-10 hidden bg-cover bg-top bg-no-repeat opacity-30 dark:block dark:lg:hidden" style={{ backgroundImage: `url(${night})` }} />
       {/* On a phone the page itself scrolls, so this must not be a scroll box (overflow-hidden would be one): the small header can only stay put at the top if it is not. */}
       <div className="flex min-h-app flex-col overflow-x-clip bg-card dark:bg-transparent dark:lg:bg-card lg:h-screen lg:overflow-hidden">
         <AppHeader />

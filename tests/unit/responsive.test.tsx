@@ -116,6 +116,7 @@ describe('the app’s header on a phone', () => {
     expect(wall).toHaveClass('fixed', 'inset-0', '-z-10', 'hidden', 'dark:block', 'dark:lg:hidden') // only in the dark theme, and not on a desktop (Tailwind has no max-lg: here, the custom screens rule it out)
     expect(wall.style.backgroundImage).toMatch(/^url\(.*night.*\)$/)
     expect(wall).toHaveClass('pointer-events-none')
+    expect(wall).toHaveClass('opacity-30') // 70% see-through: the picture only tints the page
     expect(document.querySelector('main')).toHaveClass('dark:bg-transparent', 'dark:lg:bg-page') // so it shows through, and a desktop keeps its own page colour
     expect(wall.nextElementSibling).toHaveClass('dark:bg-transparent', 'dark:lg:bg-card')
   })
