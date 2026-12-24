@@ -150,13 +150,12 @@ describe('the glass in the stylesheet', () => {
     expect(Number(/rgb\(var\(--card\) \/ ([\d.]+)\)/.exec(rule)![1])).toBeLessThanOrEqual(0.2) // see-through, not milky
   })
 
-  it('has its own tint for the dark theme: a thin light outline 90% see-through, and no other white light on it (no sheen, no bright corners, no glow)', () => {
+  it('has its own tint for the dark theme: a thin light outline, 90% see-through and soft, and no other white light on it (no sheen, no bright corners)', () => {
     expect(styles).toContain('.dark .glass {')
     const dark = styles.slice(styles.indexOf('.dark .glass {'), styles.indexOf('}', styles.indexOf('.dark .glass {')))
-    expect(dark).toContain('inset 0 0 0 1px rgb(255 255 255 / 0.1)') // the outline: 1px, white at 10% = 90% transparent
+    expect(dark).toContain('inset 0 0 4px 1px rgb(255 255 255 / 0.1)') // the outline: 1px, blurred 4px so it blends in, white at 10% = 90% transparent
     expect(dark.match(/rgb\(255 255 255/g)).toHaveLength(1) // that is the only white
     expect(dark).not.toMatch(/inset -?\d+px -?\d+px/) // no bright corners
-    expect(dark).not.toMatch(/inset 0 0 \d+px/) // no inner glow
     expect(dark).toContain('background-image: none')
     const flat = styles.slice(styles.indexOf('.dark .glass-flat {'), styles.indexOf('}', styles.indexOf('.dark .glass-flat {')))
     expect(flat).toContain('inset 0 -1px 0 rgb(255 255 255 / 0.17)')
