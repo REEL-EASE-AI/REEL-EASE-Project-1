@@ -109,6 +109,16 @@ describe('the app’s header on a phone', () => {
     await user.keyboard('{Escape}') // then the card
     await waitFor(() => expect(screen.queryByRole('menu', { name: 'Your account' })).not.toBeInTheDocument())
   })
+  it('has the night picture behind the pages on a phone in the dark theme, with the page itself see-through over it', async () => {
+    await screen.findByRole('button', { name: 'Your account' })
+    const wall = screen.getByTestId('wallpaper')
+    expect(wall).toHaveAttribute('aria-hidden', 'true')
+    expect(wall).toHaveClass('fixed', 'inset-0', '-z-10', 'hidden', 'dark:block', 'dark:lg:hidden') // only in the dark theme, and not on a desktop (Tailwind has no max-lg: here, the custom screens rule it out)
+    expect(wall.style.backgroundImage).toMatch(/^url\(.*night.*\)$/)
+    expect(wall).toHaveClass('pointer-events-none')
+    expect(document.querySelector('main')).toHaveClass('dark:bg-transparent', 'dark:lg:bg-page') // so it shows through, and a desktop keeps its own page colour
+    expect(wall.nextElementSibling).toHaveClass('dark:bg-transparent', 'dark:lg:bg-card')
+  })
   it('is made of the same glass as the tab bar, held flat to the top of the page and its full width, not floating', async () => {
     await screen.findByRole('button', { name: 'Your account' })
     const header = screen.getByRole('button', { name: 'Your account' }).closest('header')!

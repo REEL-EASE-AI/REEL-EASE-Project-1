@@ -139,24 +139,29 @@ describe('the map the glass bends by', () => {
 })
 
 describe('the glass in the stylesheet', () => {
-  it('is almost clear: a little blur, a thin bright rim, a brighter corner and a shadow under it', () => {
+  it('is almost clear: a little blur and a shadow under it, with no white light reflected on it', () => {
     const rule = styles.slice(styles.indexOf('.glass {'), styles.indexOf('}', styles.indexOf('.glass {')))
     expect(rule).toContain('backdrop-filter: blur(')
     expect(rule).toContain('-webkit-backdrop-filter: blur(')
-    expect(rule).toContain('inset 0 0 0 1px rgb(255 255 255')
+    expect(rule).toContain('background-image: none') // no sheen
+    expect(rule).not.toMatch(/inset -?\d+px -?\d+px/) // no bright corners
+    expect(rule).not.toMatch(/inset 0 0 \d+px/) // no glow
     expect(rule).toContain('background-color: rgb(var(--card)')
     expect(Number(/rgb\(var\(--card\) \/ ([\d.]+)\)/.exec(rule)![1])).toBeLessThanOrEqual(0.2) // see-through, not milky
   })
 
-  it('has its own tint for the dark theme: a faint reflection (half of what it was), no outline, and the top bar has none of either', () => {
+  it('has its own tint for the dark theme: no white light on it at all, and no outline', () => {
     expect(styles).toContain('.dark .glass {')
     const dark = styles.slice(styles.indexOf('.dark .glass {'), styles.indexOf('}', styles.indexOf('.dark .glass {')))
-    expect(dark).not.toContain('inset 0 0 0 1px') // no outline round the bar
-    expect(dark).not.toMatch(/0 0 0 1px rgb\(255 255 255/)
-    expect(dark).toContain('inset 2px 2px 1px -1px rgb(255 255 255 / 0.21)') // where the light catches it
-    expect(dark).toContain('rgb(255 255 255 / 0.085)') // the sheen
+    expect(dark).not.toContain('rgb(255 255 255') // nothing white: no sheen, no bright corners, no glow, no outline
+    expect(dark).toContain('background-image: none')
     const flat = styles.slice(styles.indexOf('.dark .glass-flat {'), styles.indexOf('}', styles.indexOf('.dark .glass-flat {')))
     expect(flat).toContain('inset 0 -1px 0 rgb(255 255 255 / 0.17)')
+  })
+
+  it('lets the page colour go on a phone in the dark theme, so the night picture behind the pages shows (the colour under it is the same dark)', () => {
+    expect(styles).toMatch(/@media \(max-width: 1023\.98px\) \{ \.dark body \{ background-color: transparent; \} \}/)
+    expect(styles).toContain('--backdrop: 8 10 15;') // the dark page colour
   })
 
   it('has a flat version for a bar held to an edge: a line along its lower edge, no white sheen over it and no shadow cast on the page', () => {

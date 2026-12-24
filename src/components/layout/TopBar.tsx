@@ -160,7 +160,7 @@ export function AppHeader() {
 export function TopBar() {
   if (useMedia(DESKTOP)) return null
   return (
-    <div className="flex items-center gap-3 bg-page px-4 py-3.5 short:py-2 sm:gap-4">
+    <div className="flex items-center gap-3 bg-page px-4 py-3.5 short:py-2 sm:gap-4 dark:bg-transparent">
       <HelpButton floating />
       <SearchBox />
     </div>

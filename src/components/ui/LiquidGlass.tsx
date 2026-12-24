@@ -91,7 +91,7 @@ export function LiquidGlass({ className, style, children }: { className?: string
     return () => ro.disconnect()
   }, [])
 
-  const filter = lens ? `url(#${id}) blur(3px) saturate(1.7) brightness(1.05)` : undefined
+  const filter = lens ? `url(#${id}) blur(3px) saturate(1.7)` : undefined
   return (
     <div ref={box} className={cn('glass', className)} data-bends={filter ? '' : undefined}
       style={filter ? { ...style, backdropFilter: filter, WebkitBackdropFilter: filter } : style}>
