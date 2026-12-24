@@ -109,10 +109,21 @@ describe('the app’s header on a phone', () => {
     await user.keyboard('{Escape}') // then the card
     await waitFor(() => expect(screen.queryByRole('menu', { name: 'Your account' })).not.toBeInTheDocument())
   })
+  it('is made of the same glass as the tab bar, held flat to the top of the page and its full width, not floating', async () => {
+    await screen.findByRole('button', { name: 'Your account' })
+    const header = screen.getByRole('button', { name: 'Your account' }).closest('header')!
+    expect(header).toHaveClass('sticky', 'top-0') // it stays at the top while the page scrolls under it
+    const glass = header.firstElementChild as HTMLElement
+    expect(glass).toHaveClass('glass', 'glass-flat')
+    expect(glass).not.toHaveClass('rounded-full', 'pointer-events-auto')
+    expect(header.className).not.toMatch(/\b(mx-|px-|bottom-|rounded)/) // no margin round it, and it is not lifted off the edge
+    expect(within(glass).getByRole('button', { name: 'Your account' })).toBeInTheDocument()
+  })
   it('gives the bars less height on a phone held on its side, and keeps the tab bar to four tabs', async () => {
     await screen.findByRole('button', { name: 'Your account' })
     const header = screen.getByRole('button', { name: 'Your account' }).closest('header')!
-    expect(header).toHaveClass('short:static', 'short:h-12')
+    expect(header).toHaveClass('short:static')
+    expect(header.firstElementChild).toHaveClass('short:h-12')
     const tabs = screen.getAllByRole('navigation', { name: 'Main' }).at(-1)!
     const links = tabs.querySelectorAll('a')
     expect(links).toHaveLength(4)

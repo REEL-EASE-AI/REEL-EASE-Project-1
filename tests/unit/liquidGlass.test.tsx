@@ -151,4 +151,11 @@ describe('the glass in the stylesheet', () => {
   it('has its own tint and shine for the dark theme', () => {
     expect(styles).toContain('.dark .glass {')
   })
+
+  it('has a flat version for a bar held to an edge: a line along its lower edge and no shadow cast on the page', () => {
+    const rule = styles.slice(styles.indexOf('.glass-flat {'), styles.indexOf('}', styles.indexOf('.glass-flat {')))
+    expect(rule).toContain('inset 0 -1px 0')
+    expect(rule).not.toMatch(/\d+px -?\d+px \d+px -?\d+px rgb\(15 23 42/) // no drop shadow with a blur and a spread
+    expect(styles).toContain('.dark .glass-flat {')
+  })
 })

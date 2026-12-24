@@ -94,14 +94,16 @@ function Body() {
         </div>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          {/* Mobile header */}
-          <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-card/95 px-4 backdrop-blur short:static short:h-12 lg:hidden">
-            <Logo size={16} />
-            {/* The bell, then the same card as on a desktop: who you are, your profile, ORA, theme, time zone and log out. */}
-            <div className="flex items-center gap-2.5">
-              <MobileBell />
-              <AccountMenu />
-            </div>
+          {/* Mobile header: the same glass as the tab bar, but fixed to the top of the page and the width of it, not floating. */}
+          <header className="sticky top-0 z-30 short:static lg:hidden">
+            <LiquidGlass className="glass-flat flex h-14 items-center justify-between px-4 short:h-12">
+              <Logo size={16} />
+              {/* The bell, then the same card as on a desktop: who you are, your profile, ORA, theme, time zone and log out. */}
+              <div className="flex items-center gap-2.5">
+                <MobileBell />
+                <AccountMenu />
+              </div>
+            </LiquidGlass>
           </header>
 
           {isDashboard && <TopBar />}
