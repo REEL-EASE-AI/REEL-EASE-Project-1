@@ -87,6 +87,13 @@ describe('the three dots beside the lists', () => {
     await openList('all')
     const menu = await openMenu(user)
     expect(within(menu).getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Add task'])
+    // alone it is just the word in a box that fits it: one short line, no room kept for a picture, and a card as wide as the word
+    const [only] = within(menu).getAllByRole('menuitem')
+    expect(only).toHaveClass('h-10', 'px-4')
+    expect(only).not.toHaveClass('h-16', 'flex-col')
+    expect(only!.querySelector('span[aria-hidden]')).toBeNull()
+    expect(menu).toHaveClass('w-max')
+    expect(menu.style.width).toBe('')
   })
 
   it('close with Escape (and give the focus back), when the page is pressed elsewhere, and when the dots are pressed again', async () => {

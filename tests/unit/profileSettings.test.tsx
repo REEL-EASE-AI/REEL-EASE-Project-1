@@ -273,6 +273,28 @@ describe('Personal information', () => {
     expect(within(screen.getByRole('dialog', { name: 'Edit profile' })).queryByRole('button', { name: /Remove/ })).not.toBeInTheDocument()
   })
 
+  it('has everything on the profile card in the centre: the picture, the name, the details and the Edit profile button', async () => {
+    await open()
+    const profile = within(screen.getByRole('region', { name: 'Personal information' }))
+    const name = profile.getByRole('heading', { level: 1 })
+    const column = name.closest('.items-center.text-center') as HTMLElement
+    expect(column).not.toBeNull() // one column, its contents centred
+    expect(column).toHaveClass('flex-col')
+    expect(column).toContainElement(profile.getByRole('button', { name: /profile picture/ })) // the picture's own button is on the picture
+    expect(column).toContainElement(profile.getByRole('button', { name: 'Edit profile' }))
+    expect(profile.getByText(DEMO_EMAIL).closest('p')).toHaveClass('justify-center') // and the details line is centred when it wraps
+    expect(column.className).not.toMatch(/justify-between|items-start/) // not the old left and right halves
+  })
+
+  it('has only a pencil for Change cover, with its name for a screen reader and the tooltip', async () => {
+    await open()
+    const button = screen.getByRole('button', { name: 'Change cover' })
+    expect(button).toHaveTextContent('') // no words
+    expect(button).toHaveAttribute('title', 'Change cover')
+    expect(button.querySelector('svg')).toHaveClass('lucide-pencil')
+    expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+  })
+
   it('lets the user choose one of seven covers and keeps the choice', async () => {
     const user = userEvent.setup()
     const me = await open()
@@ -338,6 +360,13 @@ describe('Account settings', () => {
     expect(await screen.findByText('Password updated')).toBeInTheDocument()
     await expect(backend.auth.login(DEMO_EMAIL, DEMO_PASSWORD)).rejects.toThrow('Email or password is incorrect')
     await expect(backend.auth.login(DEMO_EMAIL, 'Another-pass-2')).resolves.toBeTruthy()
+  })
+
+  it('has the Delete beside Delete account as red words, with no box round them', async () => {
+    await open()
+    const del = card('Account settings').getByRole('button', { name: 'Delete' })
+    expect(del).toHaveClass('text-danger')
+    expect(del.className).not.toMatch(/bg-danger|bg-red|border/) // no filled box
   })
 
   it('has password, log out and delete account, and no account type; and logs out to the home page', async () => {

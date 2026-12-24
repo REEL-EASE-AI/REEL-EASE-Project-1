@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
-import { AtSign, CalendarDays, Camera, LoaderCircle, Mail, Palette, Pencil, Phone } from 'lucide-react'
+import { AtSign, CalendarDays, Camera, LoaderCircle, Mail, Pencil, Phone } from 'lucide-react'
 import { useAuth } from '../../app/AuthProvider'
 import { useStore } from '../../app/DataProvider'
 import { Avatar } from '../../components/ui/Avatar'
@@ -109,15 +109,17 @@ export function ProfileHeader() {
           )}
           <div className="absolute inset-0 hidden bg-card dark:block" style={{ opacity: cover.darkDim }} />
         </div>
-        <button type="button" onClick={() => setChoosingCover(true)}
-          className="absolute right-3 top-3 inline-flex h-8 items-center gap-1.5 rounded-control bg-white/85 px-3 text-[13px] font-medium text-slate-800 shadow-sm backdrop-blur transition-colors duration-150 ease-calm hover:bg-white dark:bg-black/45 dark:text-white dark:hover:bg-black/60 sm:right-4 sm:top-4">
-          <Palette size={14} strokeWidth={1.75} aria-hidden="true" />Change cover
+        {/* Only the pencil: its name is for a screen reader and the tooltip. */}
+        <button type="button" onClick={() => setChoosingCover(true)} aria-label="Change cover" title="Change cover"
+          className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full bg-white/85 text-slate-800 shadow-sm backdrop-blur transition-colors duration-150 ease-calm hover:bg-white dark:bg-black/45 dark:text-white dark:hover:bg-black/60 sm:right-4 sm:top-4">
+          <Pencil size={15} strokeWidth={1.75} aria-hidden="true" />
         </button>
       </div>
 
       <div className="px-5 pb-5 sm:px-7">
-        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
-          <div className="flex min-w-0 items-start gap-4">
+        {/* Everything is centred: the picture sits in the middle of the cover's lower edge, and the name, the details and the button under it. */}
+        <div className="flex flex-col items-center text-center">
+          <div className="flex min-w-0 max-w-full flex-col items-center">
             {/* The avatar overlaps the cover; the name and email sit fully below it. */}
             <span className="relative z-10 -mt-12 shrink-0 rounded-full ring-4 ring-card sm:-mt-14">
               <Avatar name={shownName} size={96} src={savedPhoto} />
@@ -127,17 +129,17 @@ export function ProfileHeader() {
                 {photo.busy ? <LoaderCircle size={14} strokeWidth={2} aria-hidden="true" className="animate-spin" /> : <Camera size={14} strokeWidth={1.75} aria-hidden="true" />}
               </button>
             </span>
-            <div className="min-w-0 pt-3">
+            <div className="mt-3 min-w-0 max-w-full">
               <h1 className="break-words text-[20px] font-semibold leading-7">{shownName}</h1>
               {settings.username && <p className="inline-flex items-center gap-1 text-[13px] text-ink2"><AtSign size={13} strokeWidth={1.5} aria-hidden="true" />{settings.username}</p>}
-              <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-ink2">
+              <p className="mt-1 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[13px] text-ink2">
                 <span className="inline-flex min-w-0 items-center gap-1.5"><Mail size={14} strokeWidth={1.5} aria-hidden="true" className="shrink-0" /><span className="truncate">{user?.email}</span></span>
                 {settings.phone && <span className="inline-flex items-center gap-1.5"><Phone size={14} strokeWidth={1.5} aria-hidden="true" />{formatPhone(settings.phone)}</span>}
                 {since && <span className="inline-flex items-center gap-1.5"><CalendarDays size={14} strokeWidth={1.5} aria-hidden="true" />Member since {since}</span>}
               </p>
             </div>
           </div>
-          <Button variant="secondary" size="sm" onClick={() => { setName(savedName); setUsername(settings.username ?? ''); const parts = phoneParts(settings.phone); setCountry(parts.country); setNumber(parts.number); setPhoneEdited(false); setErrors({}); save.clear(); photo.clear(); setEmailNote(null); setPhoneNote(null); setEditing(true) }} className="mt-3">
+          <Button variant="secondary" size="sm" onClick={() => { setName(savedName); setUsername(settings.username ?? ''); const parts = phoneParts(settings.phone); setCountry(parts.country); setNumber(parts.number); setPhoneEdited(false); setErrors({}); save.clear(); photo.clear(); setEmailNote(null); setPhoneNote(null); setEditing(true) }} className="mt-4">
             <Pencil size={14} strokeWidth={1.5} aria-hidden="true" />Edit profile
           </Button>
         </div>

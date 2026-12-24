@@ -107,7 +107,7 @@ function DeleteAccount() {
   return (
     <>
       <Line label="Delete account">
-        {!open && <Button variant="danger" size="sm" onClick={() => setOpen(true)}>Delete</Button>}
+        {!open && <Button variant="dangerText" size="sm" className="-mr-3" onClick={() => setOpen(true)}>Delete</Button>}
       </Line>
       {open && (
         <li className="pb-4">

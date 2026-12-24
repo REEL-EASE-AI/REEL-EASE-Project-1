@@ -78,13 +78,14 @@ function Where() {
 }
 
 /** A signed-in person with a list, and whatever the test puts in it; the bell is shown beside a line that says where the page is. */
-async function bellWith(prepare: (data: ReturnType<typeof backend.data>, listId: string) => Promise<unknown>) {
+async function bellWith(prepare: (data: ReturnType<typeof backend.data>, listId: string) => Promise<unknown>, beforeRender?: (userId: string, data: ReturnType<typeof backend.data>) => Promise<unknown>) {
   localStorage.clear()
   await backend.auth.register('bell2@example.com', 'correct-horse-1', true)
   const me = await backend.auth.confirmEmail('bell2@example.com', peekDemoCode('bell2@example.com')!, '')
   const data = backend.data(me.id)
   const list = await data.createList('Work')
   await prepare(data, list.id)
+  await beforeRender?.(me.id, data)
   const ui = () => <MemoryRouter initialEntries={['/app']}><AuthProvider><DataProvider><NotificationsBell /><Where /></DataProvider></AuthProvider></MemoryRouter>
   const view = render(ui())
   return { me, list, remount: () => { view.unmount(); render(ui()) } }
@@ -106,6 +107,22 @@ describe('reading notifications', () => {
     expect(rows).toHaveLength(5) // they stay in the card, quieter
     for (const row of rows) expect(within(row).getByRole('button')).toHaveAttribute('data-read', 'true')
     expect(rows[0]!.querySelector('[data-dot]')!.className).not.toMatch(/bg-danger|bg-accent/)
+  })
+
+  it('shows Mark all as read as a double tick, not as words, in the top corner of the card', async () => {
+    const user = userEvent.setup()
+    await bellWith(async (d, l) => { await d.createTask({ list_id: l, text: 'Late one', due_at: past(), priority: null }) })
+    await user.click(await screen.findByRole('button', { name: 'Notifications, 1 to look at' }, { timeout: 4000 }))
+    const dialog = await card()
+    const tick = within(dialog).getByRole('button', { name: 'Mark all as read' })
+    expect(tick).toHaveTextContent('') // no words on it
+    expect(tick).toHaveAttribute('title', 'Mark all as read') // the words are for a screen reader and the tooltip
+    expect(tick.querySelector('svg')).toHaveClass('lucide-check-check') // two ticks
+    expect(tick.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+    // in the header row, on the right, after the title
+    const header = within(dialog).getByRole('heading', { name: 'Notifications' }).closest('div')!.parentElement!
+    expect(header.lastElementChild).toBe(tick)
+    expect(dialog.textContent).not.toMatch(/Mark all as read/)
   })
 
   it('does not read anything just by opening the card, and the Mark all as read button is there while something is unread', async () => {
@@ -146,10 +163,10 @@ describe('reading notifications', () => {
     const { me } = await bellWith(async (d, l) => { await d.createTask({ list_id: l, text: 'Late once', due_at: past(), priority: null }) })
     await user.click(await screen.findByRole('button', { name: 'Notifications, 1 to look at' }, { timeout: 4000 }))
     await user.click(within(await card()).getByRole('button', { name: 'Mark all as read' }))
-    expect(JSON.parse(localStorage.getItem(`taskflo.notifications-read.${me.id}`)!)).toHaveLength(1)
+    expect(Object.keys(JSON.parse(localStorage.getItem(`taskflo.notifications-read.${me.id}`)!))).toHaveLength(1)
     const { saveRead } = await import('../../src/lib/notificationsRead')
-    saveRead(me.id, new Set(['o-gone', 'r-gone']), ['o-other'])
-    expect(JSON.parse(localStorage.getItem(`taskflo.notifications-read.${me.id}`)!)).toEqual([])
+    saveRead(me.id, new Map([['o-gone', 1], ['r-gone', 2]]), ['o-other'])
+    expect(JSON.parse(localStorage.getItem(`taskflo.notifications-read.${me.id}`)!)).toEqual({})
   })
 
   it('shows what is unread before what is read, so the unread never hide under "and more"', async () => {
@@ -224,5 +241,66 @@ describe('where a notification goes', () => {
     expect(scrolled).toHaveBeenCalledTimes(1)
     expect(document.querySelectorAll('tr[data-focused]')).toHaveLength(1)
     await waitFor(() => expect(row).not.toHaveAttribute('data-focused'), { timeout: 4000 }) // and it fades after a moment
+  })
+})
+
+describe('how long a read notification stays in the card', () => {
+  const HOUR = 3_600_000
+  const DAY = 24 * HOUR
+  const key = (userId: string) => `taskflo.notifications-read.${userId}`
+  const three = async (d: ReturnType<typeof backend.data>, l: string) => { for (const n of ['Alpha', 'Bravo', 'Charlie']) await d.createTask({ list_id: l, text: n, due_at: past(), priority: null }) }
+  /** Marks the task called `name` as read `ago` ms ago, in what is saved for this person. */
+  const readAgo = (marks: Record<string, number>) => async (userId: string, data: ReturnType<typeof backend.data>) => {
+    const tasks = (await data.load()).tasks
+    localStorage.setItem(key(userId), JSON.stringify(Object.fromEntries(Object.entries(marks).map(([name, ago]) => [`o-${tasks.find((t) => t.text === name)!.id}`, Date.now() - ago]))))
+  }
+
+  it('keeps it for a day after it was read, then leaves it out: 23 hours 59 minutes is in, 24 hours 1 minute is out', async () => {
+    const user = userEvent.setup()
+    await bellWith(three, readAgo({ Alpha: DAY - 60_000, Bravo: DAY + 60_000 }))
+    const bell = await screen.findByRole('button', { name: 'Notifications, 1 to look at' }, { timeout: 4000 }) // only Charlie is unread
+    await user.click(bell)
+    const rows = within(await card()).getAllByRole('listitem').map((r) => ({ text: r.textContent ?? '', read: within(r).getByRole('button').getAttribute('data-read') }))
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toMatchObject({ read: 'false' })
+    expect(rows[0]!.text).toMatch(/Charlie/)
+    expect(rows[1]).toMatchObject({ read: 'true' })
+    expect(rows[1]!.text).toMatch(/Alpha/) // read almost a day ago: still there, quiet
+    expect(rows.some((r) => /Bravo/.test(r.text))).toBe(false) // read more than a day ago: gone from the card
+  })
+
+  it('does not bring back, as unread, one that has left the card after its day', async () => {
+    await bellWith(three, readAgo({ Alpha: 2 * DAY, Bravo: 3 * DAY, Charlie: 5 * DAY }))
+    const bell = await screen.findByRole('button', { name: 'Notifications' }, { timeout: 4000 })
+    expect(bell).toHaveTextContent('') // all three were read long ago: no number
+    await userEvent.setup().click(bell)
+    expect(within(await card()).getByText('You are all caught up')).toBeInTheDocument()
+    expect(within(await card()).queryByRole('button', { name: 'Mark all as read' })).not.toBeInTheDocument()
+  })
+
+  it('counts the day from when it was read, not from when it appeared, and a read one keeps its own time when all are marked', async () => {
+    const user = userEvent.setup()
+    const { me } = await bellWith(three, readAgo({ Alpha: 20 * HOUR }))
+    await user.click(await screen.findByRole('button', { name: 'Notifications, 2 to look at' }, { timeout: 4000 }))
+    const before = JSON.parse(localStorage.getItem(key(me.id))!) as Record<string, number>
+    const [alphaKey] = Object.keys(before)
+    await user.click(within(await card()).getByRole('button', { name: 'Mark all as read' }))
+    const after = JSON.parse(localStorage.getItem(key(me.id))!) as Record<string, number>
+    expect(Object.keys(after)).toHaveLength(3)
+    expect(after[alphaKey!]).toBe(before[alphaKey!]) // read 20 hours ago, and that is still when it was read
+    const fresh = Object.entries(after).filter(([k]) => k !== alphaKey).map(([, t]) => t)
+    for (const t of fresh) expect(Date.now() - t).toBeLessThan(10_000) // the other two were read just now
+  })
+
+  it('reads what an earlier version saved (only the names) as read from now, so it stays a day', async () => {
+    const user = userEvent.setup()
+    await bellWith(three, async (userId, data) => {
+      const a = (await data.load()).tasks.find((t) => t.text === 'Alpha')!
+      localStorage.setItem(key(userId), JSON.stringify([`o-${a.id}`]))
+    })
+    await user.click(await screen.findByRole('button', { name: 'Notifications, 2 to look at' }, { timeout: 4000 }))
+    const rows = within(await card()).getAllByRole('listitem')
+    expect(rows).toHaveLength(3)
+    expect(rows.filter((r) => within(r).getByRole('button').getAttribute('data-read') === 'true')).toHaveLength(1)
   })
 })

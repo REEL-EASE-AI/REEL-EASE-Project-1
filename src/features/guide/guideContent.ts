@@ -55,7 +55,7 @@ export const GUIDE: DocumentContent = {
           list: [
             'To be reminded about a task, set Remind me to a date and time when you add or edit it.',
             'The reminder appears under the bell at the top of the page when it is due. If you allow it, it also arrives as a notification on your computer, and by email.',
-            'The number on the bell is how many notifications you have not read. Press one to read it and go to it: a reminder for a task opens that task, an event opens My Schedule, and the number goes down by one. Mark all as read, at the top of the card, reads them all and takes the number away.',
+            'The number on the bell is how many notifications you have not read. Press one to read it and go to it: a reminder for a task opens that task, an event opens My Schedule, and the number goes down by one. The double tick at the top of the card marks them all as read and takes the number away. A notification you have read stays in the card, in quieter words, for a day, and then it is gone from it.',
             'In Settings, under Notifications, there are three switches. Email notifications sends reminders to your email address. Push notifications shows them as notifications from your browser. Task reminders turns reminders on or off altogether.',
             'When you turn Push notifications on, your browser asks for permission. If you refuse, the switch stays off and the message tells you to allow notifications for the site in your browser settings.',
             'Once allowed, notifications arrive even when Taskflo is closed, as long as your browser is running. Switching the setting off, or logging out, stops them on that browser.',
@@ -113,7 +113,7 @@ export const GUIDE: DocumentContent = {
       blocks: [
         {
           list: [
-            'Settings opens your profile. Edit profile changes your name, username and phone number, Change email changes your email, the camera on your picture changes your profile picture, and Change cover changes the banner.',
+            'Settings opens your profile. Edit profile changes your name, username and phone number, Change email changes your email, the camera on your picture changes your profile picture, and the pencil on the banner changes the banner.',
             'Under Account settings you can change your password, log out, or delete your account. Deleting asks for your password and permanently removes your account and everything in it.',
             'Your account menu (your picture, top right) has Theme, for light or dark, and Timezone.',
             'Feedback, in the top bar, sends a message to the team.',

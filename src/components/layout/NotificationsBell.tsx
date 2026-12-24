@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Bell } from 'lucide-react'
+import { Bell, CheckCheck } from 'lucide-react'
 import { useAuth } from '../../app/AuthProvider'
 import { useStore } from '../../app/DataProvider'
 import { useNow } from '../../hooks/useNow'
 import { listNameOf } from '../../lib/briefing'
 import { cn } from '../../lib/cn'
 import { formatDue, lateLabel } from '../../lib/dates'
-import { loadRead, readStorageKey, saveRead } from '../../lib/notificationsRead'
+import { loadRead, readStorageKey, saveRead, stillShown, type ReadMap } from '../../lib/notificationsRead'
 
 const DAY = 86_400_000
 const SHOWN = 6
@@ -28,7 +28,8 @@ const circle = 'relative grid h-9 w-9 shrink-0 place-items-center rounded-full b
 /**
  * The bell in the top bar. Opens a card listing what needs the user's attention, built only from their own data:
  * reminders that are due, overdue or soon-due tasks and events coming up. The number on the bell is how many of them have not been read yet:
- * pressing one reads it (and goes to it), and "Mark all as read" reads them all. What is read stays in the card, quieter, and stays read.
+ * pressing one reads it (and goes to it), and "Mark all as read" reads them all. What is read stays in the card, quieter, for a day after it was
+ * read, and then it is left out of the card (it stays read).
  */
 export function NotificationsBell() {
   const { tasks, lists, reminders, schedule } = useStore()
@@ -37,7 +38,7 @@ export function NotificationsBell() {
   const nav = useNavigate()
   const now = useNow(30_000)
   const [open, setOpen] = useState(false)
-  const [read, setRead] = useState<Set<string>>(() => (uid ? loadRead(uid) : new Set()))
+  const [read, setRead] = useState<ReadMap>(() => (uid ? loadRead(uid) : new Map()))
   const box = useRef<HTMLDivElement>(null)
 
   const items = useMemo(() => {
@@ -67,6 +68,8 @@ export function NotificationsBell() {
   // The badge is how many of them have not been read: it goes down by one for each one read, and away when all are.
   const unread = items.filter((i) => !read.has(i.key))
   const count = unread.length
+  // What was read stays in the card for a day after it was read; after that it is left out (and stays read: it is not unread again).
+  const readShown = items.filter((i) => { const at = read.get(i.key); return at !== undefined && stillShown(at, now) })
 
   // What this person has read (it may be known a moment after the bell is), and read in another tab of this browser: this one follows.
   useEffect(() => {
@@ -87,8 +90,9 @@ export function NotificationsBell() {
   }, [open])
 
   const markRead = (keys: string[]) => {
-    const next = new Set(read)
-    keys.forEach((k) => next.add(k))
+    const next: ReadMap = new Map(read)
+    const at = Date.now()
+    keys.forEach((k) => { if (!next.has(k)) next.set(k, at) }) // one that was read earlier keeps the time it was read
     setRead(next)
     if (uid) saveRead(uid, next, items.map((i) => i.key))
   }
@@ -101,7 +105,7 @@ export function NotificationsBell() {
   }
 
   // What is not read comes first, so it is never the part under "and more".
-  const ordered = [...unread, ...items.filter((i) => read.has(i.key))]
+  const ordered = [...unread, ...readShown]
   const shown = ordered.slice(0, SHOWN)
 
   // Below sm the card is placed against the header the bell is in (a sticky header holds it), across the screen, since the bell is beside the picture
@@ -127,14 +131,15 @@ export function NotificationsBell() {
               {count > 0 && <span className="tnum rounded-full bg-accent px-2 text-[11px] font-semibold leading-5 text-white">{count}</span>}
             </div>
             {count > 0 && (
-              <button type="button" onClick={() => markRead(items.map((i) => i.key))}
-                className="shrink-0 whitespace-nowrap rounded-control px-1 text-[13px] font-medium text-accent transition-colors duration-150 ease-calm hover:underline focus-visible:underline">
-                Mark all as read
+              // A double tick, not words: its name is for a screen reader and for the tooltip.
+              <button type="button" onClick={() => markRead(items.map((i) => i.key))} aria-label="Mark all as read" title="Mark all as read"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-accent transition-colors duration-150 ease-calm hover:bg-accent/10 focus-visible:bg-accent/10">
+                <CheckCheck size={18} strokeWidth={1.75} aria-hidden="true" />
               </button>
             )}
           </div>
 
-          {items.length === 0 ? (
+          {ordered.length === 0 ? (
             <div className="px-4 py-8 text-center">
               <p className="text-[14px] font-medium">You are all caught up</p>
               <p className="meta mt-1">Reminders, overdue tasks and upcoming events will show here.</p>

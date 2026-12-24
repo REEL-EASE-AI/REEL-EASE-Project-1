@@ -3,14 +3,18 @@ import { createPortal } from 'react-dom'
 import { EllipsisVertical, Pencil, Trash2, type LucideIcon } from 'lucide-react'
 import { cn } from '../../lib/cn'
 
-/** One choice: its picture over its name (Add task has no picture, only its name). */
-function Item({ icon: Icon, label, onChoose, danger }: { icon?: LucideIcon; label: string; onChoose: () => void; danger?: boolean }) {
+/**
+ * One choice: its picture over its name (Add task has no picture, only its name). When it is the only choice it is just its name on one line, in a
+ * box that fits the word, not the tall box the three share.
+ */
+function Item({ icon: Icon, label, onChoose, danger, alone }: { icon?: LucideIcon; label: string; onChoose: () => void; danger?: boolean; alone?: boolean }) {
   return (
     <button type="button" role="menuitem" onClick={onChoose}
-      className={cn('flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1.5 rounded-control px-1 text-[12px] font-medium transition-colors duration-150 ease-calm focus:outline-none',
+      className={cn('flex min-w-0 items-center justify-center rounded-control font-medium transition-colors duration-150 ease-calm focus:outline-none',
+        alone ? 'h-10 whitespace-nowrap px-4 text-[13px]' : 'h-16 flex-1 flex-col gap-1.5 px-1 text-[12px]',
         danger ? 'text-danger hover:bg-danger/10 focus-visible:bg-danger/10' : 'text-ink hover:bg-raised focus-visible:bg-raised')}>
-      {/* Without a picture the space for it stays empty, so the three names sit on one line. */}
-      {Icon ? <Icon size={18} strokeWidth={1.5} className="shrink-0" aria-hidden="true" /> : <span aria-hidden="true" className="h-[18px] shrink-0" />}<span className="max-w-full truncate">{label}</span>
+      {/* Without a picture the space for it stays empty (beside two that have one), so the three names sit on one line. */}
+      {Icon ? <Icon size={18} strokeWidth={1.5} className="shrink-0" aria-hidden="true" /> : !alone && <span aria-hidden="true" className="h-[18px] shrink-0" />}<span className="max-w-full truncate">{label}</span>
     </button>
   )
 }
@@ -28,7 +32,7 @@ const MARGIN = 8 // from the edge of the screen
  */
 export function ListMenu({ canEdit, onAdd, onRename, onDelete }: { canEdit: boolean; onAdd: () => void; onRename: () => void; onDelete: () => void }) {
   const [open, setOpen] = useState(false)
-  const [at, setAt] = useState({ top: 0, left: 0, width: 0 })
+  const [at, setAt] = useState<{ top: number; left?: number; right?: number; width?: number }>({ top: 0 })
   const button = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   const count = canEdit ? 3 : 1
@@ -36,6 +40,12 @@ export function ListMenu({ canEdit, onAdd, onRename, onDelete }: { canEdit: bool
   const close = (restoreFocus: boolean) => { setOpen(false); if (restoreFocus) button.current?.focus() }
   const show = () => {
     const r = button.current!.getBoundingClientRect()
+    if (count === 1) {
+      // Alone, the card is as wide as the word (and its padding): only its right edge is placed, under the dots' right edge.
+      setAt({ top: r.bottom + 8, right: Math.max(MARGIN, window.innerWidth - r.right) })
+      setOpen(true)
+      return
+    }
     const width = Math.min(count * ITEM_W + (count - 1) * GAP + PAD * 2 + 2, window.innerWidth - MARGIN * 2)
     // its right edge under the dots' right edge, moved sideways only as far as it takes to stay on the screen
     const left = Math.min(Math.max(MARGIN, r.right - width), window.innerWidth - width - MARGIN)
@@ -81,9 +91,9 @@ export function ListMenu({ canEdit, onAdd, onRename, onDelete }: { canEdit: bool
         <EllipsisVertical size={18} strokeWidth={1.75} aria-hidden="true" />
       </button>
       {open && createPortal(
-        <div ref={menu} role="menu" aria-label="List options" aria-orientation="horizontal" onKeyDown={onKey} style={{ top: at.top, left: at.left, width: at.width }}
-          className="fixed z-40 flex animate-rise gap-1 overflow-hidden rounded-card border border-line bg-card p-1.5 shadow-float">
-          <Item label="Add task" onChoose={choose(onAdd)} />
+        <div ref={menu} role="menu" aria-label="List options" aria-orientation="horizontal" onKeyDown={onKey} style={at}
+          className={cn('fixed z-40 flex animate-rise gap-1 overflow-hidden rounded-card border border-line bg-card p-1.5 shadow-float', count === 1 && 'w-max max-w-[calc(100vw-1rem)]')}>
+          <Item label="Add task" onChoose={choose(onAdd)} alone={count === 1} />
           {canEdit && <Item icon={Pencil} label="Rename" onChoose={choose(onRename)} />}
           {canEdit && <Item icon={Trash2} label="Delete" onChoose={choose(onDelete)} danger />}
         </div>,
