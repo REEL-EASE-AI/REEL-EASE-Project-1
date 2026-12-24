@@ -240,22 +240,51 @@ describe('the Progress page', () => {
     await screen.findByRole('heading', { name: 'Task in the last' }, { timeout: 4000 })
     await screen.findByLabelText(/^Today: 3 added, 1 completed, 1 deleted$/, {}, { timeout: 4000 }) // two tasks, and the one deleted counts as added too
     const today = groups().at(-1)!
-    await user.click(today.querySelector('span.rounded-md')!) // a tap on a bar focuses its day: the numbers open above the bars
+    await user.click(today.querySelector('span.pointer-events-auto')!) // a tap on a point focuses its day: the numbers open above the lines
     expect(today).toHaveFocus()
     expect(within(today).getByText('3')).toBeInTheDocument()
     expect(within(today).getByText(/^added$/)).toBeInTheDocument()
     expect(within(today).getByText(/^deleted$/)).toBeInTheDocument()
   })
 
-  it('answers only to the bars: the empty space around them takes no pointer, and a bar does', async () => {
+  it('answers only to the points on the lines: the empty space around them takes no pointer, and a point does', async () => {
     await open(async (data, list) => { await data.createTask({ list_id: list, text: 'Rake' }) })
     const today = groups().at(-1)!
-    expect(today).toHaveClass('pointer-events-none') // the column is not a target: empty space above or beside the bars does nothing
-    const bars = [...today.querySelectorAll('span.rounded-md')]
-    expect(bars).toHaveLength(3) // Added, Completed, Deleted
-    for (const bar of bars) expect(bar).toHaveClass('pointer-events-auto') // each bar is
-    expect(today.querySelector('[aria-hidden="true"]')).toHaveClass('pointer-events-none') // and the highlight and its numbers never catch it
+    expect(today).toHaveClass('pointer-events-none') // the column is not a target: empty space above or beside the lines does nothing
+    const points = [...today.querySelectorAll('span.pointer-events-auto')]
+    expect(points).toHaveLength(3) // Added, Completed, Deleted
+    for (const point of points) expect(point).toHaveClass('pointer-events-auto') // each point is
+    expect(today.querySelector('[aria-hidden="true"]')).toHaveClass('pointer-events-none') // and the line down from it, with its numbers, never catches it
     expect(today.tabIndex).toBe(0) // the keyboard still reaches each day
+    expect(document.querySelector('svg.pointer-events-none')).not.toBeNull() // and the drawing of the lines itself takes no pointer either
+  })
+
+  it('draws a line with a soft fill under it for Added, Completed and Deleted, with no grid, and a point on each line for each day', async () => {
+    await open(async (data, list) => { await data.createTask({ list_id: list, text: 'Rake' }) })
+    const card = screen.getByRole('region', { name: 'Tasks over time' })
+    const svg = card.querySelector('svg')!
+    const lines = [...svg.querySelectorAll('path[fill="none"]')]
+    expect(lines.map((p) => p.getAttribute('stroke'))).toEqual(['#8fb2f5', '#5b57f5', '#ee8a8f']) // the colours of the legend, in its order
+    expect(svg.querySelectorAll('path[fill^="url(#"]')).toHaveLength(3) // each with a soft fill under it
+    expect(svg.querySelectorAll('linearGradient')).toHaveLength(3)
+    for (const l of lines) expect(l.getAttribute('d')!.split('L')).toHaveLength(7) // a point for each of the 7 days
+    // today is the last point: one task added, so Added is above the bottom of the chart (a quarter up the 0 to 4 scale), and the others are on the bottom
+    const last = (p: Element) => Number(p.getAttribute('d')!.split('L').at(-1)!.split(' ')[1])
+    expect(last(lines[0]!)).toBe(75)
+    expect(last(lines[1]!)).toBe(100)
+    expect(last(lines[2]!)).toBe(100)
+    expect(card.querySelectorAll('.border-dashed')).toHaveLength(0) // no grid lines
+    expect(card.querySelectorAll('svg')).toHaveLength(1)
+  })
+
+  it('has a line with as many points as the period has groups, whichever period is chosen', async () => {
+    const { user } = await open()
+    const points = () => document.querySelector('svg path[fill="none"]')!.getAttribute('d')!.split('L').length
+    expect(points()).toBe(7)
+    await user.click(screen.getByRole('radio', { name: 'Last 14 days' }))
+    expect(points()).toBe(14)
+    await user.click(screen.getByRole('radio', { name: 'Last month' }))
+    expect(points()).toBe(6)
   })
 
   it('shows a deleted task that was done too: it stays in Added and Completed, and is in Deleted', async () => {

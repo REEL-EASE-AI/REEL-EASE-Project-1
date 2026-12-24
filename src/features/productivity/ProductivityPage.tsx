@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { useAuth } from '../../app/AuthProvider'
 import { useStore } from '../../app/DataProvider'
 import { PageHeader } from '../../components/ui/PageHeader'
@@ -9,7 +9,7 @@ import { buildSeries, RANGES, type Range } from './series'
 
 /** In the order they are drawn, and listed. */
 const SERIES = [
-  { id: 'added', name: 'Added', color: '#b3c4e6' },
+  { id: 'added', name: 'Added', color: '#8fb2f5' },
   { id: 'completed', name: 'Completed', color: '#5b57f5' },
   { id: 'deleted', name: 'Deleted', color: '#ee8a8f' },
 ] as const
@@ -54,7 +54,13 @@ export function ProductivityPage() {
   const { step, top } = scale(Math.max(0, ...series.flatMap((s) => [s.added, s.completed, s.deleted])))
   const rate = m.total ? Math.round((m.done / m.total) * 100) : 0
   const pct = (n: number) => `${(n / top) * 100}%`
-  const dense = series.length > 8 // 14 days: the bars sit closer so each stays wide enough to see
+  const gradient = useId().replace(/:/g, '')
+  // Each series is one line across the days, with a soft fill under it. A day sits in the middle of its column, under its letter.
+  const n = series.length
+  const at = (i: number) => ((i + 0.5) / n) * 100
+  const level = (v: number) => 100 - (v / top) * 100
+  const line = (id: (typeof SERIES)[number]['id']) => series.map((d, i) => `${i ? 'L' : 'M'}${at(i).toFixed(2)} ${level(d[id]).toFixed(2)}`).join(' ')
+  const area = (id: (typeof SERIES)[number]['id']) => `${line(id)} L${at(n - 1).toFixed(2)} 100 L${at(0).toFixed(2)} 100 Z`
 
   return (
     <>
@@ -96,13 +102,13 @@ export function ProductivityPage() {
         <ul className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-ink2">
           {SERIES.map((s) => (
             <li key={s.id} className="flex items-center gap-2">
-              <span className="h-3 w-3 rounded-[4px]" style={{ background: s.color }} aria-hidden="true" />
+              <span className="h-2.5 w-2.5 rounded-full" style={{ background: s.color }} aria-hidden="true" />
               {s.name}
             </li>
           ))}
         </ul>
 
-        {/* A little room above the bars for the tooltip, which opens over the card's own heading when the bar is tall. */}
+        {/* A little room above the lines for the tooltip, which opens over the card's own heading when a point is high. */}
         <div className="mt-1 flex gap-2 pt-5">
           <div className="relative w-5 shrink-0" style={{ height: PLOT_H }} aria-hidden="true">
             {Array.from({ length: TICKS + 1 }, (_, i) => (
@@ -114,11 +120,21 @@ export function ProductivityPage() {
 
           <div className="min-w-0 flex-1">
             <div className="relative" style={{ height: PLOT_H }}>
-              {Array.from({ length: TICKS + 1 }, (_, i) => (
-                <div key={i} aria-hidden="true"
-                  className={i === 0 ? 'absolute inset-x-0 border-t border-ink/20' : 'absolute inset-x-0 border-t border-dashed border-ink/10'}
-                  style={{ bottom: `${(i / TICKS) * 100}%` }} />
-              ))}
+              {/* The lines and the soft fill under them: no grid, only the figures at the left. */}
+              <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full overflow-visible">
+                <defs>
+                  {SERIES.map((x) => (
+                    <linearGradient key={x.id} id={`${gradient}-${x.id}`} x1="0" x2="0" y1="0" y2="1">
+                      <stop offset="0" stopColor={x.color} stopOpacity="0.3" />
+                      <stop offset="1" stopColor={x.color} stopOpacity="0" />
+                    </linearGradient>
+                  ))}
+                </defs>
+                {SERIES.map((x) => <path key={`${x.id}-area`} d={area(x.id)} fill={`url(#${gradient}-${x.id})`} />)}
+                {SERIES.map((x) => (
+                  <path key={x.id} d={line(x.id)} fill="none" stroke={x.color} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+                ))}
+              </svg>
 
               <ul className="absolute inset-0 flex" aria-label={`Added, completed and deleted tasks, for the ${period}`}>
                 {series.map((s, i) => {
@@ -127,24 +143,26 @@ export function ProductivityPage() {
                   const side = i < series.length / 3 ? 'left-0' : i >= (series.length * 2) / 3 ? 'right-0' : 'left-1/2 -translate-x-1/2'
                   return (
                     <li key={s.key} tabIndex={0} aria-label={`${s.long}: ${s.added} added, ${s.completed} completed, ${s.deleted} deleted`}
-                      className={cn('group pointer-events-none relative flex h-full min-w-0 flex-1 items-end justify-center rounded-xl outline-none', dense ? 'gap-px px-px' : 'gap-[2px] px-0.5 sm:gap-1')}>
-                      {/* Pointing at a bar, tapping it, or the keyboard highlights the column and shows the numbers above it. Only the bars take the
-                          pointer (the column itself does not), so the empty space around them does nothing. */}
+                      className="group pointer-events-none relative h-full min-w-0 flex-1 rounded-xl outline-none">
+                      {/* Pointing at a point on a line, tapping it, or the keyboard draws a line down from the highest point of that day, with a dot on each
+                          line, and shows the numbers above it. Only the points take the pointer (the column itself does not), so the empty space does nothing. */}
                       <span aria-hidden="true"
-                        className="pointer-events-none absolute inset-x-0 bottom-[-6px] z-0 rounded-xl bg-ink/[0.05] opacity-0 transition-opacity group-hover:opacity-100 group-focus:opacity-100"
-                        style={{ height: `max(36px, calc(${pct(tallest)} + 12px))` }}>
-                        <span className={cn('absolute bottom-full z-20 mb-2 flex flex-col gap-1.5 whitespace-nowrap rounded-xl bg-[#1f2937] px-3 py-2 text-[13px] leading-none text-white shadow-lg', side)}>
-                          <span className="font-medium">{s.long}</span>
+                        className="pointer-events-none absolute bottom-0 left-1/2 z-0 w-px -translate-x-1/2 bg-ink/35 opacity-0 transition-opacity group-hover:opacity-100 group-focus:opacity-100"
+                        style={{ height: pct(tallest) }}>
+                        <span className={cn('absolute bottom-full z-20 mb-3 flex flex-col gap-2 whitespace-nowrap rounded-2xl bg-raised px-4 py-3 text-[13px] leading-none text-ink shadow-small', side)}>
+                          <span className="text-ink2">{s.long}</span>
                           {SERIES.map((x) => (
                             <span key={x.id} className="flex items-center gap-2">
-                              <span className="h-3 w-3 rounded-[4px]" style={{ background: x.color }} />
-                              <span className="tnum">{s[x.id]}</span> {x.name.toLowerCase()}
+                              <span className="h-2.5 w-2.5 rounded-full" style={{ background: x.color }} />
+                              <span className="tnum text-[16px] font-medium">{s[x.id]}</span> {x.name.toLowerCase()}
                             </span>
                           ))}
                         </span>
                       </span>
                       {SERIES.map((x) => (
-                        <span key={x.id} className="pointer-events-auto relative z-10 w-full max-w-6 rounded-md" style={{ height: pct(s[x.id]), minHeight: s[x.id] ? 3 : 0, background: x.color }} />
+                        <span key={x.id} className="pointer-events-auto absolute left-1/2 z-10 grid h-6 w-6 -translate-x-1/2 translate-y-1/2 place-items-center rounded-full" style={{ bottom: pct(s[x.id]) }}>
+                          <span className="h-3 w-3 rounded-full opacity-0 ring-[3px] ring-card transition-opacity group-hover:opacity-100 group-focus:opacity-100" style={{ background: x.color }} />
+                        </span>
                       ))}
                     </li>
                   )
