@@ -261,4 +261,14 @@ describe('the header of the public pages on the narrowest screens', () => {
     expect(screen.getByRole('link', { name: 'Create account' })).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: 'Account' })).toHaveClass('whitespace-nowrap', 'gap-2', 'min-[360px]:gap-4')
   })
+  it('is the same flat glass as the phone top bar in the app: full width, held to the top, with no solid page colour or border of its own', async () => {
+    screenIs(false)
+    render(<MemoryRouter><AuthProvider><SiteHeader /></AuthProvider></MemoryRouter>)
+    await screen.findByRole('link', { name: 'Create account' })
+    const header = screen.getByRole('banner')
+    expect(header).toHaveClass('sticky', 'top-0')
+    expect(header).not.toHaveClass('bg-page/90', 'border-b', 'backdrop-blur-md')
+    expect(header.firstElementChild).toHaveClass('glass', 'glass-flat') // the glass is the bar itself
+    expect(header.firstElementChild).toContainElement(screen.getByRole('link', { name: 'Taskflo home' }))
+  })
 })

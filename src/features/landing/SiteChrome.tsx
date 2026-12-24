@@ -1,16 +1,21 @@
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../app/AuthProvider'
 import { AccountMenu } from '../../components/layout/AccountMenu'
+import { LiquidGlass } from '../../components/ui/LiquidGlass'
 import { Logo } from '../../components/ui/Logo'
 import { ThemeToggle } from '../../components/ui/ThemeToggle'
 import { MobileMenu, SiteNav } from './Nav'
 import { OUTLINE } from './styles'
 
-/** The bar along the top of the public pages (the home page and the blog): the logo, the menus, and Log in or the account. */
+/**
+ * The bar along the top of the public pages (the home page and the blog): the logo, the menus, and Log in or the account.
+ * It is the same flat glass as the phone's top bar in the app (full width, held to the top, not floating), so the page bends and blurs behind it as it scrolls.
+ */
 export function SiteHeader() {
   const { user } = useAuth()
   return (
-    <header className="sticky top-0 z-50 border-b border-ink/[0.09] bg-page/90 backdrop-blur-md">
+    <header className="sticky top-0 z-50">
+      <LiquidGlass className="glass-flat">
       <div className="mx-auto flex h-12 max-w-[1200px] items-center justify-between px-4 min-[380px]:px-5 sm:px-8">
         <Link to="/" aria-label="Taskflo home"><Logo /></Link>
         <SiteNav />
@@ -31,6 +36,7 @@ export function SiteHeader() {
         </nav>
         <MobileMenu />
       </div>
+      </LiquidGlass>
     </header>
   )
 }
