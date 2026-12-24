@@ -42,16 +42,19 @@ describe('signing in with an outside account', () => {
 })
 
 describe('account page for someone who signs in through a provider', () => {
-  it('shows the provider instead of a password to change', async () => {
+  it('has nothing about a password and no Log out: the card is the delete row alone', async () => {
     vi.resetModules()
     vi.doMock('../../src/app/AuthProvider', () => ({
       useAuth: () => ({ user: { id: 'u1', email: 'sam@example.com', provider: 'google' }, mode: 'supabase', logout: async () => {}, deleteAccount: async () => {}, changePassword: async () => {} }),
     }))
     const { AccountCard } = await import('../../src/features/settings/AccountCard')
     render(<MemoryRouter><AccountCard /></MemoryRouter>)
-    expect(screen.getByText('You sign in with Google, so there is no password here to change.')).toBeInTheDocument()
+    expect(screen.queryByText(/no password here to change/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Password')).not.toBeInTheDocument()
     expect(screen.queryByText('Account type')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Change' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Log out' })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('listitem').map((li) => li.querySelector('p')?.textContent)).toEqual(['Delete account'])
     vi.doUnmock('../../src/app/AuthProvider')
   })
 

@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { cn } from '../../lib/cn'
+import { useVisibleArea } from '../../hooks/useVisibleArea'
 import { Button } from './Button'
 
 export function Dialog({ title, children, onClose, footer, wide, closeButton }: {
@@ -25,11 +26,12 @@ export function Dialog({ title, children, onClose, footer, wide, closeButton }: 
       prev?.focus()
     }
   }, [onClose])
+  const area = useVisibleArea()
   return (
     // The page behind a card shows through a see-through wash (dark blue in the light theme, black in the dark one), with no blur.
-    <div className="fixed inset-0 z-50 grid place-items-end bg-scrim p-0 sm:place-items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-50 grid place-items-end bg-scrim p-0 sm:place-items-center sm:p-4" style={area} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={ref} role="dialog" aria-modal="true" aria-label={title}
-        className={cn('flex max-h-[90dvh] w-full animate-rise flex-col rounded-t-panel bg-card p-6 shadow-float sm:max-h-[calc(100dvh-2rem)] sm:rounded-panel', wide ? 'max-w-2xl' : 'max-w-md')}>
+        className={cn('dialog-card flex w-full animate-rise flex-col rounded-t-panel bg-card p-6 shadow-float sm:rounded-panel', wide ? 'max-w-2xl' : 'max-w-md')}>
         {closeButton ? (
           <div className="flex shrink-0 items-start justify-between gap-3">
             <h2 className="text-[18px] leading-6">{title}</h2>

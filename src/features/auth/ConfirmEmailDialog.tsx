@@ -2,6 +2,7 @@ import { ArrowRight, LoaderCircle, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useAuth } from '../../app/AuthProvider'
 import { CodeInput, type CodeState } from '../../components/ui/CodeInput'
+import { useVisibleArea } from '../../hooks/useVisibleArea'
 import { cn } from '../../lib/cn'
 import { peekDemoCode } from '../../services/demoService'
 import { CODE_LENGTH, ServiceError } from '../../services/types'
@@ -151,12 +152,13 @@ export function ConfirmEmailDialog({ email, onClose, onDone }: { email: string; 
   }
 
   const proceed = () => { onDone(); holdRedirect(false) }
+  const area = useVisibleArea()
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-end bg-scrim sm:place-items-center sm:p-4"
+    <div className="fixed inset-0 z-50 grid place-items-end bg-scrim sm:place-items-center sm:p-4" style={area}
       onMouseDown={(e) => e.target === e.currentTarget && phase === 'typing' && onClose()}>
       <div role="dialog" aria-modal="true" aria-labelledby={titleId}
-        className="relative w-full max-w-[400px] animate-rise rounded-t-panel bg-card px-6 pb-6 pt-7 text-center shadow-float sm:rounded-panel">
+        className="dialog-card rail-scroll relative w-full max-w-[400px] animate-rise overflow-y-auto rounded-t-panel bg-card px-6 pb-6 pt-7 text-center shadow-float sm:rounded-panel">
         {phase === 'typing' && (
           <button type="button" onClick={onClose} aria-label="Close"
             className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full text-ink3 transition-colors duration-150 ease-calm hover:bg-raised hover:text-ink">

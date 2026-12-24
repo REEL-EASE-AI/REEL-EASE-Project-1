@@ -66,13 +66,20 @@ async function open({ as, setup }: { as?: 'sam'; setup?: () => Promise<void> } =
 }
 const stored = async (id: string) => (await backend.data(id).load()).settings
 const card = (name: string) => within(screen.getByRole('region', { name }))
+/** The button that shows the country code now chosen, and opens the list of codes. */
+const codeButton = (dialog: HTMLElement) => within(dialog).getByRole('button', { name: /^Country code/ })
+/** Opens the list of codes and picks one. The list is drawn over the page, outside the dialog. */
+async function pickCode(user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement, dial: string) {
+  await user.click(codeButton(dialog))
+  await user.click(await screen.findByRole('option', { name: `+${dial}` }))
+}
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 describe('the page', () => {
-  it('is the profile header, one way in to ORA, and two cards: Account settings and Notifications', async () => {
+  it('is the profile header, one way in to ORA, then Notifications, and the account card last', async () => {
     await open()
-    expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual(['Personal information', 'Taskflo AI (ORA)', 'Account settings', 'Notifications'])
+    expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual(['Personal information', 'Taskflo AI (ORA)', 'Notifications', 'Account'])
     expect(card('Taskflo AI (ORA)').getByRole('link', { name: /ORA settings/ })).toHaveAttribute('href', '/app/settings/ora/voice')
   })
 
@@ -118,9 +125,9 @@ describe('Personal information', () => {
     await user.clear(name)
     await user.type(name, 'Sandra Moyo')
     await user.type(within(dialog).getByLabelText('Username'), 'Sandra_M')
-    await user.selectOptions(within(dialog).getByLabelText('Country code'), 'NG')
+    await pickCode(user, dialog, '234')
     await user.type(within(dialog).getByLabelText('Phone number'), '0813 245 2315')
-    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
     expect(await screen.findByRole('heading', { name: 'Sandra Moyo' })).toBeInTheDocument()
     const first = await stored(me.id)
     expect(first).toMatchObject({ display_name: 'Sandra Moyo', username: 'sandra_m' }) // capitals lowered
@@ -146,9 +153,9 @@ describe('Personal information', () => {
     const addNumber = async () => {
       await user.click(screen.getByRole('button', { name: 'Edit profile' }))
       const dialog = screen.getByRole('dialog', { name: 'Edit profile' })
-      await user.selectOptions(within(dialog).getByLabelText('Country code'), 'GB')
+      await pickCode(user, dialog, '44')
       await user.type(within(dialog).getByLabelText('Phone number'), '07700 900123')
-      await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
+      await user.click(within(dialog).getByRole('button', { name: 'Save' }))
       return screen.findByRole('dialog', { name: 'Confirm your phone number' })
     }
     let confirm = await addNumber()
@@ -179,13 +186,65 @@ describe('Personal information', () => {
     await screen.findByText('+234 8035550123')
     await user.click(screen.getByRole('button', { name: 'Edit profile' }))
     const dialog = screen.getByRole('dialog', { name: 'Edit profile' })
-    expect(within(dialog).getByLabelText('Country code')).toHaveValue('NG')
+    expect(codeButton(dialog)).toHaveTextContent('+234')
     expect(within(dialog).getByLabelText('Phone number')).toHaveValue('8035550123')
     const box = within(dialog).getByLabelText('Phone number')
     await user.clear(box)
     await user.type(box, '+44 7700 900123')
-    expect(within(dialog).getByLabelText('Country code')).toHaveValue('GB')
+    expect(codeButton(dialog)).toHaveTextContent('+44')
     expect(box).toHaveValue('7700 900123') // the code has gone into the list, the rest stays as typed
+  })
+
+  it('lists country codes only, each once and from the lowest up, with no country names', async () => {
+    const user = userEvent.setup()
+    await open()
+    await user.click(screen.getByRole('button', { name: 'Edit profile' }))
+    const dialog = screen.getByRole('dialog', { name: 'Edit profile' })
+    expect(codeButton(dialog)).toHaveTextContent(/^\+\d+$/) // closed, it is just the code
+    expect(within(dialog).queryByRole('combobox')).not.toBeInTheDocument() // not the browser's own list
+    await user.click(codeButton(dialog))
+    const options = within(await screen.findByRole('listbox', { name: 'Country code' })).getAllByRole('option')
+    const codes = options.map((o) => o.textContent!)
+    for (const c of codes) expect(c).toMatch(/^\+\d{1,4}$/)
+    expect(new Set(codes).size).toBe(codes.length) // +1 is one row, not two
+    expect(codes.map((c) => Number(c.slice(1)))).toEqual([...codes.map((c) => Number(c.slice(1)))].sort((a, b) => a - b))
+    expect(codes).toContain('+234')
+    expect(screen.queryByText(/Nigeria|United States|Singapore/)).not.toBeInTheDocument()
+    expect(options.filter((o) => o.getAttribute('aria-selected') === 'true').map((o) => o.textContent)).toEqual([codeButton(dialog).textContent]) // the chosen code is marked
+  })
+
+  it('picks a code with the keyboard: digits go to the code that starts with them, Enter picks, and Escape closes only the list', async () => {
+    const user = userEvent.setup()
+    await open()
+    await user.click(screen.getByRole('button', { name: 'Edit profile' }))
+    const dialog = screen.getByRole('dialog', { name: 'Edit profile' })
+    codeButton(dialog).focus()
+    await user.keyboard('{ArrowDown}')
+    const list = await screen.findByRole('listbox', { name: 'Country code' })
+    expect(list).toHaveFocus()
+    await user.keyboard('234')
+    expect(list.querySelector('[data-active="true"]')).toHaveTextContent('+234')
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Edit profile' })).toBeInTheDocument() // the dialog stays
+    expect(codeButton(dialog)).toHaveFocus()
+    await user.keyboard('{ArrowDown}')
+    await user.keyboard('234{Enter}')
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    expect(codeButton(dialog)).toHaveTextContent('+234')
+  })
+
+  it('closes the list of codes when something else is pressed, with the code unchanged', async () => {
+    const user = userEvent.setup()
+    await open()
+    await user.click(screen.getByRole('button', { name: 'Edit profile' }))
+    const dialog = screen.getByRole('dialog', { name: 'Edit profile' })
+    const before = codeButton(dialog).textContent
+    await user.click(codeButton(dialog))
+    expect(await screen.findByRole('listbox')).toBeInTheDocument()
+    await user.click(within(dialog).getByLabelText('Full name'))
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    expect(codeButton(dialog)).toHaveTextContent(before!)
   })
 
   it('does not ask for a code when the number is not changed, including an old one saved with no country code', async () => {
@@ -200,7 +259,7 @@ describe('Personal information', () => {
     const name = within(dialog).getByLabelText('Full name')
     await user.clear(name)
     await user.type(name, 'Sandra Moyo')
-    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
     expect(await screen.findByRole('heading', { name: 'Sandra Moyo' })).toBeInTheDocument()
     expect(screen.queryByRole('dialog', { name: 'Confirm your phone number' })).not.toBeInTheDocument()
     expect((await stored(me.id)).phone).toBe('08132452315') // untouched
@@ -213,7 +272,7 @@ describe('Personal information', () => {
     const dialog = screen.getByRole('dialog', { name: 'Edit profile' })
     await user.type(within(dialog).getByLabelText('Username'), 'no spaces')
     await user.type(within(dialog).getByLabelText('Phone number'), 'call me')
-    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
     expect(await within(dialog).findByText('Use only letters, numbers and underscores')).toBeInTheDocument()
     expect(within(dialog).getByText('Use only digits, spaces and - ( ) .')).toBeInTheDocument()
     expect(screen.queryByRole('dialog', { name: 'Confirm your phone number' })).not.toBeInTheDocument()
@@ -234,7 +293,7 @@ describe('Personal information', () => {
     await user.click(screen.getByRole('button', { name: 'Edit profile' }))
     const dialog = screen.getByRole('dialog', { name: 'Edit profile' })
     await user.type(within(dialog).getByLabelText('Username'), 'Taken')
-    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
     expect(await within(dialog).findByText('That username is taken')).toBeInTheDocument()
     expect((await stored(me.id)).username).toBeUndefined()
   })
@@ -250,7 +309,7 @@ describe('Personal information', () => {
     const dialog = screen.getByRole('dialog', { name: 'Edit profile' })
     await user.clear(within(dialog).getByLabelText('Username'))
     await user.clear(within(dialog).getByLabelText('Phone number'))
-    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
     await waitFor(async () => expect(await stored(me.id)).toMatchObject({ username: null, phone: null })) // taking a number away needs no code
     expect(screen.queryByText('sandra')).not.toBeInTheDocument()
     expect(screen.queryByRole('dialog', { name: 'Confirm your phone number' })).not.toBeInTheDocument()
@@ -334,11 +393,11 @@ describe('Personal information', () => {
   })
 })
 
-describe('Account settings', () => {
+describe('The account card, last on the page', () => {
   it('rejects a wrong current password, then changes it so only the new one signs in', async () => {
     const user = userEvent.setup()
     await open()
-    await user.click(card('Account settings').getByRole('button', { name: 'Change' }))
+    await user.click(card('Account').getByRole('button', { name: 'Change' }))
     await user.type(screen.getByLabelText('Current password'), 'not-my-password')
     await user.type(screen.getByLabelText('New password'), 'short')
     await user.type(screen.getByLabelText('Repeat new password'), 'different')
@@ -373,7 +432,7 @@ describe('Account settings', () => {
     expect(box).toHaveAttribute('maxlength', '160')
     expect(box).toHaveValue('')
     await user.type(box, '  Product designer in Lagos.{Enter}{Enter}   Tea first, then tasks.  ')
-    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit profile' })).not.toBeInTheDocument())
     const text = 'Product designer in Lagos. Tea first, then tasks.'
     expect((await stored(me.id)).bio).toBe(text) // one paragraph, no stray spaces or line breaks
@@ -390,7 +449,7 @@ describe('Account settings', () => {
     const me = await open()
     await user.click(screen.getByRole('button', { name: 'Edit profile' }))
     await user.type(within(screen.getByRole('dialog', { name: 'Edit profile' })).getByLabelText('Bio'), 'Here to get things done')
-    await user.click(within(screen.getByRole('dialog', { name: 'Edit profile' })).getByRole('button', { name: 'Save changes' }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Edit profile' })).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit profile' })).not.toBeInTheDocument())
     expect(screen.getByText('Here to get things done')).toBeInTheDocument()
 
@@ -398,7 +457,7 @@ describe('Account settings', () => {
     const box = within(screen.getByRole('dialog', { name: 'Edit profile' })).getByLabelText('Bio')
     expect(box).toHaveValue('Here to get things done')
     await user.clear(box)
-    await user.click(within(screen.getByRole('dialog', { name: 'Edit profile' })).getByRole('button', { name: 'Save changes' }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Edit profile' })).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit profile' })).not.toBeInTheDocument())
     expect(screen.queryByText('Here to get things done')).not.toBeInTheDocument()
     expect((await stored(me.id)).bio).toBeNull() // an empty bio is none, not an empty string
@@ -421,27 +480,26 @@ describe('Account settings', () => {
 
   it('has the Delete beside Delete account as red words, with no box round them', async () => {
     await open()
-    const del = card('Account settings').getByRole('button', { name: 'Delete' })
+    const del = card('Account').getByRole('button', { name: 'Delete' })
     expect(del).toHaveClass('text-danger')
     expect(del.className).not.toMatch(/bg-danger|bg-red|border/) // no filled box
   })
 
-  it('has password, log out and delete account, and no account type; and logs out to the home page', async () => {
-    const user = userEvent.setup()
+  it('has the password row and delete account, with no heading, no Log out and no account type', async () => {
     await open()
-    const account = card('Account settings')
-    expect(account.getAllByRole('listitem').map((li) => li.querySelector('p')?.textContent)).toEqual(['Password', 'Log out', 'Delete account'])
+    const account = card('Account')
+    expect(account.getAllByRole('listitem').map((li) => li.querySelector('p')?.textContent)).toEqual(['Password', 'Delete account'])
     expect(account.getByRole('button', { name: 'Delete' })).toBeInTheDocument()
+    expect(account.queryByRole('heading')).not.toBeInTheDocument()
+    expect(account.queryByRole('button', { name: 'Log out' })).not.toBeInTheDocument() // Log out is in the menu on the avatar
     expect(account.queryByText('Account type')).not.toBeInTheDocument()
-    await user.click(account.getByRole('button', { name: 'Log out' }))
-    expect(await screen.findByText('The home page')).toBeInTheDocument()
-    expect(await backend.auth.getUser()).toBeNull()
+    expect(screen.queryByText('Account settings')).not.toBeInTheDocument()
   })
 
   it('deletes the account only with the right password, then goes to the home page; a missing or wrong password deletes nothing and says so', async () => {
     const user = userEvent.setup()
     await open({ as: 'sam' })
-    const account = card('Account settings')
+    const account = card('Account')
     await user.click(account.getByRole('button', { name: 'Delete' }))
     expect(account.getByText(/permanently deletes your account and everything in it/)).toBeInTheDocument()
     await user.click(account.getByRole('button', { name: 'Delete account' }))
@@ -461,7 +519,7 @@ describe('Account settings', () => {
   it('closes the delete form on Cancel, with nothing deleted and the password forgotten', async () => {
     const user = userEvent.setup()
     await open({ as: 'sam' })
-    const account = card('Account settings')
+    const account = card('Account')
     await user.click(account.getByRole('button', { name: 'Delete' }))
     await user.type(account.getByLabelText('Password'), PASSWORD)
     await user.click(account.getByRole('button', { name: 'Cancel' }))

@@ -68,6 +68,9 @@
   .label { @apply text-[13px] leading-5 text-ink2; }
   /* The height of the screen as it is now: on a phone the browser's own bars come and go, and 100vh counts the space they take as screen. */
   .min-h-app { min-height: 100vh; min-height: 100dvh; }
+  /* A card over the page never grows taller than what can be seen. The overlay sets --view-h to the visible height (the keyboard on a phone takes some of it); 90vh is for a browser that does not run the script, and for one that does not know dvh. */
+  .dialog-card { max-height: 90vh; max-height: calc(var(--view-h, 100dvh) * 0.9); }
+  @media (min-width: 640px) { .dialog-card { max-height: calc(100vh - 2rem); max-height: calc(var(--view-h, 100dvh) - 2rem); } }
   .no-scrollbar { scrollbar-width: none; }
   .no-scrollbar::-webkit-scrollbar { display: none; }
   /* A thin plain scrollbar for the few sideways-scrolling tables. Everything that scrolls up and down has the rail bar below. */

@@ -114,7 +114,7 @@ export const GUIDE: DocumentContent = {
         {
           list: [
             'Settings opens your profile. Edit profile changes your name, username, bio (a short line about you, up to 160 characters, shown under your name) and phone number, Change email changes your email, the camera on your picture changes your profile picture, and the pencil on the banner changes the banner.',
-            'Under Account settings you can change your password, log out, or delete your account. Deleting asks for your password and permanently removes your account and everything in it.',
+            'The last card on the page is for your account. If you sign in with an email and a password it lets you change that password. Delete permanently removes your account and everything in it, and asks for your password first (if you sign in with Google or Discord, the button is the confirmation). To log out, use the menu on your picture.',
             'Your account menu (your picture, top right) has Theme, for light or dark, and Timezone.',
             'Feedback, in the top bar, sends a message to the team.',
           ],

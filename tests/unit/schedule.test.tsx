@@ -134,7 +134,7 @@ describe('opening an event', () => {
     fireEvent.change(starts, { target: { value: starts.value.slice(0, 11) + '15:30' } })
     expect((within(dialog).getByLabelText('Ends') as HTMLInputElement).value).toMatch(/T16:30$/) // the end moves along when it would fall before the start
     await user.type(within(dialog).getByLabelText('Venue'), 'Smile Clinic, Ikeja')
-    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Event details' })).not.toBeInTheDocument())
 
     const row = screen.getByText('Dentist').closest('li')!
@@ -147,7 +147,7 @@ describe('opening an event', () => {
     // and the venue can be taken away again
     await user.click(within(row).getByRole('button', { name: /^Dentist/ }))
     await user.clear(screen.getByLabelText('Venue'))
-    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(screen.getByText('Dentist').closest('li')).not.toHaveTextContent('Smile Clinic'))
     expect((await backend.data(me.id).load()).schedule.find((s) => s.title === 'Dentist')!.venue).toBeNull()
   })
@@ -159,10 +159,10 @@ describe('opening an event', () => {
     const dialog = screen.getByRole('dialog', { name: 'Event details' })
     const ends = within(dialog).getByLabelText('Ends') as HTMLInputElement
     fireEvent.change(ends, { target: { value: ends.value.slice(0, 11) + '09:00' } })
-    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
     expect(within(dialog).getByText('The end time must be after the start')).toBeInTheDocument()
     await user.clear(within(dialog).getByLabelText('Title'))
-    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }))
     expect(within(dialog).getByText('Enter a title')).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('dialog', { name: 'Event details' })).not.toBeInTheDocument()

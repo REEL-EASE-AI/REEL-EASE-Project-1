@@ -171,7 +171,7 @@ export function ProfileHeader() {
       {editing && (
         <form onSubmit={submit} noValidate>
           <Dialog title="Edit profile" onClose={closeEditing}
-            footer={<><Button variant="secondary" onClick={closeEditing}>Cancel</Button><Button type="submit" disabled={save.busy}>Save changes</Button></>}>
+            footer={<><Button variant="secondary" onClick={closeEditing}>Cancel</Button><Button type="submit" disabled={save.busy}>Save</Button></>}>
             <div className="space-y-4">
               <Field label="Full name" data-autofocus value={name} maxLength={NAME_MAX} placeholder={user?.email.split('@')[0]}
                 onChange={(e) => setName(e.target.value)} />

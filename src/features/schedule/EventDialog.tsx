@@ -63,7 +63,7 @@ export function EventDialog({ item, defaultStart, onClose, onSave, onDelete }: {
         footer={<>
           {item && onDelete && <Button variant="danger" className="mr-auto" disabled={act.busy} onClick={() => void remove()}><Trash2 size={14} strokeWidth={1.5} aria-hidden="true" />Delete</Button>}
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
-          <Button type="submit" disabled={act.busy}>{item ? 'Save changes' : 'Add event'}</Button>
+          <Button type="submit" disabled={act.busy}>{item ? 'Save' : 'Add event'}</Button>
         </>}>
         <div className="space-y-3">
           {/* Adding puts the cursor in the title. Opening an event that is there already does not, so a phone's keyboard does not jump up. */}

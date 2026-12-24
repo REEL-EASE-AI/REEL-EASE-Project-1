@@ -6,28 +6,24 @@ import { Field } from '../../components/ui/Field'
 import { Notice } from '../../components/ui/Notice'
 import { useAction } from '../../hooks/useAction'
 import { checkPassword } from '../../lib/validation'
-import { Line, Lines, SettingsCard } from './ui'
+import { Line } from './ui'
 
-const PROVIDER_NAMES: Record<string, string> = { google: 'Google', discord: 'Discord' }
-/** Password, logging out, and deleting the account. */
+/**
+ * The last card on the page: deleting the account. Someone who signs in with an email and a password also has the row to change that password
+ * here; someone who signs in with Google or Discord has no password in Taskflo, so for them this is the delete row alone. (Logging out is in the
+ * menu on the avatar.)
+ */
 export function AccountCard() {
-  const { user, logout } = useAuth()
-  const nav = useNavigate()
-  const out = useAction()
-  const outside = user?.provider && user.provider !== 'email' ? (PROVIDER_NAMES[user.provider] ?? user.provider) : null
+  const { user } = useAuth()
+  const emailSignIn = !user?.provider || user.provider === 'email'
 
   return (
-    <SettingsCard title="Account settings">
-      <Lines>
-        {outside ? <Line label="Password" hint={`You sign in with ${outside}, so there is no password here to change.`} /> : <ChangePassword />}
-
-        <Line label="Log out" note={out.error ?? undefined}>
-          <Button variant="secondary" size="sm" disabled={out.busy} onClick={() => void out.run(async () => { await logout(); nav('/', { replace: true }) })}>Log out</Button>
-        </Line>
-
+    <section aria-label="Account" className="card px-5 py-1 sm:px-6">
+      <ul className="ruled text-[14px]">
+        {emailSignIn && <ChangePassword />}
         <DeleteAccount />
-      </Lines>
-    </SettingsCard>
+      </ul>
+    </section>
   )
 }
 
