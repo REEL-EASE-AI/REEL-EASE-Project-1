@@ -75,8 +75,8 @@ export function ProductivityPage() {
       </dl>
 
       <section aria-label="Tasks over time" className="card mt-6 p-4 sm:p-5">
-        {/* One line on every screen: the heading and the choice of period never wrap (the choice is a little smaller on a phone to fit beside it). */}
-        <div className="flex items-center gap-x-2 sm:gap-x-3">
+        {/* One line on every screen: the heading at the left and the choice of period at the right never wrap (the choice is a little smaller on a phone to fit beside it). */}
+        <div className="flex items-center justify-between gap-x-2 sm:gap-x-3">
           <h2 className="whitespace-nowrap text-[16px] font-semibold leading-6 sm:text-[17px]">Task in the last</h2>
           <div role="radiogroup" aria-label="Period" className="flex shrink-0 rounded-control bg-raised p-0.5">
             {RANGES.map((r) => {

@@ -99,8 +99,8 @@ export const SCREEN_SIZE = 150
 export function LoadingScreen({ label, atOnce, note }: { label?: string; atOnce?: boolean; note?: ReactNode }) {
   return (
     <div className="grid min-h-app place-items-center bg-backdrop">
-      {/* The note hangs under the picture without taking any room, so the picture stays where it is when the note comes and goes. */}
-      <div className="relative">
+      {/* The picture and the note under it (when there is one) are centred together, across and down, on a phone and on a desktop. */}
+      <div className="flex flex-col items-center gap-5">
         <DotLoader size={SCREEN_SIZE} label={label} atOnce={atOnce} />
         {note}
       </div>
@@ -113,7 +113,7 @@ function OfflineNote() {
   const offline = useSyncExternalStore(subscribeConnection, connectionPhase) === 'offline'
   if (!offline) return null
   return (
-    <p role="status" className="absolute left-1/2 top-full mt-5 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap text-[15px] font-medium text-ink2">
+    <p role="status" className="flex items-center gap-2 whitespace-nowrap text-[15px] font-medium text-ink2">
       <CloudOff size={20} strokeWidth={1.75} aria-hidden="true" />You're offline
     </p>
   )

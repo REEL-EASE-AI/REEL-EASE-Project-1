@@ -100,12 +100,16 @@ describe('the loading screen with no connection at all', () => {
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
   })
 
-  it('hangs under the picture without taking any room, so the picture does not move when it comes', () => {
+  it('is under the picture, in the same centred column with it, so the two are centred on the screen together', () => {
     disconnect()
     screens()
     act(() => { stop = watchNetwork(true, { reload }) })
     const note = screen.getByText("You're offline")
-    expect(note.className).toMatch(/\babsolute\b.*\btop-full\b/)
+    expect(note.className).not.toMatch(/\babsolute\b/) // in the flow, not hung from the picture
+    const column = note.parentElement!
+    expect(column.className).toMatch(/\bflex-col\b.*\bitems-center\b/) // the picture and the note, one over the other, each in the middle
+    expect(column.firstElementChild).toHaveAttribute('aria-label', 'Loading')
+    expect(column.parentElement!.className).toMatch(/\bplace-items-center\b/) // and the column in the middle of the screen
     expect(note.querySelector('svg')).not.toBeNull() // the cloud with a line through it
   })
 

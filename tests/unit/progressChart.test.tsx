@@ -182,11 +182,12 @@ describe('the Progress page', () => {
     expect(card.querySelector('[style*="height: 132px"]')).not.toBeNull() // and a short plot
   })
 
-  it('is headed "Task in the last", always, with the choice of period right after it', async () => {
+  it('is headed "Task in the last", always, with the choice of period after it at the other end of the line', async () => {
     const { user } = await open()
     const heading = screen.getByRole('heading', { name: 'Task in the last' })
     expect(heading.nextElementSibling).toBe(screen.getByRole('radiogroup', { name: 'Period' })) // it reads as one line: Task in the last [7D 1M 4M 1Y]
     expect(heading.parentElement!.className).not.toMatch(/flex-wrap/) // and it is one line on every phone: the row never wraps
+    expect(heading.parentElement!.className).toMatch(/justify-between/) // the words at the left edge of the card, the choice at the right
     expect(heading.className).toMatch(/whitespace-nowrap/)
     await user.click(screen.getByRole('radio', { name: 'Last year' }))
     expect(screen.getByRole('heading', { name: 'Task in the last' })).toBe(heading) // the same words whatever the period
