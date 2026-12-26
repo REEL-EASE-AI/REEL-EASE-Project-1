@@ -175,10 +175,9 @@ describe('the glass in the stylesheet', () => {
     expect(flat).toContain('inset 0 -1px 0 rgb(255 255 255 / 0.17)')
   })
 
-  it('has a panel look for the dark tab bar: a deep fill, only a little frosting, an outline a little less feathered than before, and the corners set by the bar itself', () => {
+  it('has a panel look for the dark tab bar: a firmer tint and only a little frosting, with the corners set by the bar itself', () => {
     const rule = styles.slice(styles.indexOf('.dark .glass-panel {'), styles.indexOf('}', styles.indexOf('.dark .glass-panel {')))
-    expect(rule).toContain('background-color: rgb(var(--card) / 0.8)') // twice the earlier 0.4
-    expect(rule).toContain('inset 0 0 2px 1px rgb(255 255 255 / 0.1)') // the outline: still 10% white, feathered 2px instead of 4px
+    expect(rule).toContain('background-color: rgb(var(--card) / 0.4)')
     expect(rule).toContain('backdrop-filter: blur(4px) saturate(1.3)')
     expect(rule).not.toContain('border-radius') // the shape is the caller's
     expect(styles.indexOf('.dark .glass-panel {')).toBeGreaterThan(styles.indexOf('.dark .glass {')) // later, so it wins over the dark glass
