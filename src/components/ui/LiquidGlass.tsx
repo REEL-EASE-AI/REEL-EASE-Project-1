@@ -11,6 +11,8 @@ const bends = typeof navigator !== 'undefined' && /Chrome\/\d/.test(navigator.us
 const BEZEL = 22
 /** The most the picture is moved (px), at the very edge. */
 const PUSH = 14
+/** The same for glass that is meant to be there but not too much (the phone's tab bar in the dark theme). */
+const GENTLE_PUSH = 6
 
 /**
  * The map the filter reads: for every point of the pane, which way and how much to move the picture there. Red is sideways and green is up
@@ -52,12 +54,12 @@ export function lensMap(width: number, height: number, radius: number): string |
 }
 
 /** The filter, made for the size the glass has now. It draws nothing itself: the glass refers to it by its id. */
-function Bend({ id, width, height, map }: { id: string; width: number; height: number; map: string }) {
+function Bend({ id, width, height, map, push }: { id: string; width: number; height: number; map: string; push: number }) {
   return (
     <svg aria-hidden="true" focusable="false" width="0" height="0" className="pointer-events-none absolute">
       <filter id={id} filterUnits="userSpaceOnUse" x="0" y="0" width={width} height={height} colorInterpolationFilters="sRGB">
         <feImage href={map} x="0" y="0" width={width} height={height} preserveAspectRatio="none" result="map" />
-        <feDisplacementMap in="SourceGraphic" in2="map" scale={PUSH * 2} xChannelSelector="R" yChannelSelector="G" />
+        <feDisplacementMap in="SourceGraphic" in2="map" scale={push * 2} xChannelSelector="R" yChannelSelector="G" />
       </filter>
     </svg>
   )
@@ -68,7 +70,7 @@ function Bend({ id, width, height, map }: { id: string; width: number; height: n
  * of a pane too: a thin bright rim, a brighter corner where the light catches it, and a soft shadow under it. Its shape (radius, size,
  * position) is the caller's.
  */
-export function LiquidGlass({ className, style, children }: { className?: string; style?: CSSProperties; children: ReactNode }) {
+export function LiquidGlass({ className, style, gentle, children }: { className?: string; style?: CSSProperties; gentle?: boolean; children: ReactNode }) {
   const id = `glass-${useId().replace(/[^a-zA-Z0-9]/g, '')}`
   const box = useRef<HTMLDivElement>(null)
   const [lens, setLens] = useState<{ width: number; height: number; map: string } | null>(null)
@@ -91,11 +93,12 @@ export function LiquidGlass({ className, style, children }: { className?: string
     return () => ro.disconnect()
   }, [])
 
-  const filter = lens ? `url(#${id}) blur(3px) saturate(1.7)` : undefined
+  const push = gentle ? GENTLE_PUSH : PUSH
+  const filter = lens ? `url(#${id}) blur(${gentle ? 2 : 3}px) saturate(${gentle ? 1.3 : 1.7})` : undefined
   return (
     <div ref={box} className={cn('glass', className)} data-bends={filter ? '' : undefined}
       style={filter ? { ...style, backdropFilter: filter, WebkitBackdropFilter: filter } : style}>
-      {lens && <Bend id={id} {...lens} />}
+      {lens && <Bend id={id} {...lens} push={push} />}
       {children}
     </div>
   )

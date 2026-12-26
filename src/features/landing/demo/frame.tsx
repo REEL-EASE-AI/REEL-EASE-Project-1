@@ -3,6 +3,7 @@ import { useRef, type ReactNode, type RefObject } from 'react'
 import { Logo } from '../../../components/ui/Logo'
 import { LiquidGlass } from '../../../components/ui/LiquidGlass'
 import { cn } from '../../../lib/cn'
+import { useTheme } from '../../../hooks/useTheme'
 import { Pointer, useWidth, type PointerState } from './engine'
 
 /** The size the drawing is made at, and the size it is made at for a narrow screen. It is then scaled to the width it has. */
@@ -71,6 +72,7 @@ function OraFace() {
  */
 export function Shell({ place, list, compact, ora, children }: { place: Place; list?: string; compact: boolean; ora?: boolean; children: ReactNode }) {
   const page = PLACES.find((p) => p.id === place)!
+  const { resolved } = useTheme()
   const bell = (
     <span className="relative grid h-8 w-8 place-items-center rounded-full border border-line bg-card"><Bell size={14} strokeWidth={1.5} />
       <span className="absolute -right-1.5 -top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-danger px-1 text-[9px] font-semibold text-white">5</span>
@@ -115,7 +117,7 @@ export function Shell({ place, list, compact, ora, children }: { place: Place; l
 
       {compact && (
         <div className="absolute inset-x-3 bottom-3 z-20">
-          <LiquidGlass className="grid grid-cols-4 rounded-full px-1">
+          <LiquidGlass gentle={resolved === 'dark'} className="glass-panel grid grid-cols-4 rounded-full px-1 dark:rounded-2xl">
             {PLACES.map((p) => (
               <span key={p.id} className={cn('flex h-[50px] flex-col items-center justify-center gap-1 text-[10px] leading-none', p.id === place ? 'font-semibold text-accent' : 'text-ink2')}>
                 <p.icon size={17} strokeWidth={1.5} />{p.short}

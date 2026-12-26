@@ -63,6 +63,20 @@ describe('LiquidGlass', () => {
     expect(pane).toHaveAttribute('data-bends')
   })
 
+  it('can be made gentler (the dark tab bar): less bend, less blur, less colour boost', async () => {
+    stubCanvas()
+    const { LiquidGlass } = await load(CHROME)
+    const normal = render(<LiquidGlass className="a"><button>Home</button></LiquidGlass>)
+    const normalPane = normal.container.firstElementChild as HTMLElement
+    expect(normalPane.querySelector('feDisplacementMap')!.getAttribute('scale')).toBe('28')
+    expect(normalPane.style.backdropFilter).toContain('blur(3px) saturate(1.7)')
+    normal.unmount()
+    const soft = render(<LiquidGlass className="a" gentle><button>Home</button></LiquidGlass>)
+    const softPane = soft.container.firstElementChild as HTMLElement
+    expect(softPane.querySelector('feDisplacementMap')!.getAttribute('scale')).toBe('12')
+    expect(softPane.style.backdropFilter).toContain('blur(2px) saturate(1.3)')
+  })
+
   it('does not draw the filter on screen or offer it to a screen reader', async () => {
     stubCanvas()
     const { container } = await glassIn(CHROME)
@@ -159,6 +173,14 @@ describe('the glass in the stylesheet', () => {
     expect(dark).toContain('background-image: none')
     const flat = styles.slice(styles.indexOf('.dark .glass-flat {'), styles.indexOf('}', styles.indexOf('.dark .glass-flat {')))
     expect(flat).toContain('inset 0 -1px 0 rgb(255 255 255 / 0.17)')
+  })
+
+  it('has a panel look for the dark tab bar: a firmer tint and only a little frosting, with the corners set by the bar itself', () => {
+    const rule = styles.slice(styles.indexOf('.dark .glass-panel {'), styles.indexOf('}', styles.indexOf('.dark .glass-panel {')))
+    expect(rule).toContain('background-color: rgb(var(--card) / 0.4)')
+    expect(rule).toContain('backdrop-filter: blur(4px) saturate(1.3)')
+    expect(rule).not.toContain('border-radius') // the shape is the caller's
+    expect(styles.indexOf('.dark .glass-panel {')).toBeGreaterThan(styles.indexOf('.dark .glass {')) // later, so it wins over the dark glass
   })
 
   it('lets the page colour go on a phone in the dark theme, so the night picture behind the pages shows (the colour under it is the same dark)', () => {

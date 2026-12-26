@@ -15,6 +15,7 @@ import { ThemeToggle } from '../ui/ThemeToggle'
 import { usePushSync } from '../../features/reminders/usePushSync'
 import { useReminderNotifier } from '../../features/reminders/useReminderNotifier'
 import { useScrolling } from '../../hooks/useScrolling'
+import { useTheme } from '../../hooks/useTheme'
 
 const NAV = [
   { to: '/app', label: 'Dashboard', short: 'Home', icon: LayoutGrid, end: true },
@@ -30,6 +31,7 @@ const row = (active: boolean) => cn(
 
 function Body() {
   const { loading, loadError, reload, settings } = useStore()
+  const { resolved } = useTheme()
   const zone = normalisePreferences(settings.preferences).timeZone // pages start afresh when the time zone changes, so none is left on the old one
   const isDashboard = !!useMatch({ path: '/app', end: true })
   useLoadingHold(loading && !loadError) // the one loading screen stays up while the data comes in
@@ -118,9 +120,9 @@ function Body() {
         </div>
       </div>
 
-      {/* Mobile tab bar: a pane of glass floating above the page (the page behind it shows through and bends at its edges). The space round it takes no touches. */}
+      {/* Mobile tab bar: a pane of glass floating above the page (the page behind it shows through and bends at its edges). In the dark theme it is a panel with softly rounded corners and less glass instead of a pill. The space round it takes no touches. */}
       <nav aria-label="Main" data-away={scrolling || undefined} className={cn('pointer-events-none fixed inset-x-0 bottom-0 z-30 px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] transition-transform duration-200 ease-calm motion-reduce:transition-none lg:hidden', scrolling && 'translate-y-full')}>
-        <LiquidGlass className="pointer-events-auto grid grid-cols-4 rounded-full px-1">
+        <LiquidGlass gentle={resolved === 'dark'} className="glass-panel pointer-events-auto grid grid-cols-4 rounded-full px-1 dark:rounded-2xl">
           {NAV.map((n) => (
             <NavLink key={n.to} to={n.to} end={n.end}
               className={({ isActive }) => cn('flex h-14 flex-col items-center justify-center gap-1 text-[11px] leading-none transition-colors duration-150 ease-calm short:h-10 short:flex-row short:gap-2', isActive ? 'font-semibold text-accent' : 'text-ink2')}>
