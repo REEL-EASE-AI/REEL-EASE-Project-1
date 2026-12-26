@@ -215,6 +215,18 @@ describe('the top bar on a phone or tablet', () => {
     expect(screen.queryByRole('navigation', { name: 'You are here' })).not.toBeInTheDocument()
   })
 
+  it('has no fill behind the search or Help in the dark theme (an outline only), and keeps it in the light one', async () => {
+    screenIs(false)
+    await show('/app')
+    const search = await screen.findByRole('textbox', { name: 'Search tasks and lists' })
+    const help = screen.getByRole('button', { name: 'Help' })
+    for (const el of [search, help]) {
+      expect(el).toHaveClass('bg-card', 'dark:bg-transparent') // the fill is there, and the dark theme takes it away
+      expect(el).toHaveClass('border', 'border-line') // the outline stays
+    }
+    expect(help).toHaveClass('dark:hover:bg-raised') // it still answers a finger or the pointer
+  })
+
   it('does not hold the bell any more: it is up in the small header, beside the picture', async () => {
     screenIs(false)
     await show('/app')
