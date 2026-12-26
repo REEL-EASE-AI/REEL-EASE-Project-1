@@ -22,7 +22,7 @@ const task = (id: string, extra: Partial<Task> = {}): Task => ({
 } as Task)
 
 beforeEach(() => { setTimeZone('UTC'); tickedAt.clear() })
-afterEach(() => { cleanup(); setTimeZone(''); vi.useRealTimers() })
+afterEach(() => { cleanup(); setTimeZone(''); vi.useRealTimers(); vi.restoreAllMocks() })
 
 describe('which tasks the panel lists', () => {
   it('lists every open task: overdue, today, later days and no date, soonest first with no date last', () => {
@@ -83,6 +83,31 @@ describe('the Your Tasks panel', () => {
     expect(screen.getByRole('button', { name: /^List 1$/ })).toBeInTheDocument() // the middle tab is called List, and counts the lists
     expect(screen.queryByRole('button', { name: /^(Task|Open)/ })).not.toBeInTheDocument()
     expect(screen.queryByText(/Nothing due today/)).not.toBeInTheDocument()
+  })
+
+  it('has one blue container behind the chosen filter, holding its word and its number, that slides to the one you click', async () => {
+    // jsdom has no layout, so give the three buttons a place: All 0 to 70, List 74 to 150, Closed 154 to 240.
+    const place = (el: HTMLElement) => (el.textContent!.startsWith('All') ? [0, 70] : el.textContent!.startsWith('List') ? [74, 76] : [154, 86])
+    vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) { return this.hasAttribute('aria-pressed') ? place(this)[0]! : 0 })
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.hasAttribute('aria-pressed') ? place(this)[1]! : 0 })
+    await panelFor(async (data, list) => { await data.createTask({ list_id: list, text: 'Buy bread' }) })
+    await screen.findByText('Buy bread', {}, { timeout: 4000 })
+    const group = screen.getByRole('group', { name: 'Filter' })
+    const pill = screen.getByTestId('filter-pill')
+    expect(group.querySelectorAll('[data-testid="filter-pill"]')).toHaveLength(1) // one container for all three
+    expect(pill).toHaveClass('bg-accent', 'rounded-full')
+    expect(pill).toHaveAttribute('aria-hidden', 'true')
+    await waitFor(() => expect(pill.style.transform).toBe('translateX(0px)'))
+    expect(pill.style.width).toBe('70px') // as wide as "All 1"
+    expect(screen.getByRole('button', { name: /^All 1$/ })).toHaveClass('text-white') // the word and the number sit on it in white
+    await userEvent.click(screen.getByRole('button', { name: /^List 1$/ }))
+    await waitFor(() => expect(pill.style.transform).toBe('translateX(74px)')) // it moved to List, and took List's width
+    expect(pill.style.width).toBe('76px')
+    expect(screen.getByRole('button', { name: /^All 1$/ })).not.toHaveClass('text-white')
+    await userEvent.click(screen.getByRole('button', { name: /^Closed 0$/ }))
+    await waitFor(() => expect(pill.style.transform).toBe('translateX(154px)'))
+    expect(pill.style.width).toBe('86px')
+    expect(pill).toHaveClass('transition-[transform,width]') // and it slides, it does not jump
   })
 
   it('shows the lists you have when you click List, each leading to its own page', async () => {

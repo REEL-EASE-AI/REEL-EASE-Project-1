@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { useStore } from '../../app/DataProvider'
@@ -13,6 +13,7 @@ import { NewTaskDialog } from '../tasks/NewTaskDialog'
 import type { Task } from '../../types'
 
 type Tab = 'today' | 'activity'
+type Filter = 'all' | 'list' | 'closed'
 const TABS: Array<[Tab, string]> = [['today', 'Your Tasks'], ['activity', 'Last Activity']]
 
 export function SidePanel() {
@@ -37,7 +38,7 @@ export function SidePanel() {
 
 function TodayTasks() {
   const { tasks, lists, updateTask } = useStore()
-  const [filter, setFilter] = useState<'all' | 'list' | 'closed'>('all')
+  const [filter, setFilter] = useState<Filter>('all')
   const [adding, setAdding] = useState(false)
   const [tick, setTick] = useState(0) // bumped when a completed card is due to go
   const act = useAction()
@@ -78,14 +79,7 @@ function TodayTasks() {
         </button>
       </div>
 
-      <div className="mt-5 flex gap-4 text-[13px]" role="group" aria-label="Filter">
-        {([['all', 'All', todays.length], ['list', 'List', lists.length], ['closed', 'Closed', closed]] as const).map(([id, label, n]) => (
-          <button key={id} aria-pressed={filter === id} onClick={() => setFilter(id)}
-            className={cn('inline-flex items-center gap-1.5 transition-colors duration-150 ease-calm', filter === id ? 'font-semibold text-accent' : 'text-ink3 hover:text-ink')}>
-            {label}<span className={cn('tnum rounded-full px-1.5 text-[11px] leading-4', filter === id ? 'bg-accent text-white' : 'bg-raised')}>{n}</span>
-          </button>
-        ))}
-      </div>
+      <FilterPills value={filter} onChange={setFilter} items={[['all', 'All', todays.length], ['list', 'List', lists.length], ['closed', 'Closed', closed]]} />
 
       {act.error && <div className="mt-3"><Notice tone="error">{act.error}</Notice></div>}
 
@@ -99,6 +93,47 @@ function TodayTasks() {
         </ul>
       )}
       {adding && <NewTaskDialog onClose={() => setAdding(false)} />}
+    </div>
+  )
+}
+
+/**
+ * The filter: each word with its number, and one blue container behind the chosen one that holds both. Choose another and the container slides to it.
+ * It is measured from the buttons themselves (so it follows their real width, whatever the number or the font), and does not slide in on the first show.
+ */
+function FilterPills({ items, value, onChange }: { items: ReadonlyArray<readonly [Filter, string, number]>; value: Filter; onChange: (f: Filter) => void }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [pill, setPill] = useState<{ x: number; w: number } | null>(null)
+  const [ready, setReady] = useState(false)
+  const measure = () => {
+    const chosen = box.current?.querySelector<HTMLElement>('[aria-pressed="true"]')
+    if (!chosen) return
+    const next = { x: chosen.offsetLeft, w: chosen.offsetWidth }
+    setPill((p) => (p && p.x === next.x && p.w === next.w ? p : next))
+  }
+  useLayoutEffect(measure) // after every show: the number of a button may have changed its width (it does nothing when nothing moved)
+  useEffect(() => {
+    const el = box.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setReady(true))
+    return () => cancelAnimationFrame(id)
+  }, [])
+  return (
+    <div ref={box} className="relative mt-5 flex w-max max-w-full gap-1 text-[13px]" role="group" aria-label="Filter">
+      <span aria-hidden="true" data-testid="filter-pill"
+        className={cn('pointer-events-none absolute left-0 top-0 h-full rounded-full bg-accent motion-reduce:transition-none', ready && 'transition-[transform,width] duration-300 ease-calm')}
+        style={{ width: pill?.w ?? 0, transform: `translateX(${pill?.x ?? 0}px)`, opacity: pill ? 1 : 0 }} />
+      {items.map(([id, label, n]) => (
+        <button key={id} aria-pressed={value === id} onClick={() => onChange(id)}
+          className={cn('relative inline-flex h-8 items-center gap-1.5 rounded-full px-3 transition-colors duration-150 ease-calm', value === id ? 'font-semibold text-white' : 'text-ink3 hover:text-ink')}>
+          {label}<span className={cn('tnum rounded-full px-1.5 text-[11px] leading-4 transition-colors duration-150 ease-calm', value === id ? 'bg-transparent' : 'bg-raised')}>{n}</span>
+        </button>
+      ))}
     </div>
   )
 }

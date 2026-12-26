@@ -350,9 +350,9 @@ function DayPanel() {
       </div>
       <div className="p-4">
         <div className="flex justify-end"><span className="inline-flex h-8 items-center gap-1.5 rounded-control bg-accent/12 px-3 text-[12px] font-semibold text-accent"><Plus size={13} strokeWidth={1.75} />New Task</span></div>
-        <div className="mt-3 flex gap-3 text-[12px]">
+        <div className="mt-3 flex gap-1 text-[12px]">
           {[['All', 3, true], ['List', 2, false], ['Closed', 0, false]].map(([label, n, on]) => (
-            <span key={label as string} className={cn('inline-flex items-center gap-1.5', on ? 'font-semibold text-accent' : 'text-ink3')}>{label}<span className={cn('tnum rounded-full px-1.5 text-[10px] leading-4', on ? 'bg-accent text-white' : 'bg-raised')}>{n}</span></span>
+            <span key={label as string} className={cn('inline-flex h-7 items-center gap-1.5 rounded-full px-2.5', on ? 'bg-accent font-semibold text-white' : 'text-ink3')}>{label}<span className={cn('tnum rounded-full px-1.5 text-[10px] leading-4', on ? 'bg-transparent' : 'bg-raised')}>{n}</span></span>
           ))}
         </div>
         <div className="mt-3 space-y-2.5">
