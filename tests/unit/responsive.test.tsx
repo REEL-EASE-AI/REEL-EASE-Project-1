@@ -223,6 +223,16 @@ describe('the tab bar on a phone while a page is scrolled', () => {
     expect([...pane.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Home', 'Tasks', 'Schedule', 'Progress'])
   })
 
+  it('has white icons in the dark theme, except the page you are on, which keeps the accent colour', async () => {
+    await openAt('/app')
+    await waitFor(() => expect(screen.getByText('the dashboard')).toBeInTheDocument())
+    const links = [...(tabs().firstElementChild as HTMLElement).querySelectorAll('a')]
+    const icon = (name: string) => links.find((a) => a.textContent === name)!.querySelector('svg')!
+    expect(links.find((a) => a.textContent === 'Home')).toHaveClass('text-accent')
+    expect(icon('Home')).not.toHaveClass('dark:text-white')
+    for (const name of ['Tasks', 'Schedule', 'Progress']) expect(icon(name)).toHaveClass('dark:text-white')
+  })
+
   it('stays away for as long as the scrolling goes on', async () => {
     await openAt('/app')
     await waitFor(() => expect(screen.getByText('the dashboard')).toBeInTheDocument())

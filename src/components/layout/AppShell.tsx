@@ -126,7 +126,8 @@ function Body() {
           {NAV.map((n) => (
             <NavLink key={n.to} to={n.to} end={n.end}
               className={({ isActive }) => cn('flex h-14 flex-col items-center justify-center gap-1 text-[11px] leading-none transition-colors duration-150 ease-calm short:h-10 short:flex-row short:gap-2', isActive ? 'font-semibold text-accent' : 'text-ink2')}>
-              <n.icon size={18} strokeWidth={1.5} aria-hidden="true" />{n.short}
+              {/* In the dark theme the icons are white (the page you are on keeps the accent colour). */}
+              {({ isActive }) => (<><n.icon size={18} strokeWidth={1.5} aria-hidden="true" className={cn(!isActive && 'dark:text-white')} />{n.short}</>)}
             </NavLink>
           ))}
         </LiquidGlass>

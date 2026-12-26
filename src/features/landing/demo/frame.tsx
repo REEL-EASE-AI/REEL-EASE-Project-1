@@ -120,7 +120,7 @@ export function Shell({ place, list, compact, ora, children }: { place: Place; l
           <LiquidGlass gentle={resolved === 'dark'} className="glass-panel grid grid-cols-4 rounded-full px-1 dark:rounded-2xl">
             {PLACES.map((p) => (
               <span key={p.id} className={cn('flex h-[50px] flex-col items-center justify-center gap-1 text-[10px] leading-none', p.id === place ? 'font-semibold text-accent' : 'text-ink2')}>
-                <p.icon size={17} strokeWidth={1.5} />{p.short}
+                <p.icon size={17} strokeWidth={1.5} className={cn(p.id !== place && 'dark:text-white')} />{p.short}
               </span>
             ))}
           </LiquidGlass>
