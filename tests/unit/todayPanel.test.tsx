@@ -79,35 +79,33 @@ describe('the Your Tasks panel', () => {
     await panelFor(async (data, list) => { await data.createTask({ list_id: list, text: 'Buy bread' }) })
     expect(await screen.findByText('Buy bread', {}, { timeout: 4000 })).toBeInTheDocument()
     expect(screen.getByText('No time set')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^All 1$/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^List 1$/ })).toBeInTheDocument() // the middle tab is called List, and counts the lists
+    expect(screen.getByRole('button', { name: 'All' })).toBeInTheDocument() // the filter has words only, no numbers
+    expect(screen.getByRole('button', { name: 'List' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Closed' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^(Task|Open)/ })).not.toBeInTheDocument()
     expect(screen.queryByText(/Nothing due today/)).not.toBeInTheDocument()
   })
 
-  it('has one blue container behind the chosen filter, holding its word and its number, that slides to the one you click', async () => {
-    // jsdom has no layout, so give the three buttons a place: All 0 to 70, List 74 to 150, Closed 154 to 240.
-    const place = (el: HTMLElement) => (el.textContent!.startsWith('All') ? [0, 70] : el.textContent!.startsWith('List') ? [74, 76] : [154, 86])
-    vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) { return this.hasAttribute('aria-pressed') ? place(this)[0]! : 0 })
-    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) { return this.hasAttribute('aria-pressed') ? place(this)[1]! : 0 })
+  it('has three equal columns of words, no numbers, and one blue container behind the chosen word that slides to the one you click', async () => {
     await panelFor(async (data, list) => { await data.createTask({ list_id: list, text: 'Buy bread' }) })
     await screen.findByText('Buy bread', {}, { timeout: 4000 })
     const group = screen.getByRole('group', { name: 'Filter' })
     const pill = screen.getByTestId('filter-pill')
+    expect(group).toHaveClass('grid', 'grid-cols-3') // the three words share the width equally, none of them crowded to one side
+    expect([...group.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['All', 'List', 'Closed']) // words only
+    expect(group.textContent).not.toMatch(/\d/)
     expect(group.querySelectorAll('[data-testid="filter-pill"]')).toHaveLength(1) // one container for all three
-    expect(pill).toHaveClass('bg-accent', 'rounded-full')
+    expect(pill).toHaveClass('bg-accent', 'rounded-full', 'w-[calc((100%-0.5rem)/3)]') // one column wide
     expect(pill).toHaveAttribute('aria-hidden', 'true')
-    await waitFor(() => expect(pill.style.transform).toBe('translateX(0px)'))
-    expect(pill.style.width).toBe('70px') // as wide as "All 1"
-    expect(screen.getByRole('button', { name: /^All 1$/ })).toHaveClass('text-white') // the word and the number sit on it in white
-    await userEvent.click(screen.getByRole('button', { name: /^List 1$/ }))
-    await waitFor(() => expect(pill.style.transform).toBe('translateX(74px)')) // it moved to List, and took List's width
-    expect(pill.style.width).toBe('76px')
-    expect(screen.getByRole('button', { name: /^All 1$/ })).not.toHaveClass('text-white')
-    await userEvent.click(screen.getByRole('button', { name: /^Closed 0$/ }))
-    await waitFor(() => expect(pill.style.transform).toBe('translateX(154px)'))
-    expect(pill.style.width).toBe('86px')
-    expect(pill).toHaveClass('transition-[transform,width]') // and it slides, it does not jump
+    expect(pill.style.transform).toBe('translateX(0%)')
+    expect(screen.getByRole('button', { name: 'All' })).toHaveClass('text-white')
+    await userEvent.click(screen.getByRole('button', { name: 'List' }))
+    expect(pill.style.transform).toBe('translateX(100%)') // it moved to the second column
+    expect(screen.getByRole('button', { name: 'All' })).not.toHaveClass('text-white')
+    expect(screen.getByRole('button', { name: 'List' })).toHaveClass('text-white')
+    await userEvent.click(screen.getByRole('button', { name: 'Closed' }))
+    expect(pill.style.transform).toBe('translateX(200%)') // and to the third
+    await waitFor(() => expect(pill).toHaveClass('transition-transform')) // it slides, it does not jump (once the panel has been shown)
   })
 
   it('shows the lists you have when you click List, each leading to its own page', async () => {
@@ -117,14 +115,14 @@ describe('the Your Tasks panel', () => {
       await data.createTask({ list_id: list, text: 'Call mum' })
     })
     await screen.findByText('Buy bread', {}, { timeout: 4000 })
-    await userEvent.click(screen.getByRole('button', { name: /^List 2$/ }))
-    expect(screen.getByRole('button', { name: /^List 2$/ })).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(screen.getByRole('button', { name: 'List' }))
+    expect(screen.getByRole('button', { name: 'List' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.queryByText('Buy bread')).not.toBeInTheDocument() // the day's tasks give way to the lists
     const inbox = screen.getByRole('link', { name: /Inbox/ })
     expect(within(inbox).getByText('2 Activities')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Groceries/ })).toHaveTextContent('0 Activities')
     expect(inbox.getAttribute('href')).toMatch(/^\/app\/tasks\/.+/)
-    await userEvent.click(screen.getByRole('button', { name: /^All 2$/ })) // and All brings the tasks back
+    await userEvent.click(screen.getByRole('button', { name: 'All' })) // and All brings the tasks back
     expect(screen.getByText('Buy bread')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /Groceries/ })).not.toBeInTheDocument()
   })
@@ -134,7 +132,7 @@ describe('the Your Tasks panel', () => {
     await backend.auth.register('nolists@example.com', 'correct-horse-1', true)
     await backend.auth.confirmEmail('nolists@example.com', peekDemoCode('nolists@example.com')!, '')
     render(<MemoryRouter><AuthProvider><DataProvider><SidePanel /></DataProvider></AuthProvider></MemoryRouter>)
-    await userEvent.click(await screen.findByRole('button', { name: /^List 0$/ }, { timeout: 4000 }))
+    await userEvent.click(await screen.findByRole('button', { name: 'List' }, { timeout: 4000 }))
     expect(screen.getByText('You have no lists yet.')).toBeInTheDocument()
   })
 
@@ -145,7 +143,7 @@ describe('the Your Tasks panel', () => {
     })
     expect(await screen.findByText('Later one', {}, { timeout: 4000 })).toBeInTheDocument()
     expect(screen.getByText('No date one')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^All 2$/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'All' })).toBeInTheDocument()
     expect(screen.queryByText(/Nothing due today/)).not.toBeInTheDocument()
     expect(screen.queryByText(/^Overdue/)).not.toBeInTheDocument() // a later day is not late
   })

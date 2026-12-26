@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { useStore } from '../../app/DataProvider'
@@ -68,7 +68,6 @@ function TodayTasks() {
     })
   }
 
-  const closed = todays.filter((t) => t.is_completed).length
   const shown = todays.filter((t) => filter !== 'closed' || t.is_completed)
 
   return (
@@ -79,7 +78,7 @@ function TodayTasks() {
         </button>
       </div>
 
-      <FilterPills value={filter} onChange={setFilter} items={[['all', 'All', todays.length], ['list', 'List', lists.length], ['closed', 'Closed', closed]]} />
+      <FilterTabs value={filter} onChange={setFilter} />
 
       {act.error && <div className="mt-3"><Notice tone="error">{act.error}</Notice></div>}
 
@@ -98,41 +97,26 @@ function TodayTasks() {
 }
 
 /**
- * The filter: each word with its number, and one blue container behind the chosen one that holds both. Choose another and the container slides to it.
- * It is measured from the buttons themselves (so it follows their real width, whatever the number or the font), and does not slide in on the first show.
+ * The filter: a track of three equal columns, one word in each, and one blue container behind the chosen word. Choosing another slides the
+ * container to its column. The columns are equal, so the container needs no measuring: it is one column wide and moves by whole columns.
+ * It does not slide in on the first show, and not at all for someone who has asked for less motion.
  */
-function FilterPills({ items, value, onChange }: { items: ReadonlyArray<readonly [Filter, string, number]>; value: Filter; onChange: (f: Filter) => void }) {
-  const box = useRef<HTMLDivElement>(null)
-  const [pill, setPill] = useState<{ x: number; w: number } | null>(null)
+const FILTERS = [['all', 'All'], ['list', 'List'], ['closed', 'Closed']] as const
+function FilterTabs({ value, onChange }: { value: Filter; onChange: (f: Filter) => void }) {
+  const index = FILTERS.findIndex(([id]) => id === value)
   const [ready, setReady] = useState(false)
-  const measure = () => {
-    const chosen = box.current?.querySelector<HTMLElement>('[aria-pressed="true"]')
-    if (!chosen) return
-    const next = { x: chosen.offsetLeft, w: chosen.offsetWidth }
-    setPill((p) => (p && p.x === next.x && p.w === next.w ? p : next))
-  }
-  useLayoutEffect(measure) // after every show: the number of a button may have changed its width (it does nothing when nothing moved)
-  useEffect(() => {
-    const el = box.current
-    if (!el || typeof ResizeObserver === 'undefined') return
-    const ro = new ResizeObserver(measure)
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const id = requestAnimationFrame(() => setReady(true))
     return () => cancelAnimationFrame(id)
   }, [])
   return (
-    <div ref={box} className="relative mt-5 flex w-max max-w-full gap-1 text-[13px]" role="group" aria-label="Filter">
+    <div className="relative mt-5 grid grid-cols-3 rounded-full bg-raised p-1 text-[13px]" role="group" aria-label="Filter">
       <span aria-hidden="true" data-testid="filter-pill"
-        className={cn('pointer-events-none absolute left-0 top-0 h-full rounded-full bg-accent motion-reduce:transition-none', ready && 'transition-[transform,width] duration-300 ease-calm')}
-        style={{ width: pill?.w ?? 0, transform: `translateX(${pill?.x ?? 0}px)`, opacity: pill ? 1 : 0 }} />
-      {items.map(([id, label, n]) => (
+        className={cn('pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-full bg-accent shadow-small motion-reduce:transition-none', ready && 'transition-transform duration-300 ease-calm')}
+        style={{ transform: `translateX(${index * 100}%)` }} />
+      {FILTERS.map(([id, label]) => (
         <button key={id} aria-pressed={value === id} onClick={() => onChange(id)}
-          className={cn('relative inline-flex h-8 items-center gap-1.5 rounded-full px-3 transition-colors duration-150 ease-calm', value === id ? 'font-semibold text-white' : 'text-ink3 hover:text-ink')}>
-          {label}<span className={cn('tnum rounded-full px-1.5 text-[11px] leading-4 transition-colors duration-150 ease-calm', value === id ? 'bg-transparent' : 'bg-raised')}>{n}</span>
-        </button>
+          className={cn('relative h-8 rounded-full transition-colors duration-150 ease-calm', value === id ? 'font-semibold text-white' : 'text-ink3 hover:text-ink')}>{label}</button>
       ))}
     </div>
   )
