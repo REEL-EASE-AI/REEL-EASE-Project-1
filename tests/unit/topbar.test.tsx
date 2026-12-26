@@ -239,6 +239,23 @@ describe('the top bar on a phone or tablet', () => {
     expect(await screen.findAllByRole('button', { name: /^Notifications/ })).toHaveLength(1)
   })
 
+  it('has no fill behind the small-header bell in the dark theme (an outline only), and keeps it in the light one and on a desktop', async () => {
+    localStorage.clear()
+    await backend.auth.login(DEMO_EMAIL, DEMO_PASSWORD)
+    screenIs(false)
+    render(<MemoryRouter><AuthProvider><DataProvider><MobileBell /></DataProvider></AuthProvider></MemoryRouter>)
+    const phone = (await screen.findAllByRole('button', { name: /^Notifications/ }))[0]
+    expect(phone).toHaveClass('bg-card', 'dark:bg-transparent') // the fill is there, and the dark theme takes it away
+    expect(phone).toHaveClass('border', 'border-line') // the outline stays
+    expect(phone).toHaveClass('dark:hover:bg-raised') // it still answers a finger or the pointer
+    cleanup()
+    screenIs(true)
+    render(<MemoryRouter><AuthProvider><DataProvider><AppHeader /></DataProvider></AuthProvider></MemoryRouter>)
+    const desk = (await screen.findAllByRole('button', { name: /^Notifications/ }))[0]
+    expect(desk).toHaveClass('bg-card')
+    expect(desk).not.toHaveClass('dark:bg-transparent')
+  })
+
   it('builds the small-header bell on a phone only: a desktop has its bell in the top bar', async () => {
     screenIs(true)
     localStorage.clear()

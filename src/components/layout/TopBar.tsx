@@ -170,5 +170,5 @@ export function TopBar() {
 /** The bell in the small header of a phone or tablet. On a desktop it is in the top bar, so this builds nothing there. */
 export function MobileBell() {
   if (useMedia(DESKTOP)) return null
-  return <NotificationsBell />
+  return <NotificationsBell noFill />
 }

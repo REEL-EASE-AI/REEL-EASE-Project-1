@@ -24,6 +24,8 @@ interface Item {
 }
 
 const circle = 'relative grid h-9 w-9 shrink-0 place-items-center rounded-full border border-line bg-card text-ink transition-colors duration-150 ease-calm hover:bg-raised'
+/** In the small header of a phone, in the dark theme, the circle has no fill: the outline only (it still answers a finger). */
+const bare = 'dark:bg-transparent dark:hover:bg-raised'
 
 /**
  * The bell in the top bar. Opens a card listing what needs the user's attention, built only from their own data:
@@ -31,7 +33,7 @@ const circle = 'relative grid h-9 w-9 shrink-0 place-items-center rounded-full b
  * pressing one reads it (and goes to it), and "Mark all as read" reads them all. What is read stays in the card, quieter, for a day after it was
  * read, and then it is left out of the card (it stays read).
  */
-export function NotificationsBell() {
+export function NotificationsBell({ noFill = false }: { noFill?: boolean }) {
   const { tasks, lists, reminders, schedule } = useStore()
   const { user } = useAuth()
   const uid = user?.id ?? ''
@@ -113,7 +115,7 @@ export function NotificationsBell() {
   return (
     <div ref={box} className="shrink-0 sm:relative">
       <button onClick={() => setOpen((o) => !o)} aria-haspopup="dialog" aria-expanded={open}
-        aria-label={count > 0 ? `Notifications, ${count} to look at` : 'Notifications'} className={circle}>
+        aria-label={count > 0 ? `Notifications, ${count} to look at` : 'Notifications'} className={cn(circle, noFill && bare)}>
         <Bell size={16} strokeWidth={1.5} />
         {count > 0 && (
           <span aria-hidden="true" className="tnum absolute -right-1.5 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-danger px-1 text-[10px] font-semibold leading-none text-white">
