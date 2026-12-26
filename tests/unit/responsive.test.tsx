@@ -218,8 +218,9 @@ describe('the tab bar on a phone while a page is scrolled', () => {
     await waitFor(() => expect(screen.getByText('the dashboard')).toBeInTheDocument())
     const pane = tabs().firstElementChild as HTMLElement
     expect(tabs()).toHaveClass('pointer-events-none') // the gap round the pane belongs to the page behind it
-    expect(pane).toHaveClass('glass', 'pointer-events-auto', 'rounded-full') // a pill in the light theme
-    expect(pane).toHaveClass('glass-panel', 'dark:rounded-2xl') // and a panel with softly rounded corners, with less glass, in the dark one
+    expect(pane).toHaveClass('glass', 'pointer-events-auto', 'rounded-full') // a pill
+    expect(pane).toHaveClass('glass-panel') // the same pill in the dark theme, with a firmer tint and less glass
+    expect(pane.className).not.toMatch(/dark:rounded/) // and its curves do not change with the theme
     expect([...pane.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Home', 'Tasks', 'Schedule', 'Progress'])
   })
 
