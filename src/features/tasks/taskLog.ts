@@ -5,7 +5,8 @@ import { loadDeleted } from './taskHistory'
  * What the Progress chart needs beyond the tasks themselves. A deleted task is simply gone, and with it the day it was added and the day it
  * was completed. So that the chart can still show it, the app counts each task it deletes here: by the day it was deleted, and by the day it
  * was added and the day it was completed, because the chart still counts it as added (and as completed, if it was). Like the task history,
- * the counts are kept on this device (a task deleted on another device is not counted here), and only the last 400 days are kept.
+ * the counts are kept on this device (a task deleted on another device is not counted here). Every day is kept: nothing is dropped for being old
+ * (a day's counts are a few bytes).
  */
 export interface TaskLog {
   /** How many tasks were deleted on each day ("2026-12-24"), whether they were done or not. */
@@ -23,7 +24,6 @@ type Gone = { created_at: string; completed_at: string | null }
 
 /** Sent on the window whenever the counts change, so a chart that is open stays current. */
 export const TASK_LOG_CHANGED = 'taskflow:task-log'
-const KEEP_DAYS = 400
 const key = (userId: string) => `taskflow.task-log.${userId}`
 const two = (n: number) => String(n).padStart(2, '0')
 
@@ -55,8 +55,7 @@ export function loadTaskLog(userId: string): TaskLog {
 }
 
 function write(userId: string, log: TaskLog) {
-  const cutoff = dayKey(addDays(new Date(), -KEEP_DAYS))
-  const keep = (m: Record<string, number>) => Object.fromEntries(Object.entries(m).filter(([day, n]) => day >= cutoff && n > 0))
+  const keep = (m: Record<string, number>) => Object.fromEntries(Object.entries(m).filter(([, n]) => n > 0))
   const next = { deleted: keep(log.deleted), made: keep(log.made), done: keep(log.done), backfilled: log.backfilled }
   try {
     if (next.backfilled || Object.keys(next.deleted).length || Object.keys(next.made).length || Object.keys(next.done).length) localStorage.setItem(key(userId), JSON.stringify(next))

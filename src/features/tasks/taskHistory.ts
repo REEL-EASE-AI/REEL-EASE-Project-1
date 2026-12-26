@@ -9,7 +9,8 @@ export interface DeletedTask { id: string; text: string; list: string; at: strin
 
 /** Sent on the window whenever the list changes, so a history that is open stays current. */
 export const TASK_HISTORY_CHANGED = 'taskflow:task-history'
-const MAX = 200
+/** How many deleted tasks are kept on this device: far more than anyone deletes (a few hundred bytes each), but still within what the browser lets a page store. */
+const MAX = 5000
 const key = (userId: string) => `taskflow.task-history.${userId}`
 
 /** The deleted tasks, newest first. A damaged or missing value reads as none. */

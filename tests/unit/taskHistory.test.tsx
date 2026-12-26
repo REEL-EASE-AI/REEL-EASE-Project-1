@@ -36,14 +36,16 @@ describe('the list of deleted tasks', () => {
     expect(loadDeleted('u2').map((d) => d.id)).toEqual(['ok'])
   })
 
-  it('forgets some, clears all, and stops at 200', () => {
+  it('forgets some, clears all, and keeps thousands before it stops', () => {
     recordDeleted('u1', [{ id: 'a', text: 'A', list: '' }, { id: 'b', text: 'B', list: '' }])
     forgetDeleted('u1', ['a'])
     expect(loadDeleted('u1').map((d) => d.id)).toEqual(['b'])
     clearDeleted('u1')
     expect(loadDeleted('u1')).toEqual([])
-    recordDeleted('u1', Array.from({ length: 250 }, (_, i) => ({ id: `t${i}`, text: `T${i}`, list: '' })))
-    expect(loadDeleted('u1')).toHaveLength(200)
+    recordDeleted('u1', Array.from({ length: 1500 }, (_, i) => ({ id: `t${i}`, text: `T${i}`, list: '' })))
+    expect(loadDeleted('u1')).toHaveLength(1500) // the old limit of 200 is gone: nothing is dropped for being the 201st
+    recordDeleted('u1', Array.from({ length: 5200 }, (_, i) => ({ id: `n${i}`, text: `N${i}`, list: '' })))
+    expect(loadDeleted('u1')).toHaveLength(5000) // only a limit that the browser's storage needs, and the newest are the ones kept
   })
 
   it('works out which tasks a change deleted, with the list they were in', () => {

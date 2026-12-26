@@ -65,11 +65,12 @@ describe('the count of deleted tasks', () => {
     expect(localStorage.getItem('taskflow.task-log.u1')).toBeNull()
   })
 
-  it('keeps only the last 400 days', () => {
+  it('keeps every day, however long ago: nothing is dropped for being old', () => {
     recordDeletions('u1', [{ created_at: '2024-01-01T00:00:00Z', completed_at: '2024-01-01T12:00:00Z' }], new Date('2024-01-02T00:00:00Z'))
-    expect(loadTaskLog('u1')).toEqual(EMPTY) // every day is long ago
+    expect(loadTaskLog('u1')).toEqual({ deleted: { '2024-01-02': 1 }, made: { '2024-01-01': 1 }, done: { '2024-01-01': 1 }, backfilled: false })
     recordDeletions('u1', [{ created_at: '2026-12-23T09:00:00Z', completed_at: null }])
     expect(loadTaskLog('u1').deleted[dayKey(new Date())]).toBe(1)
+    expect(loadTaskLog('u1').deleted['2024-01-02']).toBe(1) // and the old day is still there
   })
 })
 
