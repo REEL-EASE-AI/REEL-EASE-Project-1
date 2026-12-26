@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Trash2 } from 'lucide-react'
+import { CircleStop, Trash2 } from 'lucide-react'
 import { Button } from '../../components/ui/Button'
 import { DateTimeField } from '../../components/ui/DateTimeField'
 import { Dialog } from '../../components/ui/Dialog'
@@ -7,19 +7,23 @@ import { Field } from '../../components/ui/Field'
 import { Notice } from '../../components/ui/Notice'
 import { useAction } from '../../hooks/useAction'
 import { fromLocalInput, toLocalInput } from '../../lib/dates'
+import { isRunning } from '../../lib/running'
 import { VENUE_MAX } from '../../lib/validation'
 import type { NewScheduleInput, ScheduleItem } from '../../types'
 
 /**
  * An event on the calendar. With no `item` it adds one (nothing appears on the calendar unless the user adds it); with an `item` it is that
- * event's details: the title, the kind, the day and the times, and where it is, all of them open to change, and the event can be removed.
+ * event's details: the title, the kind, the day and the times, and where it is, all of them open to change, and the event can be removed, or
+ * (when it is on now) ended where it is.
  */
-export function EventDialog({ item, defaultStart, onClose, onSave, onDelete }: {
+export function EventDialog({ item, defaultStart, onClose, onSave, onDelete, onEnd }: {
   item?: ScheduleItem
   defaultStart?: Date
   onClose: () => void
   onSave: (i: NewScheduleInput) => Promise<unknown>
   onDelete?: () => Promise<unknown>
+  /** Ends the event now. Offered only while the event is on. */
+  onEnd?: () => Promise<unknown>
 }) {
   const first = defaultStart ?? new Date()
   const [title, setTitle] = useState(item?.title ?? '')
@@ -53,6 +57,11 @@ export function EventDialog({ item, defaultStart, onClose, onSave, onDelete }: {
     if (ok) onClose()
   }
 
+  const endNow = async () => {
+    const ok = await act.run(async () => { await onEnd!(); return true })
+    if (ok) onClose()
+  }
+
   const remove = async () => {
     const ok = await act.run(async () => { await onDelete!(); return true })
     if (ok) onClose()
@@ -62,7 +71,12 @@ export function EventDialog({ item, defaultStart, onClose, onSave, onDelete }: {
     <form onSubmit={submit} noValidate>
       <Dialog title={item ? 'Event details' : 'Add event'} onClose={onClose}
         footer={<>
-          {item && onDelete && <Button variant="danger" className="mr-auto" disabled={act.busy} onClick={() => void remove()}><Trash2 size={14} strokeWidth={1.5} aria-hidden="true" />Delete</Button>}
+          {item && (onDelete || onEnd) && (
+            <div className="mr-auto flex gap-2">
+              {onEnd && isRunning(item, Date.now()) && <Button variant="secondary" disabled={act.busy} onClick={() => void endNow()}><CircleStop size={14} strokeWidth={1.5} aria-hidden="true" />End now</Button>}
+              {onDelete && <Button variant="danger" disabled={act.busy} onClick={() => void remove()}><Trash2 size={14} strokeWidth={1.5} aria-hidden="true" />Delete</Button>}
+            </div>
+          )}
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
           <Button type="submit" disabled={act.busy}>{item ? 'Save' : 'Add event'}</Button>
         </>}>

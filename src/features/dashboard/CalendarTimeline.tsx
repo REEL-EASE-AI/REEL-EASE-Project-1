@@ -140,7 +140,8 @@ export function CalendarTimeline() {
       {chosen && (
         <EventDialog key={chosen.id} item={chosen} onClose={() => setSelected(null)}
           onSave={({ title, kind, starts_at, ends_at, venue }) => updateScheduleItem(chosen.id, { title, kind, starts_at, ends_at, venue })}
-          onDelete={() => deleteScheduleItem(chosen.id)} />
+          onDelete={() => deleteScheduleItem(chosen.id)}
+          onEnd={() => updateScheduleItem(chosen.id, { ends_at: new Date().toISOString() })} />
       )}
     </section>
   )

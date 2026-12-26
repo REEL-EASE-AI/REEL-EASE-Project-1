@@ -46,6 +46,61 @@ describe('deleting from the schedule', () => {
   })
 })
 
+describe('ending an event', () => {
+  afterEach(() => vi.useRealTimers())
+  /** Today at 13:30 by the clock, which is inside the demo account's Dentist (13:00 to 14:00). */
+  const midAppointment = () => { const d = new Date(); d.setHours(13, 30, 0, 0); vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(d) }
+
+  it('offers End on an event that is on now, as well as Remove, and ends it where it is: it stays, with the time it ended', async () => {
+    midAppointment()
+    const user = userEvent.setup()
+    const me = await setup()
+    const row = (await screen.findByText('Dentist')).closest('li')!
+    expect(within(row).getByRole('button', { name: 'Remove Dentist' })).toBeInTheDocument()
+    await user.click(within(row).getByRole('button', { name: 'End Dentist now' }))
+    await waitFor(() => expect(within(screen.getByText('Dentist').closest('li')!).queryByRole('button', { name: 'End Dentist now' })).not.toBeInTheDocument())
+    expect(screen.getByText('Dentist').closest('li')!.textContent).toContain('13:00–13:30') // it ended at 13:30, not at 14:00
+    const saved = (await backend.data(me.id).load()).schedule.find((s) => s.title === 'Dentist')!
+    expect(saved).toBeDefined() // not deleted
+    expect(new Date(saved.ends_at!).getHours() * 60 + new Date(saved.ends_at!).getMinutes()).toBe(13 * 60 + 30)
+  })
+
+  it('does not offer End on an event that has not started, or one that is over', async () => {
+    const d = new Date(); d.setHours(12, 0, 0, 0); vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(d) // before the Dentist at 13:00
+    await setup()
+    const row = (await screen.findByText('Dentist')).closest('li')!
+    expect(within(row).queryByRole('button', { name: 'End Dentist now' })).not.toBeInTheDocument()
+    expect(within(row).getByRole('button', { name: 'Remove Dentist' })).toBeInTheDocument() // it can still be removed
+    cleanup()
+    const late = new Date(); late.setHours(15, 0, 0, 0); vi.setSystemTime(late) // after it
+    await setup()
+    expect(within((await screen.findByText('Dentist')).closest('li')!).queryByRole('button', { name: 'End Dentist now' })).not.toBeInTheDocument()
+  })
+
+  it('can also be ended from the event details, next to Delete, and then the dialog closes', async () => {
+    midAppointment()
+    const user = userEvent.setup()
+    const me = await setup()
+    await user.click(within((await screen.findByText('Dentist')).closest('li')!).getByRole('button', { name: /^Dentist/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Event details' })
+    expect(within(dialog).getByRole('button', { name: 'Delete' })).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'End now' }))
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Event details' })).not.toBeInTheDocument())
+    const saved = (await backend.data(me.id).load()).schedule.find((s) => s.title === 'Dentist')!
+    expect(new Date(saved.ends_at!).getHours() * 60 + new Date(saved.ends_at!).getMinutes()).toBe(13 * 60 + 30)
+  })
+
+  it('has no End in the details of an event that is not on now', async () => {
+    const d = new Date(); d.setHours(12, 0, 0, 0); vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(d)
+    const user = userEvent.setup()
+    await setup()
+    await user.click(within((await screen.findByText('Dentist')).closest('li')!).getByRole('button', { name: /^Dentist/ }))
+    const dialog = screen.getByRole('dialog', { name: 'Event details' })
+    expect(within(dialog).queryByRole('button', { name: 'End now' })).not.toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Delete' })).toBeInTheDocument()
+  })
+})
+
 describe('what the schedule page lists', () => {
   it('lists nothing but the events the person scheduled: no tasks, done or due, and no reminders', async () => {
     const me = await setup()

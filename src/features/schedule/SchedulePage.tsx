@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react'
-import { MapPin, Plus, Trash2 } from 'lucide-react'
+import { CircleStop, MapPin, Plus, Trash2 } from 'lucide-react'
 import { useStore } from '../../app/DataProvider'
 import { Button } from '../../components/ui/Button'
 import { Notice } from '../../components/ui/Notice'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { useAction } from '../../hooks/useAction'
+import { useNow } from '../../hooks/useNow'
 import { addDays, atTime, atWall, dateText, formatTime, longDate, monthName, monthOf, sameDay, yearOf } from '../../lib/dates'
 import { findConflicts } from '../../lib/plan'
+import { isRunning } from '../../lib/running'
 import { cn } from '../../lib/cn'
 import { showOnCalendar } from '../dashboard/calendarFocus'
 import { EventDialog } from './EventDialog'
@@ -27,7 +29,9 @@ export function SchedulePage() {
   const [shown, setShown] = useState(() => { const now = new Date(); return { year: yearOf(now), month: monthOf(now) } })
   const [adding, setAdding] = useState(false)
   const [opened, setOpened] = useState<string | null>(null)
-  const del = useAction()
+  const act = useAction() // removing or ending an event
+  useNow(30_000) // shows the page again every half minute, so an event that has just started gets its End button
+  const endNow = (id: string) => void act.run(() => updateScheduleItem(id, { ends_at: new Date().toISOString() }))
 
   const days = useMemo(() => {
     const out: Date[] = []
@@ -73,7 +77,7 @@ export function SchedulePage() {
           {(years.includes(shown.year) ? years : [...years, shown.year].sort()).map((y) => <option key={y} value={y}>{y}</option>)}
         </select>
       </div>
-      {del.error && <div className="mb-4"><Notice tone="error">{del.error}</Notice></div>}
+      {act.error && <div className="mb-4"><Notice tone="error">{act.error}</Notice></div>}
 
       <div>
         {dayCards.length === 0 && <p className="rounded-card border border-dashed border-line px-4 py-10 text-center text-ink2">Nothing scheduled in {monthName(shown.month)} {shown.year}.</p>}
@@ -92,12 +96,17 @@ export function SchedulePage() {
                   {entries.map(({ item, kind, conflict }) => (
                     <li key={item.id} className="flex min-h-14 items-center gap-2 px-4 py-2.5">
                       {/* An appointment or a time block opens its details when it is clicked. */}
-                      <button type="button" onClick={() => { del.clear(); setOpened(item.id) }} className="-mx-2 min-w-0 flex-1 rounded-control px-2 py-1 text-left transition-colors duration-150 ease-calm hover:bg-raised">
+                      <button type="button" onClick={() => { act.clear(); setOpened(item.id) }} className="-mx-2 min-w-0 flex-1 rounded-control px-2 py-1 text-left transition-colors duration-150 ease-calm hover:bg-raised">
                         <span className="block break-words text-[14px] font-medium">{item.title}</span>
                         <span className={cn('meta tnum block', conflict && 'text-amber-800')}>{formatTime(item.starts_at)}{item.ends_at ? `–${formatTime(item.ends_at)}` : ''} · {kind}{conflict ? ' · conflicts with another item' : ''}</span>
                         {item.venue && <span className="meta block break-words"><MapPin size={12} strokeWidth={1.5} className="mr-1 inline-block align-[-1px]" aria-hidden="true" />{item.venue}</span>}
                       </button>
-                      <button aria-label={`Remove ${item.title}`} onClick={() => void del.run(() => deleteScheduleItem(item.id))}
+                      {/* An event that is on now can be ended where it is (it stays in the schedule, with the time it ended); any event can be removed. */}
+                      {isRunning(item, Date.now()) && (
+                        <button aria-label={`End ${item.title} now`} title="End now" onClick={() => endNow(item.id)}
+                          className="grid h-8 w-8 shrink-0 place-items-center rounded-control text-ink3 hover:bg-raised hover:text-ink"><CircleStop size={14} strokeWidth={1.5} /></button>
+                      )}
+                      <button aria-label={`Remove ${item.title}`} onClick={() => void act.run(() => deleteScheduleItem(item.id))}
                         className="grid h-8 w-8 shrink-0 place-items-center rounded-control text-ink3 hover:bg-raised hover:text-danger"><Trash2 size={14} strokeWidth={1.5} /></button>
                     </li>
                   ))}
@@ -113,7 +122,8 @@ export function SchedulePage() {
       {open && (
         <EventDialog key={open.id} item={open} onClose={() => setOpened(null)}
           onSave={async ({ title, kind, starts_at, ends_at, venue }) => { await updateScheduleItem(open.id, { title, kind, starts_at, ends_at, venue }); showOnCalendar(starts_at) }}
-          onDelete={() => deleteScheduleItem(open.id)} />
+          onDelete={() => deleteScheduleItem(open.id)}
+          onEnd={() => updateScheduleItem(open.id, { ends_at: new Date().toISOString() })} />
       )}
     </>
   )
