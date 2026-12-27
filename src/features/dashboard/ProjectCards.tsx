@@ -144,13 +144,13 @@ function ListMenu({ list, light }: { list: TaskList; light: boolean }) {
   const count = tasks.filter((t) => t.list_id === list.id).length
 
   return (
-    <div ref={box} className="absolute right-3 top-3 z-10">
+    <div ref={box} className="absolute right-3 top-3">
       <button aria-label={`Options for ${list.name}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}
-        className={cn('grid h-8 w-8 place-items-center rounded-full transition-colors duration-150 ease-calm', light ? 'text-[#14161f]/90 hover:bg-black/10' : 'text-white/90 hover:bg-white/20')}>
+        className={cn('relative z-10 grid h-8 w-8 place-items-center rounded-full transition-colors duration-150 ease-calm', light ? 'text-[#14161f]/90 hover:bg-black/10' : 'text-white/90 hover:bg-white/20')}>
         <MoreHorizontal size={18} strokeWidth={1.5} />
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 top-9 w-40 animate-rise rounded-card border border-line bg-card p-1.5 text-ink shadow-float">
+        <div role="menu" className="absolute right-0 top-9 z-10 w-40 animate-rise rounded-card border border-line bg-card p-1.5 text-ink shadow-float">
           <button role="menuitem" onClick={() => { setOpen(false); setName(list.name); setErr(null); rename.clear(); setRenaming(true) }}
             className="flex h-10 w-full items-center gap-3 rounded-control px-3 text-[14px] hover:bg-raised"><Pencil size={16} strokeWidth={1.5} aria-hidden="true" />Edit</button>
           <button role="menuitem" onClick={() => { setOpen(false); del.clear(); setDeleting(true) }}
