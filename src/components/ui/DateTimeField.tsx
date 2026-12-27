@@ -9,7 +9,7 @@ import { atWall, dateText, monthName, nextFullHour, wallOf } from '../../lib/dat
  * Choosing a date and a time. One design on every device, in place of the browser's own picker (which looks different on each phone):
  * a row of day chips for the month, with the chosen day outlined in the accent colour, an hour wheel and a minute wheel to turn, and one
  * large button to set it. It holds and gives back the same text the browser's picker did, "2026-12-28T15:30" (the clock in the zone in use),
- * and "" for none.
+ * and "" for none. The hour wheel runs from 00 to 24: 24 is midnight at the end of the chosen day, so it is given back as 00:00 on the next day.
  */
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -96,7 +96,7 @@ function Sheet({ title, initial, clearable, onSet, onClear, onClose }: {
   const start = useMemo(() => parse(initial) ?? nextHour(), []) // eslint-disable-line react-hooks/exhaustive-deps
   const [date, setDate] = useState({ y: start.y, m: start.m, d: start.d })
   const [view, setView] = useState({ y: start.y, m: start.m })
-  const [hour, setHour] = useState(start.h)
+  const [hour, setHour] = useState(start.h) // 0 to 24
   const [minute, setMinute] = useState(start.min)
   const titleId = useId()
   const days = useRef<HTMLDivElement>(null)
@@ -108,6 +108,15 @@ function Sheet({ title, initial, clearable, onSet, onClear, onClose }: {
     if (!all.includes(start.min)) all.push(start.min)
     return all.sort((a, b) => a - b)
   }, [start.min])
+
+  // 24 is the end of the day, and there is no 24:30: while it is chosen the minute wheel holds only 00 (the minute chosen before is kept for when the hour goes back).
+  const midnight = hour === 24
+  const wheelMinutes = midnight ? [0] : minutes
+  const setClock = () => {
+    if (!midnight) return compose({ ...date, h: hour, min: minute })
+    const n = new Date(Date.UTC(date.y, date.m, date.d + 1))
+    return compose({ y: n.getUTCFullYear(), m: n.getUTCMonth(), d: n.getUTCDate(), h: 0, min: 0 })
+  }
 
   // Escape closes the picker and not the dialog it was opened from: this listener comes first and stops it there.
   const closing = useRef(onClose)
@@ -195,12 +204,12 @@ function Sheet({ title, initial, clearable, onSet, onClear, onClose }: {
 
         <div className="relative flex shrink-0 justify-center gap-10 border-b border-line">
           <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 border-y border-line" style={{ top: PAD, height: ROW }} />
-          <Wheel label="Hour" items={Array.from({ length: 24 }, (_, i) => two(i))} index={hour} onIndex={setHour} />
-          <Wheel label="Minute" items={minutes.map(two)} index={Math.max(0, minutes.indexOf(minute))} onIndex={(i) => setMinute(minutes[i]!)} />
+          <Wheel label="Hour" items={Array.from({ length: 25 }, (_, i) => two(i))} index={hour} onIndex={setHour} />
+          <Wheel label="Minute" items={wheelMinutes.map(two)} index={midnight ? 0 : Math.max(0, minutes.indexOf(minute))} onIndex={(i) => { if (!midnight) setMinute(minutes[i]!) }} />
         </div>
 
         <div className="shrink-0 px-5 pb-5 pt-4">
-          <button type="button" onClick={() => onSet(compose({ ...date, h: hour, min: minute }))}
+          <button type="button" onClick={() => onSet(setClock())}
             className="h-12 w-full rounded-full bg-accent text-[16px] font-medium text-white transition-colors duration-150 ease-calm hover:bg-accent-hover active:scale-[0.99]">
             Set
           </button>
@@ -235,7 +244,8 @@ function Wheel({ label, items, index, onIndex }: { label: string; items: string[
     if (typeof el.scrollTo === 'function') el.scrollTo({ top: i * ROW, behavior: smooth ? 'smooth' : 'auto' })
     else el.scrollTop = i * ROW
   }
-  useLayoutEffect(() => { turnTo(index, false) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // At the start, and when the numbers change (the minutes are only 00 while the hour is 24), it is put where the chosen number is.
+  useLayoutEffect(() => { turnTo(index, false); setPos(index) }, [items.length]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { turnTo(index, true); setPos((p) => (Math.abs(p - index) < 0.01 ? p : p)) }, [index]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { window.clearTimeout(settle.current); cancelAnimationFrame(frame.current) }, [])
 

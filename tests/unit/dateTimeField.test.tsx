@@ -52,7 +52,7 @@ describe('the date and time box', () => {
     expect(days[1]).not.toHaveClass('border-accent')
     expect(option('Hour', '09')).toHaveAttribute('aria-selected', 'true')
     expect(option('Minute', '30')).toHaveAttribute('aria-selected', 'true')
-    expect(within(within(p).getByRole('listbox', { name: 'Hour' })).getAllByRole('option')).toHaveLength(24)
+    expect(within(within(p).getByRole('listbox', { name: 'Hour' })).getAllByRole('option')).toHaveLength(25) // 00 to 24
     expect(within(p).getByRole('button', { name: 'Set' })).toBeInTheDocument()
   })
 
@@ -149,8 +149,10 @@ describe('the date and time box', () => {
     await user.keyboard('{ArrowUp}')
     expect(option('Hour', '10')).toHaveAttribute('aria-selected', 'true')
     await user.keyboard('{End}')
-    expect(option('Hour', '23')).toHaveAttribute('aria-selected', 'true')
+    expect(option('Hour', '24')).toHaveAttribute('aria-selected', 'true')
     await user.keyboard('{ArrowDown}') // stops at the end
+    expect(option('Hour', '24')).toHaveAttribute('aria-selected', 'true')
+    await user.keyboard('{ArrowUp}')
     expect(option('Hour', '23')).toHaveAttribute('aria-selected', 'true')
     await user.keyboard('{Home}')
     expect(option('Hour', '00')).toHaveAttribute('aria-selected', 'true')
@@ -158,6 +160,37 @@ describe('the date and time box', () => {
     expect(option('Hour', '18')).toHaveAttribute('aria-selected', 'true')
     await user.click(within(picker()).getByRole('button', { name: 'Set' }))
     expect(latest).toBe('2027-03-01T18:30')
+  })
+
+  it('has 24 at the end of the hour wheel: the end of the chosen day, given back as 00:00 of the next day, with only 00 for the minutes', async () => {
+    const user = userEvent.setup()
+    render(<Harness initial="2027-03-31T09:30" />)
+    await user.click(trigger())
+    const hours = within(within(picker()).getByRole('listbox', { name: 'Hour' })).getAllByRole('option').map((o) => o.textContent)
+    expect(hours.slice(-3)).toEqual(['22', '23', '24'])
+    await user.click(option('Hour', '24'))
+    expect(option('Hour', '24')).toHaveAttribute('aria-selected', 'true')
+    expect(within(within(picker()).getByRole('listbox', { name: 'Minute' })).getAllByRole('option').map((o) => o.textContent)).toEqual(['00'])
+    await user.click(within(picker()).getByRole('button', { name: 'Set' }))
+    expect(latest).toBe('2027-04-01T00:00') // the 31st of March ends where the 1st of April begins
+    expect(trigger()).toHaveTextContent(/Thu.*Apr.*00:00$/)
+  })
+
+  it('keeps the minute chosen before 24 for when the hour goes back, and typing 24 reaches it', async () => {
+    const user = userEvent.setup()
+    render(<Harness initial="2027-03-01T09:30" />)
+    await user.click(trigger())
+    await user.click(option('Hour', '24'))
+    await user.click(option('Hour', '23'))
+    expect(option('Minute', '30')).toHaveAttribute('aria-selected', 'true')
+    await user.click(within(picker()).getByRole('button', { name: 'Set' }))
+    expect(latest).toBe('2027-03-01T23:30')
+    await user.click(trigger())
+    within(picker()).getByRole('listbox', { name: 'Hour' }).focus()
+    await user.keyboard('24')
+    expect(option('Hour', '24')).toHaveAttribute('aria-selected', 'true')
+    await user.click(within(picker()).getByRole('button', { name: 'Set' }))
+    expect(latest).toBe('2027-03-02T00:00')
   })
 
   it('moves the chosen day with the arrow keys, into the next month at the end of this one', async () => {
