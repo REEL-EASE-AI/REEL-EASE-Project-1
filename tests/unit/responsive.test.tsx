@@ -108,6 +108,23 @@ describe('the dashboard on a desktop', () => {
     expect(document.querySelector('main')).toHaveClass('dark:lg:bg-page')
   })
 
+  it('has glass for its pull-out sidebar, firmer while it is open over the page, with the new icons in it', async () => {
+    const user = userEvent.setup()
+    await open('/app')
+    const rail = document.querySelector('aside')!
+    expect(rail).toHaveClass('absolute', 'inset-y-0', 'left-0', 'z-30', 'w-14')
+    expect(rail).not.toHaveClass('bg-card', 'border-r') // the glass is the surface now
+    const glass = rail.firstElementChild as HTMLElement
+    expect(glass).toHaveClass('glass', 'glass-side', 'flex', 'h-full', 'flex-col', 'overflow-hidden')
+    expect(glass).not.toHaveClass('bg-card/70')
+    for (const link of within(rail).getAllByRole('link')) expect(link.querySelector('svg [fill-opacity]')).not.toBeNull() // duotone icons
+    await user.hover(rail)
+    expect(rail).toHaveClass('w-[268px]', 'shadow-float')
+    expect(glass).toHaveClass('bg-card/70', 'dark:bg-card/70') // firmer, so the words can be read over the page
+    await user.unhover(rail)
+    expect(glass).not.toHaveClass('bg-card/70')
+  })
+
   it('has the phone header’s flat liquid glass for its top bar, with the menus still opening from it', async () => {
     await open('/app')
     const header = topBar()

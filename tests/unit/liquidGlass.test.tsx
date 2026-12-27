@@ -189,6 +189,15 @@ describe('the glass in the stylesheet', () => {
     expect(styles).toContain('--backdrop: 8 10 15;') // the dark page colour
   })
 
+  it('has a version for the sidebar held to the left edge: a line down its right edge, in both themes, and no sheen or shadow cast', () => {
+    const rule = styles.slice(styles.indexOf('.glass-side {'), styles.indexOf('}', styles.indexOf('.glass-side {')))
+    expect(rule).toContain('inset -1px 0 0')
+    expect(rule).toContain('background-image: none')
+    const dark = styles.slice(styles.indexOf('.dark .glass-side {'), styles.indexOf('}', styles.indexOf('.dark .glass-side {')))
+    expect(dark).toContain('inset -1px 0 0 rgb(255 255 255 / 0.17)')
+    expect(dark).not.toMatch(/0 12px/)
+  })
+
   it('has a flat version for a bar held to an edge: a line along its lower edge, no white sheen over it and no shadow cast on the page', () => {
     const rule = styles.slice(styles.indexOf('.glass-flat {'), styles.indexOf('}', styles.indexOf('.glass-flat {')))
     expect(rule).toContain('inset 0 -1px 0')

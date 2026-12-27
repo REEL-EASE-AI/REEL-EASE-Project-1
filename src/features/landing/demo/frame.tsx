@@ -1,7 +1,8 @@
-import { Bell, CalendarDays, Check, ChartNoAxesColumn, CircleHelp, LayoutGrid, ListChecks, Search, Settings, type LucideIcon } from 'lucide-react'
+import { Bell, Check, CircleHelp, Search } from 'lucide-react'
 import { useRef, type ReactNode, type RefObject } from 'react'
 import { Logo } from '../../../components/ui/Logo'
 import { LiquidGlass } from '../../../components/ui/LiquidGlass'
+import { DashboardIcon, ProgressIcon, ScheduleIcon, SettingsIcon, TasksIcon, type NavIcon } from '../../../components/ui/NavIcons'
 import { cn } from '../../../lib/cn'
 import { useTheme } from '../../../hooks/useTheme'
 import { Pointer, useWidth, type PointerState } from './engine'
@@ -47,11 +48,11 @@ export function DemoWindow({ canvas, pointer, pulse, children }: {
 
 export type Place = 'dashboard' | 'tasks' | 'schedule' | 'productivity'
 
-const PLACES: Array<{ id: Place; name: string; short: string; icon: LucideIcon }> = [
-  { id: 'dashboard', name: 'Dashboard', short: 'Home', icon: LayoutGrid },
-  { id: 'tasks', name: 'My Tasks', short: 'Tasks', icon: ListChecks },
-  { id: 'schedule', name: 'My Schedule', short: 'Schedule', icon: CalendarDays },
-  { id: 'productivity', name: 'Productivity', short: 'Progress', icon: ChartNoAxesColumn },
+const PLACES: Array<{ id: Place; name: string; short: string; icon: NavIcon }> = [
+  { id: 'dashboard', name: 'Dashboard', short: 'Home', icon: DashboardIcon },
+  { id: 'tasks', name: 'My Tasks', short: 'Tasks', icon: TasksIcon },
+  { id: 'schedule', name: 'My Schedule', short: 'Schedule', icon: ScheduleIcon },
+  { id: 'productivity', name: 'Productivity', short: 'Progress', icon: ProgressIcon },
 ]
 
 /** The little face on the assistant's button. */
@@ -105,10 +106,10 @@ export function Shell({ place, list, compact, ora, children }: { place: Place; l
           {!compact && (
             <div className="flex w-[44px] shrink-0 flex-col items-center gap-1 border-r border-line bg-card px-1.5 pt-3">
               {PLACES.map((p) => (
-                <span key={p.id} className={cn('grid h-8 w-full place-items-center rounded-control', p.id === place ? 'bg-accent/12 text-accent' : 'text-ink2')}><p.icon size={16} strokeWidth={1.5} /></span>
+                <span key={p.id} className={cn('grid h-8 w-full place-items-center rounded-control', p.id === place ? 'bg-accent/12 text-accent' : 'text-ink2')}><p.icon size={16} strokeWidth={1.75} /></span>
               ))}
               <span className="my-1.5 h-px w-5 bg-line" />
-              <span className="grid h-8 w-full place-items-center rounded-control text-ink2"><Settings size={16} strokeWidth={1.5} /></span>
+              <span className="grid h-8 w-full place-items-center rounded-control text-ink2"><SettingsIcon size={16} strokeWidth={1.75} /></span>
             </div>
           )}
           <div className="relative min-w-0 flex-1 overflow-hidden">{children}</div>
@@ -120,7 +121,7 @@ export function Shell({ place, list, compact, ora, children }: { place: Place; l
           <LiquidGlass gentle={resolved === 'dark'} className="glass-panel grid grid-cols-4 rounded-full px-1">
             {PLACES.map((p) => (
               <span key={p.id} className={cn('flex h-[50px] flex-col items-center justify-center gap-1 text-[10px] leading-none', p.id === place ? 'font-semibold text-accent' : 'text-ink2')}>
-                <p.icon size={17} strokeWidth={1.5} className={cn(p.id !== place && 'dark:text-white')} />{p.short}
+                <p.icon size={17} strokeWidth={1.75} className={cn(p.id !== place && 'dark:text-white')} />{p.short}
               </span>
             ))}
           </LiquidGlass>

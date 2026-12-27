@@ -68,16 +68,17 @@ function Bend({ id, width, height, map, push }: { id: string; width: number; hei
 /**
  * A pane of glass: what is behind it shows through almost clear, and is bent along the edge where the browser can (see `bends`). It has the look
  * of a pane too: a thin bright rim, a brighter corner where the light catches it, and a soft shadow under it. Its shape (radius, size,
- * position) is the caller's.
+ * position) is the caller's. `bend={false}` leaves it frosted only: for glass that changes size (the sidebar slides open), where the lens would have to be
+ * drawn again on every frame.
  */
-export function LiquidGlass({ className, style, gentle, children }: { className?: string; style?: CSSProperties; gentle?: boolean; children: ReactNode }) {
+export function LiquidGlass({ className, style, gentle, bend = true, children }: { className?: string; style?: CSSProperties; gentle?: boolean; bend?: boolean; children: ReactNode }) {
   const id = `glass-${useId().replace(/[^a-zA-Z0-9]/g, '')}`
   const box = useRef<HTMLDivElement>(null)
   const [lens, setLens] = useState<{ width: number; height: number; map: string } | null>(null)
 
   useLayoutEffect(() => {
     const el = box.current
-    if (!bends || !el) return
+    if (!bends || !bend || !el) return
     const measure = () => {
       const width = Math.round(el.offsetWidth)
       const height = Math.round(el.offsetHeight)

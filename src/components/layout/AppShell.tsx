@@ -1,10 +1,10 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useMatch } from 'react-router-dom'
-import { CalendarDays, ChartNoAxesColumn, LayoutGrid, ListChecks, Settings } from 'lucide-react'
 import { useStore } from '../../app/DataProvider'
 import { normalisePreferences } from '../../lib/preferences'
 import night from '../../assets/night.jpg'
 import { Logo } from '../ui/Logo'
+import { DashboardIcon, ProgressIcon, ScheduleIcon, SettingsIcon, TasksIcon } from '../ui/NavIcons'
 import { LiquidGlass } from '../ui/LiquidGlass'
 import { AccountMenu } from './AccountMenu'
 import { PageUnavailable } from '../../features/notfound/NotFoundPage'
@@ -18,10 +18,10 @@ import { useScrolling } from '../../hooks/useScrolling'
 import { useTheme } from '../../hooks/useTheme'
 
 const NAV = [
-  { to: '/app', label: 'Dashboard', short: 'Home', icon: LayoutGrid, end: true },
-  { to: '/app/tasks', label: 'My Tasks', short: 'Tasks', icon: ListChecks },
-  { to: '/app/schedule', label: 'My Schedule', short: 'Schedule', icon: CalendarDays },
-  { to: '/app/productivity', label: 'Productivity', short: 'Progress', icon: ChartNoAxesColumn },
+  { to: '/app', label: 'Dashboard', short: 'Home', icon: DashboardIcon, end: true },
+  { to: '/app/tasks', label: 'My Tasks', short: 'Tasks', icon: TasksIcon },
+  { to: '/app/schedule', label: 'My Schedule', short: 'Schedule', icon: ScheduleIcon },
+  { to: '/app/productivity', label: 'Productivity', short: 'Progress', icon: ProgressIcon },
 ]
 
 const row = (active: boolean) => cn(
@@ -78,23 +78,26 @@ function Body() {
             onFocus={(e) => { if (e.target.matches(':focus-visible')) setKeys(true) }}
             onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setKeys(false) }}
             className={cn(
-              'absolute inset-y-0 left-0 z-30 flex flex-col overflow-hidden border-r border-line bg-card transition-[width,box-shadow] duration-200 ease-calm motion-reduce:transition-none',
+              'absolute inset-y-0 left-0 z-30 transition-[width,box-shadow] duration-200 ease-calm motion-reduce:transition-none',
               expanded ? 'w-[268px] shadow-float' : 'w-14',
             )}>
-            <div className="px-2 pb-4 pt-4">
-              <nav aria-label="Main" className="space-y-1">
-                {NAV.map((n) => (
-                  <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => row(isActive)}>
-                    <n.icon size={18} strokeWidth={1.5} className="shrink-0" aria-hidden="true" /><span className={cn('whitespace-nowrap transition-opacity duration-150', !expanded && 'opacity-0')}>{n.label}</span>
-                  </NavLink>
-                ))}
-              </nav>
-              <div className="my-4 border-t border-line" />
-              <NavLink to="/app/settings" className={({ isActive }) => row(isActive)}>
-                <Settings size={18} strokeWidth={1.5} className="shrink-0" aria-hidden="true" /><span className={cn('whitespace-nowrap transition-opacity duration-150', !expanded && 'opacity-0')}>Settings</span>
-              </NavLink>
-            </div>
-            <div className={cn('mt-auto p-4 transition-opacity duration-150', !expanded && 'invisible opacity-0')}><ThemeToggle /></div>
+            {/* Glass, like the top bar, held to the left edge. Open over the page it is firmer, so the words on it can be read over whatever is under it. */}
+            <LiquidGlass bend={false} className={cn('glass-side flex h-full flex-col overflow-hidden transition-colors duration-200 ease-calm motion-reduce:transition-none', expanded && 'bg-card/70 dark:bg-card/70')}>
+              <div className="px-2 pb-4 pt-4">
+                <nav aria-label="Main" className="space-y-1">
+                  {NAV.map((n) => (
+                    <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => row(isActive)}>
+                      <n.icon size={18} strokeWidth={1.75} className="shrink-0" aria-hidden="true" /><span className={cn('whitespace-nowrap transition-opacity duration-150', !expanded && 'opacity-0')}>{n.label}</span>
+                    </NavLink>
+                  ))}
+                </nav>
+                <div className="my-4 border-t border-line" />
+                <NavLink to="/app/settings" className={({ isActive }) => row(isActive)}>
+                  <SettingsIcon size={18} strokeWidth={1.75} className="shrink-0" aria-hidden="true" /><span className={cn('whitespace-nowrap transition-opacity duration-150', !expanded && 'opacity-0')}>Settings</span>
+                </NavLink>
+              </div>
+              <div className={cn('mt-auto p-4 transition-opacity duration-150', !expanded && 'invisible opacity-0')}><ThemeToggle /></div>
+            </LiquidGlass>
           </aside>
         </div>
 
@@ -127,7 +130,7 @@ function Body() {
             <NavLink key={n.to} to={n.to} end={n.end}
               className={({ isActive }) => cn('flex h-14 flex-col items-center justify-center gap-1 text-[11px] leading-none transition-colors duration-150 ease-calm short:h-10 short:flex-row short:gap-2', isActive ? 'font-semibold text-accent' : 'text-ink2')}>
               {/* In the dark theme the icons are white (the page you are on keeps the accent colour). */}
-              {({ isActive }) => (<><n.icon size={18} strokeWidth={1.5} aria-hidden="true" className={cn(!isActive && 'dark:text-white')} />{n.short}</>)}
+              {({ isActive }) => (<><n.icon size={18} strokeWidth={1.75} aria-hidden="true" className={cn(!isActive && 'dark:text-white')} />{n.short}</>)}
             </NavLink>
           ))}
         </LiquidGlass>
