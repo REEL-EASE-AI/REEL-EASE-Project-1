@@ -32,6 +32,14 @@ describe('the Dark and Light switch in the sidebar', () => {
     expect(screen.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'false')
   })
 
+  it('shows the picked one on a brand-blue pill in the dark theme (and on the card in the light one)', () => {
+    render(<ThemeToggle />)
+    const on = screen.getAllByRole('button').find((b) => b.getAttribute('aria-pressed') === 'true')!
+    expect(on).toHaveClass('bg-card', 'dark:bg-accent', 'dark:text-white')
+    const off = screen.getAllByRole('button').find((b) => b.getAttribute('aria-pressed') === 'false')!
+    expect(off).not.toHaveClass('dark:bg-accent')
+  })
+
   it('switches the whole app and remembers the choice', async () => {
     const user = userEvent.setup()
     render(<ThemeToggle />)

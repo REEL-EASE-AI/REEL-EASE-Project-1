@@ -8,6 +8,12 @@ import { setTimeZone } from '../lib/dates'
 import { normalisePreferences } from '../lib/preferences'
 import { useAuth } from './AuthProvider'
 
+/**
+ * When a load did not come, the next try is made after `load` ms (a little later each time, and then every half minute). A page that opened without its
+ * reminders or activity asks for them again after `extrasAfter` ms, up to `extrasTries` times. (An object, so a test can make the waits short.)
+ */
+export const RETRY = { load: [3000, 6000, 12000, 30000], extrasAfter: 8000, extrasTries: 3 }
+
 const EMPTY: Snapshot = {
   lists: [], tasks: [], schedule: [], reminders: [], actions: [],
   settings: { display_name: null, avatar_url: null, browser_notifications: false, day_start: '09:00', day_end: '17:00' },
@@ -52,17 +58,24 @@ export function DataProvider({ children }: { children: ReactNode }) {
   setTimeZone(normalisePreferences(snap.settings.preferences).timeZone)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [failed, setFailed] = useState(0) // how many loads in a row did not come
   const svc = useRef<DataService | null>(null)
+  const extras = useRef(0) // how many times the reminders and activity have been asked for again after a partial load
 
   const load = useCallback(async (silent: boolean) => {
     if (!user) return
     svc.current = backend.data(user.id)
     if (!silent) setLoading(true)
     try {
-      setSnap(await svc.current.load())
+      const next = await svc.current.load()
+      setSnap(next)
       setLoadError(null)
+      setFailed(0)
+      // The page opened without its reminders or the assistant's activity: they are asked for again soon (a few times), quietly.
+      if (next.partial && extras.current < RETRY.extrasTries) { extras.current++; window.setTimeout(() => void load(true), RETRY.extrasAfter) } else if (!next.partial) extras.current = 0
     } catch (e) {
       setLoadError(e instanceof Error ? e.message : 'Could not load your data')
+      setFailed((n) => n + 1)
     } finally {
       setLoading(false)
     }
@@ -77,6 +90,21 @@ export function DataProvider({ children }: { children: ReactNode }) {
     }
     void reload()
   }, [user, reload])
+
+  // While the page cannot be shown for want of its data, the load is tried again by itself (a little later each time), when the network comes back, and
+  // when the person returns to the tab, so the page opens as soon as it can and nobody has to press anything. "Try again" is the same, at once.
+  useEffect(() => {
+    if (!loadError || !user) return
+    const timer = window.setTimeout(() => void load(true), RETRY.load[Math.min(failed, RETRY.load.length) - 1] ?? RETRY.load[0]!)
+    const now = () => { if (document.visibilityState === 'visible') void load(true) }
+    window.addEventListener('online', now)
+    document.addEventListener('visibilitychange', now)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('online', now)
+      document.removeEventListener('visibilitychange', now)
+    }
+  }, [loadError, failed, user, load])
 
   const s = () => {
     if (!svc.current) throw new Error('Not signed in')

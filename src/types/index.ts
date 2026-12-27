@@ -146,4 +146,6 @@ export interface Snapshot {
   reminders: Reminder[]
   settings: UserSettings
   actions: AiAction[]
+  /** Set when the reminders or the assistant's activity could not be got (the rest was): the page opens without them, and the load is tried again soon. */
+  partial?: true
 }

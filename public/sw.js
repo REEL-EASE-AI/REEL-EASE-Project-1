@@ -7,8 +7,8 @@
  */
 // The numbers go up when a new worker has to throw away what an older one kept (a copy of the app that is too old to be the right one): the
 // first time the new worker starts it clears the caches of the old name, and reloads the pages it has taken over, once, to get the current app.
-const SHELL = 'taskflo-shell-2' // the page every address opens: one copy, replaced each time the network gives a newer one
-const FILES = 'taskflo-files-2' // the scripts, styles, fonts and pictures that page loads
+const SHELL = 'taskflo-shell-3' // the page every address opens: one copy, replaced each time the network gives a newer one
+const FILES = 'taskflo-files-3' // the scripts, styles, fonts and pictures that page loads
 const SHELL_KEY = '/__taskflo-shell'
 const BUILD_KEY = '/__taskflo-build'
 const WAIT_MS = 4000 // a network that has not answered in this long is treated as no network, for opening a page
@@ -123,6 +123,13 @@ async function openPage(event, request) {
 // would stay blank with no network.
 const ANY = { ignoreVary: true }
 
+// A file of the app is never a page. When an old script is asked for after a new version went up, the host may answer with the page instead (200, text/html):
+// kept, that answer would stand in for the script from then on and the app would never start again.
+function keepable(url, res) {
+  if (res.status !== 200 || res.type !== 'basic') return false
+  return !(new URL(url).pathname.startsWith('/assets/') && (res.headers.get('content-type') || '').includes('text/html'))
+}
+
 async function loadFile(request) {
   const cache = await caches.open(FILES)
   // Files in /assets/ have the hash of what is in them in their name, so a copy is always the right one.
@@ -132,7 +139,7 @@ async function loadFile(request) {
   }
   try {
     const res = await fetch(request)
-    if (res.status === 200 && res.type === 'basic') cache.put(request, res.clone()).catch(() => {})
+    if (keepable(request.url, res)) cache.put(request, res.clone()).catch(() => {})
     return res
   } catch (err) {
     const hit = await cache.match(request, ANY)
@@ -164,7 +171,7 @@ async function keepFiles(urls) {
     try {
       if (await cache.match(u, ANY)) return
       const res = await fetch(u)
-      if (res.status === 200 && res.type === 'basic') await cache.put(u, res)
+      if (keepable(u, res)) await cache.put(u, res)
     } catch { /* kept next time */ }
   }))
 }

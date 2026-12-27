@@ -1,7 +1,7 @@
 /** A small picture of this site's own, fetched to find out whether the network is there. */
 const PROBE = '/favicon-32.png'
 const POLL_MS = 2500
-const PROBE_TIMEOUT_MS = 4000
+const PROBE_TIMEOUT_MS = 6000 // a slow network answers a small picture late, which is not the same as no network
 
 type Flagged = { __taskfloOffline?: boolean }
 

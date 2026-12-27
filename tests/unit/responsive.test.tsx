@@ -117,7 +117,9 @@ describe('the dashboard on a desktop', () => {
     const glass = rail.firstElementChild as HTMLElement
     expect(glass).toHaveClass('glass', 'glass-side', 'flex', 'h-full', 'flex-col', 'overflow-hidden')
     expect(glass).not.toHaveClass('bg-card/70')
-    for (const link of within(rail).getAllByRole('link')) expect(link.querySelector('svg.pixel-icon')).not.toBeNull() // pixel icons
+    for (const link of within(rail).getAllByRole('link')) { expect(link.querySelector('svg.pixel-icon')).not.toBeNull(); expect(link).toHaveClass('rail-row') } // pixel icons, in rows the dark theme paints
+    expect(css).toMatch(/\.dark \.rail-row svg \{ color: #fff; \}/) // white icons in the dark theme
+    expect(css).toMatch(/\.dark \.rail-row\[aria-current='page'\],\s*\.dark \.rail-row:hover \{ background-color: rgb\(200 222 255 \/ 0\.2\); \}/) // one light white-blue bar, 80% see-through, for the page and for the pointer
     await user.hover(rail)
     expect(rail).toHaveClass('w-[268px]', 'shadow-float')
     expect(glass.className).not.toMatch(/\bbg-|dark:bg-/) // nothing darkens it while it is open over the page

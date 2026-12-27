@@ -209,6 +209,36 @@ const DEFAULT_SETTINGS: UserSettings = {
 }
 const hhmm = (t: string) => t.slice(0, 5)
 
+/** Pauses before each new try at something that did not arrive: a connection that was dropped, a busy moment on the server. */
+export const RETRY_AFTER_MS = [400, 1500, 3500]
+const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))
+
+interface Answer { error: PostgrestError | null; status: number }
+
+/** An answer that is no answer: the request never got there or back (status 0), or the server was busy or in the way. A new try can work. */
+const transient = (r: Answer) => !!r.error && (
+  r.status === 0 || r.status === 408 || r.status === 425 || r.status === 429 || r.status >= 500 || /fetch|network|timeout|abort|load failed/i.test(r.error.message)
+)
+
+/** The sign-in itself is not accepted any more (it ran out, or it was ended elsewhere): no number of tries will do, a new one is needed. */
+const sessionEnded = (r: Answer) => !!r.error && (r.status === 401 || r.error.code === 'PGRST301' || r.error.code === 'PGRST303' || /jwt/i.test(r.error.message))
+
+/** Asks, and asks again after a short wait when the answer did not come (see RETRY_AFTER_MS). A request that throws counts as one that did not come. */
+async function ask<T extends Answer>(run: () => PromiseLike<T>): Promise<T> {
+  const once = async (): Promise<T> => {
+    try { return await run() } catch (e) {
+      return { data: null, error: { message: e instanceof Error ? e.message : 'fetch failed', details: '', hint: '', code: '' }, status: 0 } as unknown as T
+    }
+  }
+  let res = await once()
+  for (const ms of RETRY_AFTER_MS) {
+    if (!transient(res)) break
+    await wait(ms)
+    res = await once()
+  }
+  return res
+}
+
 /** The database column is called ora_settings; the app calls the same thing settings.ora. */
 type SettingsRow = Omit<UserSettings, 'ora' | 'preferences'> & { ora_settings?: UserSettings['ora'] | null; preferences?: UserSettings['preferences'] | null }
 function fromRow(r: SettingsRow): UserSettings {
@@ -224,25 +254,41 @@ function dataFor(userId: string): DataService {
   const db = () => client()
   return {
     async load(): Promise<Snapshot> {
-      const [lists, tasks, schedule, reminders, settings, actions] = await Promise.all([
-        db().from('lists').select('id,name,created_at').order('created_at'),
-        db().from('tasks').select(TASK_COLS).order('created_at'),
-        db().from('schedule_items').select(SCHED_COLS).order('starts_at'),
-        db().from('reminders').select(REM_COLS).order('remind_at'),
-        db().from('user_settings').select(SET_COLS).maybeSingle(),
-        db().from('ai_actions').select(ACT_COLS).order('created_at', { ascending: false }).limit(50),
+      // Each of the six is asked on its own and asked again if the answer did not come, so one dropped connection does not take the page down.
+      const fetchAll = () => Promise.all([
+        ask(() => db().from('lists').select('id,name,created_at').order('created_at')),
+        ask(() => db().from('tasks').select(TASK_COLS).order('created_at')),
+        ask(() => db().from('schedule_items').select(SCHED_COLS).order('starts_at')),
+        ask(() => db().from('reminders').select(REM_COLS).order('remind_at')),
+        ask(() => db().from('user_settings').select(SET_COLS).maybeSingle()),
+        ask(() => db().from('ai_actions').select(ACT_COLS).order('created_at', { ascending: false }).limit(50)),
       ])
-      for (const r of [lists, tasks, schedule, reminders, settings, actions]) {
+      let [lists, tasks, schedule, reminders, settings, actions] = await fetchAll()
+      const needed = () => [lists, tasks, schedule, settings]
+      if (needed().some(sessionEnded)) {
+        // The sign-in is asked to be renewed once. If it cannot be, the person is signed out, so they land on the log-in page and not on a page that can never load.
+        const renewed = await client().auth.refreshSession().then((r) => !r.error, () => false)
+        if (renewed) [lists, tasks, schedule, reminders, settings, actions] = await fetchAll()
+        if (!renewed || needed().some(sessionEnded)) {
+          await client().auth.signOut({ scope: 'local' }).catch(() => undefined)
+          throw new ServiceError('Your session has ended. Log in again', 'session_ended')
+        }
+      }
+      // The lists, tasks, events and settings are the page. Reminders and the assistant's activity are extras: if they still will not come, the page opens
+      // without them and the load is tried again a little later (partial), rather than the whole page being lost.
+      for (const r of needed()) {
         if (r.error) fail(r.error, 'Could not load your data. Check your connection and try again')
       }
       const s = settings.data as SettingsRow | null
+      const partial = !!(reminders.error || actions.error)
       return {
         lists: lists.data as TaskList[],
         tasks: tasks.data as Task[],
         schedule: schedule.data as ScheduleItem[],
-        reminders: reminders.data as Reminder[],
+        reminders: reminders.error ? [] : (reminders.data as Reminder[]),
         settings: s ? fromRow(s) : DEFAULT_SETTINGS,
-        actions: actions.data as AiAction[],
+        actions: actions.error ? [] : (actions.data as AiAction[]),
+        ...(partial ? { partial: true as const } : {}),
       }
     },
     async createList(name) {

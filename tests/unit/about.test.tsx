@@ -5,6 +5,8 @@ import { AuthProvider } from '../../src/app/AuthProvider'
 import { DataProvider } from '../../src/app/DataProvider'
 import { AboutPage } from '../../src/features/about/AboutPage'
 import { LandingPage } from '../../src/features/landing/LandingPage'
+import { backend } from '../../src/services'
+import { DEMO_EMAIL, DEMO_PASSWORD } from '../../src/services/demoService'
 
 const assistant = vi.hoisted(() => ({ open: vi.fn(), close: vi.fn(), isOpen: false }))
 vi.mock('../../src/features/ai-assistant/AssistantProvider', () => ({ useAssistantUi: () => assistant }))
@@ -29,6 +31,22 @@ async function show(at = '/about') {
 afterEach(cleanup)
 
 describe('About us', () => {
+  it('has Get Started, to the dashboard, for someone signed in, in place of Create your account', async () => {
+    await show() // clears the storage; the person signs in after it, and the page is drawn again
+    cleanup()
+    await backend.auth.login(DEMO_EMAIL, DEMO_PASSWORD)
+    render(
+      <MemoryRouter initialEntries={['/about']}>
+        <AuthProvider><DataProvider><Routes><Route path="/about" element={<AboutPage />} /></Routes></DataProvider></AuthProvider>
+      </MemoryRouter>,
+    )
+    const about = within(await screen.findByRole('region', { name: 'What Taskflo is about' }))
+    expect(await about.findByRole('link', { name: 'Get Started' })).toHaveAttribute('href', '/app')
+    expect(about.queryByRole('link', { name: 'Create your account' })).not.toBeInTheDocument()
+    expect(about.queryByRole('link', { name: 'Go to your dashboard' })).not.toBeInTheDocument()
+    await backend.auth.logout()
+  })
+
   it('is a page of its own under the same top bar and footer, with its own title, and the link to it says where you are', async () => {
     await show()
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('What Taskflo is about your day, in one place and in your hands')
@@ -46,6 +64,7 @@ describe('About us', () => {
     const about = within(screen.getByRole('region', { name: 'What Taskflo is about' }))
     const note = about.getByText((_, el) => el?.tagName === 'P' && /^Taskflo is a notebook for your lists, tasks and schedule\./.test(el.textContent ?? '')) // a short note describing all of it
     for (const part of [/saved online/, /week calendar/, /reminder at a time you give/, /Taskflo AI \(ORA\)/, /6-digit code/]) expect(note).toHaveTextContent(part)
+    expect(note).toHaveClass('text-[14.5px]', 'leading-[25.5px]', 'sm:text-[16px]', 'sm:leading-7') // a tenth smaller on a phone (16 / 1.1), as it was from a tablet up
     expect(about.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['One notebook', 'An assistant that does it', 'You can take it back', 'Only yours'])
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
     expect(about.getByRole('link', { name: 'Create your account' })).toHaveAttribute('href', '/register')

@@ -120,12 +120,12 @@ describe('the offline worker', () => {
     w.listeners.install!({ waitUntil: (p: Promise<unknown>) => waits.push(p) })
     await Promise.all(waits)
     expect(w.self.skipWaiting).toHaveBeenCalled()
-    expect(await (await w.caches.api.open('taskflo-shell-2')).match('/__taskflo-shell')).toBeDefined()
+    expect(await (await w.caches.api.open('taskflo-shell-3')).match('/__taskflo-shell')).toBeDefined()
     await w.caches.api.open('taskflo-old-0')
     const more: Array<Promise<unknown>> = []
     w.listeners.activate!({ waitUntil: (p: Promise<unknown>) => more.push(p) })
     await Promise.all(more)
-    expect([...w.caches.stores.keys()].sort()).toEqual(['taskflo-shell-2'])
+    expect([...w.caches.stores.keys()].sort()).toEqual(['taskflo-shell-3'])
     expect(w.self.clients.claim).toHaveBeenCalled()
   })
 
@@ -148,7 +148,7 @@ describe('the offline worker', () => {
     const w = loadWorker(async () => reply(SHELL_HTML))
     const open = { url: `${ORIGIN}/`, focus: vi.fn(), navigate: vi.fn(async () => {}) }
     w.windows.push(open)
-    await w.caches.api.open('taskflo-shell-2')
+    await w.caches.api.open('taskflo-shell-3')
     const waits: Array<Promise<unknown>> = []
     w.listeners.activate!({ waitUntil: (p: Promise<unknown>) => waits.push(p) })
     await Promise.all(waits)
@@ -158,7 +158,7 @@ describe('the offline worker', () => {
   it('keeps the current page when a slow network answers late, so the next time it opens is the current one', async () => {
     let answer: (r: Response) => void = () => {}
     const w = loadWorker(() => new Promise<Response>((resolve) => { answer = resolve }))
-    const cache = await w.caches.api.open('taskflo-shell-2')
+    const cache = await w.caches.api.open('taskflo-shell-3')
     await cache.put('/__taskflo-shell', reply('<html><head></head><body>the old copy</body></html>'))
     vi.useFakeTimers()
     const waits: Array<Promise<unknown>> = []
@@ -188,7 +188,7 @@ describe('the offline worker', () => {
       const w = loadWorker(async () => reply(SHELL_HTML))
       const res = await w.request(`${ORIGIN}/`, { mode: 'navigate' })
       expect(await res!.text()).toBe(SHELL_HTML)
-      expect(await (await w.caches.api.open('taskflo-shell-2')).match('/__taskflo-shell')).toBeDefined()
+      expect(await (await w.caches.api.open('taskflo-shell-3')).match('/__taskflo-shell')).toBeDefined()
     })
 
     it('with no network, gives the kept copy with a flag put into it, for every address, so the page knows it is waiting for the network', async () => {
@@ -231,7 +231,7 @@ describe('the offline worker', () => {
     it('does not keep an error page as the copy', async () => {
       const w = loadWorker(async () => reply('Not found', 'text/html', 404))
       await w.request(`${ORIGIN}/`, { mode: 'navigate' })
-      expect(await (await w.caches.api.open('taskflo-shell-2')).match('/__taskflo-shell')).toBeUndefined()
+      expect(await (await w.caches.api.open('taskflo-shell-3')).match('/__taskflo-shell')).toBeUndefined()
     })
   })
 
@@ -275,7 +275,18 @@ describe('the offline worker', () => {
     it('keeps only whole, successful answers', async () => {
       const w = loadWorker(async () => reply('nope', 'text/plain', 404))
       await w.request(`${ORIGIN}/assets/missing.js`)
-      expect(await (await w.caches.api.open('taskflo-files-2')).keys()).toEqual([])
+      expect(await (await w.caches.api.open('taskflo-files-3')).keys()).toEqual([])
+    })
+
+    it('never keeps the page in place of a script: a host that answers a file of an old version with the page (200, text/html) would break the app for good', async () => {
+      const w = loadWorker(async () => reply('<!doctype html><html></html>', 'text/html'))
+      await w.request(`${ORIGIN}/assets/App-old.js`)
+      await w.tell({ type: 'keep', urls: [`${ORIGIN}/assets/index-old.js`] })
+      const keys = (await (await w.caches.api.open('taskflo-files-3')).keys()).map((k) => k.url).filter((u) => u.startsWith('http'))
+      expect(keys).toEqual([])
+      const again = await w.request(`${ORIGIN}/assets/App-old.js`)
+      expect(w.calls.filter((u) => u.endsWith('App-old.js'))).toHaveLength(2) // asked of the network each time, not answered from a copy
+      expect(again).toBeDefined()
     })
   })
 
@@ -346,7 +357,7 @@ describe('the offline worker', () => {
     it('keeps them for a refresh with no network, and not what is on another address', async () => {
       const w = loadWorker(async (url) => reply(`body of ${url}`, 'text/plain'))
       await w.tell({ type: 'keep', urls: [`${ORIGIN}/assets/index-aaa.js`, `${ORIGIN}/assets/logo-1.png`, 'https://other.example/x.js', `${ORIGIN}/sw.js`, `${ORIGIN}/favicon-32.png?taskflo-probe=1`, 'not a url'] })
-      const keys = (await (await w.caches.api.open('taskflo-files-2')).keys()).map((k) => k.url).filter((u) => u.startsWith('http'))
+      const keys = (await (await w.caches.api.open('taskflo-files-3')).keys()).map((k) => k.url).filter((u) => u.startsWith('http'))
       expect(keys.sort()).toEqual([`${ORIGIN}/assets/index-aaa.js`, `${ORIGIN}/assets/logo-1.png`])
     })
 
@@ -362,7 +373,7 @@ describe('the offline worker', () => {
       const w = loadWorker(async () => reply('x', 'text/plain'))
       await w.tell({ type: 'keep', urls: [`${ORIGIN}/assets/index-aaa.js`, `${ORIGIN}/assets/old-picture.png`] })
       await w.tell({ type: 'keep', urls: [`${ORIGIN}/assets/index-bbb.js`, `${ORIGIN}/assets/new-picture.png`] })
-      const keys = (await (await w.caches.api.open('taskflo-files-2')).keys()).map((k) => k.url).filter((u) => u.startsWith('http'))
+      const keys = (await (await w.caches.api.open('taskflo-files-3')).keys()).map((k) => k.url).filter((u) => u.startsWith('http'))
       expect(keys.sort()).toEqual([`${ORIGIN}/assets/index-bbb.js`, `${ORIGIN}/assets/new-picture.png`])
     })
 

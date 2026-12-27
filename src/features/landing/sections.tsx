@@ -139,7 +139,6 @@ export function InControl() {
     <section aria-label="You stay in control" className="mx-auto max-w-[1200px] px-5 pb-24 sm:px-8">
       <div {...reveal(0)} className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
         <Heading first="You stay in control" second="of your account, your data and every change" />
-        <Link to="/terms" className="text-[14px] text-ink underline underline-offset-4 hover:text-ink2">Terms of Service</Link>
       </div>
 
       <div className="mt-12 grid gap-4 lg:grid-cols-2">

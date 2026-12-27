@@ -301,4 +301,8 @@ button:enabled:hover .x-turn, button:enabled:focus-visible .x-turn { color: rgb(
     background-image: none;
     box-shadow: inset -1px 0 0 rgb(255 255 255 / 0.17), 1px 0 0 rgb(255 255 255 / 0.06);
   }
+  /* The rows of the sidebar in the dark theme: white icons, and one light white-blue bar (80% see-through) for the page you are on and for the row under the pointer. */
+  .dark .rail-row svg { color: #fff; }
+  .dark .rail-row[aria-current='page'],
+  .dark .rail-row:hover { background-color: rgb(200 222 255 / 0.2); }
 }

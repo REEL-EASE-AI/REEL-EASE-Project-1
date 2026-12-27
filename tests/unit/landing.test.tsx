@@ -50,6 +50,21 @@ describe('landing page, introduction', () => {
     expect(intro.tagName).toBe('P')
     expect(intro.className).toMatch(/\btext-justify\b/)
   })
+
+  it('has room for the quote marks on a phone: the opening one hangs in the margin of the headline, clear of the screen edge and of the text, and the closing one is not against the full stop', async () => {
+    await show()
+    const h1 = screen.getByRole('heading', { level: 1 })
+    expect(h1.closest('section')).toHaveClass('px-[30px]', 'sm:px-8') // the hero is inset 30px on a phone (a margin for the opening quote), 32px from a tablet up
+    const [open, close] = [...h1.querySelectorAll('span[aria-hidden="true"]')] as HTMLElement[]
+    expect(open).toHaveClass('absolute', 'right-[calc(100%_+_2.6px)]', 'text-[1.08em]') // 1.2 times the old 0.9em, hung outside
+    expect(close).toHaveClass('ml-1', 'sm:ml-0', 'text-[1.08em]')
+  })
+
+  it('is a size smaller on a phone (15px) than from a tablet up (16px)', async () => {
+    await show()
+    const intro = screen.getByText(/Taskflo is a notebook for your lists, tasks and schedule\. Tell/)
+    expect(intro).toHaveClass('text-[15px]', 'leading-[22px]', 'sm:text-[16px]', 'sm:leading-6')
+  })
 })
 
 describe('landing page, signed in', () => {
@@ -105,8 +120,8 @@ describe('landing page, signed in', () => {
 
   it('has one way into the app up front, and no invitation to sign up', async () => {
     await show({ signedIn: true })
-    expect(screen.getAllByRole('link', { name: 'Go to your dashboard' })).toHaveLength(1)
-    expect(screen.getByRole('link', { name: 'Go to your dashboard' })).toHaveAttribute('href', '/app')
+    expect(screen.getAllByRole('link', { name: 'Get Started' })).toHaveLength(1)
+    expect(screen.getByRole('link', { name: 'Get Started' })).toHaveAttribute('href', '/app')
     expect(screen.queryByRole('link', { name: 'Create your account' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Log in' })).not.toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'Ask Taskflo AI (ORA)' })).getByRole('link', { name: 'Open your dashboard' })).toHaveAttribute('href', '/app')
@@ -201,6 +216,7 @@ describe('landing page', () => {
     expect(control.getByText(/Say “undo” within 30 seconds/)).toBeInTheDocument()
     expect(control.queryByText(/approve/i)).not.toBeInTheDocument()
     expect(control.queryByText(/Level \d/)).not.toBeInTheDocument()
+    expect(control.queryByRole('link', { name: 'Terms of Service' })).not.toBeInTheDocument() // no link beside the heading: the Terms are in the footer
   })
 
   it('puts How it works after the Ask ORA tabs and before the cards about staying in control', async () => {

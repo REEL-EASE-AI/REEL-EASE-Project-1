@@ -11,7 +11,8 @@ import { networkReachable, untilNetwork } from './offline'
 export const LOST_AFTER_MS = 7000
 
 const CHECK_EVERY_MS = 15000 // how often an open page asks whether the network is still there (the browser's own "offline" is not always told)
-const RECHECK_MS = 2000 // a "no" is asked once more this much later before it is believed, so one slow answer does not put the screen up
+const RECHECK_MS = 2000 // a "no" is asked again this much later, and believed only after PROBES of them, so a slow answer or two does not put the screen up
+const PROBES = 3
 const LOOP_GUARD_MS = 10000 // the page is not loaded again for the network more than once in this long
 const HOLD = 'connection'
 const RELOADED_KEY = 'taskflo.reloaded-for-network'
@@ -119,9 +120,12 @@ async function check() {
   if (phase !== 'ok' || checking) return
   checking = true
   try {
-    if (await networkReachable()) return
-    await new Promise<void>((done) => window.setTimeout(done, RECHECK_MS))
-    if (phase === 'ok' && !(await networkReachable())) networkLost()
+    for (let asked = 0; asked < PROBES; asked++) {
+      if (asked > 0) await new Promise<void>((done) => window.setTimeout(done, RECHECK_MS))
+      if (phase !== 'ok') return
+      if (await networkReachable()) return
+    }
+    networkLost()
   } finally {
     checking = false
   }

@@ -25,7 +25,7 @@ const NAV = [
 ]
 
 const row = (active: boolean) => cn(
-  'flex h-10 items-center gap-3 rounded-control px-[11px] text-[14px] transition-colors duration-150 ease-calm',
+  'rail-row flex h-10 items-center gap-3 rounded-control px-[11px] text-[14px] transition-colors duration-150 ease-calm',
   active ? 'bg-accent/12 font-semibold text-accent' : 'text-ink2 hover:bg-raised hover:text-ink',
 )
 

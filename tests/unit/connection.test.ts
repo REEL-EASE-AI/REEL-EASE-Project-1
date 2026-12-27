@@ -106,7 +106,7 @@ describe('a page that is open when the network goes', () => {
     expect(reload).toHaveBeenCalledTimes(1)
   })
 
-  it('notices a network that is not there even though the browser says it is online, by asking the site every fifteen seconds, and believes a "no" only after asking twice', async () => {
+  it('notices a network that is not there even though the browser says it is online, by asking the site every fifteen seconds, and believes a "no" only after asking three times', async () => {
     watch(false)
     await pass(14999)
     expect(networkReachable).not.toHaveBeenCalled()
@@ -115,18 +115,21 @@ describe('a page that is open when the network goes', () => {
     expect(connectionPhase()).toBe('ok') // one "no" is not believed yet
     await pass(2000)
     expect(networkReachable).toHaveBeenCalledTimes(2)
+    expect(connectionPhase()).toBe('ok') // nor two
+    await pass(2000)
+    expect(networkReachable).toHaveBeenCalledTimes(3)
     expect(connectionPhase()).toBe('waiting')
     expect(isLoading()).toBe(true)
     await pass(LOST_AFTER_MS)
     expect(connectionPhase()).toBe('lost') // a network that does not work is the 404 page
   })
 
-  it('does nothing when the second question is answered yes (one slow answer is not a loss)', async () => {
+  it('does nothing when the second or the third question is answered yes (a slow answer or two is not a loss)', async () => {
     watch(false)
     const ask = vi.mocked(networkReachable)
-    ask.mockResolvedValueOnce(false).mockResolvedValueOnce(true)
-    await pass(15000 + 2000)
-    expect(ask).toHaveBeenCalledTimes(2)
+    ask.mockResolvedValueOnce(false).mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+    await pass(15000 + 2000 + 2000)
+    expect(ask).toHaveBeenCalledTimes(3)
     expect(connectionPhase()).toBe('ok')
     expect(isLoading()).toBe(false)
   })

@@ -48,7 +48,7 @@ describe('finding out whether the network is there', () => {
     vi.useFakeTimers()
     vi.stubGlobal('fetch', vi.fn((_u: string, init: RequestInit) => new Promise((_res, rej) => init.signal!.addEventListener('abort', () => rej(new DOMException('aborted', 'AbortError'))))))
     const answer = networkReachable()
-    await vi.advanceTimersByTimeAsync(4100)
+    await vi.advanceTimersByTimeAsync(6100)
     expect(await answer).toBe(false)
   })
 })
