@@ -4,6 +4,7 @@ import { useStore } from '../../app/DataProvider'
 import { Button } from '../../components/ui/Button'
 import { Notice } from '../../components/ui/Notice'
 import { PageHeader } from '../../components/ui/PageHeader'
+import { PlainSelect } from '../../components/ui/PlainSelect'
 import { useAction } from '../../hooks/useAction'
 import { useNow } from '../../hooks/useNow'
 import { addDays, atTime, atWall, dateText, formatTime, longDate, monthName, monthOf, sameDay, yearOf } from '../../lib/dates'
@@ -69,13 +70,13 @@ export function SchedulePage() {
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <label className="sr-only" htmlFor="sch-month">Month</label>
-        <select id="sch-month" value={shown.month} onChange={(e) => setShown({ ...shown, month: Number(e.target.value) })} className="h-9 rounded-control border border-line bg-card px-2 text-[13px] font-semibold">
+        <PlainSelect id="sch-month" value={shown.month} onChange={(e) => setShown({ ...shown, month: Number(e.target.value) })}>
           {Array.from({ length: 12 }, (_, m) => <option key={m} value={m}>{monthName(m)}</option>)}
-        </select>
+        </PlainSelect>
         <label className="sr-only" htmlFor="sch-year">Year</label>
-        <select id="sch-year" value={shown.year} onChange={(e) => setShown({ ...shown, year: Number(e.target.value) })} className="h-9 rounded-control border border-line bg-card px-2 text-[13px] font-semibold">
+        <PlainSelect id="sch-year" value={shown.year} onChange={(e) => setShown({ ...shown, year: Number(e.target.value) })}>
           {(years.includes(shown.year) ? years : [...years, shown.year].sort()).map((y) => <option key={y} value={y}>{y}</option>)}
-        </select>
+        </PlainSelect>
       </div>
       {act.error && <div className="mb-4"><Notice tone="error">{act.error}</Notice></div>}
 
