@@ -64,7 +64,7 @@ export function ProductivityPage() {
 
   return (
     <>
-      <PageHeader title="Productivity" sub="Based on the tasks you have actually completed" />
+      <PageHeader title="Productivity" />
 
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[

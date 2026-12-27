@@ -518,7 +518,7 @@ export function ProductivityScene({ play, still }: SceneProps) {
       {(compact) => (
         <Shell place="productivity" compact={compact}>
           <div className={pad(compact)}>
-            <PageHeading title="Productivity" sub="Based on the tasks you have actually completed" />
+            <PageHeading title="Productivity" />
             <div className={cn('mt-3.5 grid gap-3', compact ? 'grid-cols-2' : 'grid-cols-4')}>
               {stats.map(([label, value, note]) => (
                 <div key={label} className="card px-4 py-3">
