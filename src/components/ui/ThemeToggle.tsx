@@ -1,4 +1,4 @@
-import { Moon, Sun } from 'lucide-react'
+import { Moon, Sun } from './PixelIcons'
 import { cn } from '../../lib/cn'
 import { useTheme } from '../../hooks/useTheme'
 

@@ -167,11 +167,11 @@ describe('an address that is not a page', () => {
     expect(screen.getByRole('img', { name: '404' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Back to dashboard' })).toHaveAttribute('href', '/app')
   })
-  it('centres the picture in what is left of the page: the box fills it, and the picture is put in the middle of the box', () => {
+  it('covers the whole screen, the top bar and the sidebar included (above them at 35, below the assistant button at 40), with the picture in the middle', () => {
     const { container } = render(<MemoryRouter><NotFoundInApp /></MemoryRouter>)
-    expect(container.firstElementChild).toHaveClass('grid', 'content-center', 'justify-items-center', 'lg:min-h-full')
+    expect(container.firstElementChild).toHaveClass('fixed', 'inset-0', 'z-[35]', 'bg-page', 'grid', 'content-center', 'justify-items-center')
     const loose = render(<PageUnavailable reason='x' onRetry={() => {}} />)
-    expect(loose.container.firstElementChild).toHaveClass('grid', 'content-center', 'justify-items-center', 'lg:min-h-full')
+    expect(loose.container.firstElementChild).toHaveClass('fixed', 'inset-0', 'z-[35]', 'bg-page', 'grid', 'content-center', 'justify-items-center')
   })
 })
 

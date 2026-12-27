@@ -1,12 +1,10 @@
-import { Mic, Square, X } from 'lucide-react'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { X } from '../../../components/ui/PixelIcons'
+import { useState, type FormEvent } from 'react'
 import { Button } from '../../../components/ui/Button'
+import { ArrowRight } from '../../../components/ui/DotArrows'
 import { Field } from '../../../components/ui/Field'
-import { Notice } from '../../../components/ui/Notice'
-import { recognizerCtor, type Recognizer } from '../../../lib/speech'
-import { processDictation } from '../dictation'
 import {
-  MAX_PRONUNCIATIONS, MAX_TERMS, MAX_TERM_LENGTH, RECOGNITION_LANGUAGES, recognitionLang, SENSITIVITIES, type Sensitivity,
+  MAX_PRONUNCIATIONS, MAX_TERMS, MAX_TERM_LENGTH, RECOGNITION_LANGUAGES, SENSITIVITIES, type Sensitivity,
 } from '../oraSettings'
 import { Group, Rows, SelectRow, SwitchRow, useOra } from '../ui'
 
@@ -36,17 +34,16 @@ export function Recognition() {
           <SelectRow label="Voice sensitivity" value={account.sensitivity}
             options={SENSITIVITIES.map((s) => ({ value: s, label: SENSITIVITY_LABEL[s] }))}
             onChange={(v) => void save({ sensitivity: v })}
-            hint="How far above the room a voice must rise to count. Louder suits a noisy room or music; quieter suits a soft voice." />
+            hint="How far above the room a voice must rise to count. Louder suits a noisy room; quieter suits a soft voice." />
           <SwitchRow label="Background noise reduction" checked={account.noiseReduction} onChange={(v) => void save({ noiseReduction: v })}
-            hint="Cleans up what the outline and the test hear, not the speech recogniser. Leave it off with music playing." />
+            hint="Cleans up what the outline and the test hear, not the recogniser. Leave off with music." />
           <SwitchRow label="Echo cancellation" checked={account.echoCancellation} onChange={(v) => void save({ echoCancellation: v })}
-            hint="Removes sound from your own speakers from what the outline and the test hear, not the speech recogniser." />
+            hint="Removes your speakers' sound from what the outline and the test hear, not the recogniser." />
         </Rows>
       </Group>
 
       <Vocabulary />
       <Pronunciations />
-      <RecognitionTest />
     </div>
   )
 }
@@ -67,7 +64,7 @@ function Vocabulary() {
   }
 
   return (
-    <Group title="My words" intro="Names, businesses, projects and technical terms, spelled the way you want them. Whenever dictation writes one of them in other capitals, it is put right, and the online assistant is told to spell them exactly like this.">
+    <Group title="My words" intro="Names and terms spelled your way. Dictation puts them right, and the assistant spells them like this.">
       <form onSubmit={(e) => void add(e)} className="mt-2 flex items-start gap-2">
         <div className="min-w-0 flex-1"><Field label="Add a word or name" value={text} maxLength={MAX_TERM_LENGTH} onChange={(e) => { setText(e.target.value); setError(null) }} error={error} placeholder="For example: Okonkwo, iPhone, Q3" /></div>
         <Button type="submit" variant="secondary" className="mt-[26px]" disabled={!text.trim()}>Add</Button>
@@ -104,7 +101,7 @@ function Pronunciations() {
   }
 
   return (
-    <Group title="Corrections" intro="For a word the recogniser keeps getting wrong. When it writes the first, it is changed to the second. This corrects the text after recognising; it does not teach the recogniser how a word sounds.">
+    <Group title="Corrections" intro="Fixes a word the recogniser keeps getting wrong: the first is changed to the second, after recognising.">
       <form onSubmit={(e) => void add(e)} className="mt-2 grid items-start gap-2 sm:grid-cols-[1fr_1fr_auto]">
         <Field label="When it writes" value={heard} maxLength={MAX_TERM_LENGTH} onChange={(e) => setHeard(e.target.value)} placeholder="Aura" />
         <Field label="Change it to" value={write} maxLength={MAX_TERM_LENGTH} onChange={(e) => setWrite(e.target.value)} placeholder="ORA" />
@@ -116,105 +113,13 @@ function Pronunciations() {
           <ul aria-label="Corrections" className="ruled mt-3 text-[14px]">
             {account.pronunciations.map((p) => (
               <li key={p.heard} className="flex items-center justify-between gap-3 py-2">
-                <span className="min-w-0 break-words"><span className="text-ink2">{p.heard}</span> <span aria-hidden="true" className="text-ink3">→</span><span className="sr-only"> changed to </span> {p.write}</span>
+                <span className="min-w-0 break-words"><span className="text-ink2">{p.heard}</span> <ArrowRight aria-hidden="true" size={14} className="inline-block align-[-2px] text-ink3" /><span className="sr-only"> changed to </span> {p.write}</span>
                 <button type="button" aria-label={`Remove the correction for ${p.heard}`} onClick={() => void save({ pronunciations: account.pronunciations.filter((x) => x !== p) })}
                   className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink3 hover:bg-ink/10 hover:text-ink"><X className="x-turn" size={16} strokeWidth={1.5} aria-hidden="true" /></button>
               </li>
             ))}
           </ul>
         )}
-    </Group>
-  )
-}
-
-type TestState = 'idle' | 'starting' | 'listening' | 'done' | 'error'
-
-const ERRORS: Record<string, string> = {
-  'not-allowed': 'The microphone is blocked for this site. Allow it in your browser, then try again.',
-  'service-not-allowed': 'The browser will not let this site use speech recognition. Allow the microphone, then try again.',
-  'audio-capture': 'No microphone was found. Check your system sound settings.',
-  network: 'Speech recognition needs an internet connection in this browser, and could not reach its service.',
-  'language-not-supported': 'This browser does not support that language for speech recognition. Choose another above.',
-  'no-speech': 'Nothing was heard. Check the microphone and try again.',
-}
-
-/** Says a sample sentence into the recogniser the chat uses, with the language chosen, and shows what it wrote and what ORA would keep. */
-export function RecognitionTest() {
-  const { account, device } = useOra()
-  const lang = recognitionLang(account)
-  const supported = recognizerCtor() !== null
-  const [state, setState] = useState<TestState>('idle')
-  const [heard, setHeard] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const rec = useRef<Recognizer | null>(null)
-
-  const close = () => {
-    const r = rec.current
-    rec.current = null
-    if (!r) return
-    r.onresult = null; r.onerror = null; r.onend = null; r.onaudiostart = null
-    try { r.abort() } catch { /* already stopped */ }
-  }
-  useEffect(() => close, [])
-
-  const start = () => {
-    const Ctor = recognizerCtor()
-    if (!Ctor) return
-    close()
-    setHeard(''); setError(null); setState('starting')
-    const r = new Ctor()
-    rec.current = r
-    r.lang = lang
-    r.continuous = false
-    r.interimResults = true
-    r.maxAlternatives = 1
-    let got = false
-    r.onaudiostart = () => setState('listening')
-    r.onresult = (e) => {
-      let said = ''
-      for (let i = 0; i < e.results.length; i++) said += ` ${e.results[i]![0]!.transcript}`
-      got = true
-      setHeard(said.trim())
-    }
-    r.onerror = (e) => {
-      close()
-      setError(ERRORS[e.error ?? ''] ?? 'Speech recognition stopped unexpectedly. Try again.')
-      setState('error')
-    }
-    r.onend = () => {
-      if (rec.current !== r) return
-      close()
-      setState('done')
-      if (!got) setError(ERRORS['no-speech']!)
-    }
-    try { r.start() } catch { close(); setError('Speech recognition could not start. Try again.'); setState('error') }
-  }
-
-  const running = state === 'starting' || state === 'listening'
-  const written = heard ? processDictation(heard, { ...account, lang }) : ''
-
-  return (
-    <Group title="Test recognition" intro="Say the sample below and see what comes out, with your language, words and corrections applied.">
-      {!supported ? <div className="mt-2"><Notice>This browser has no speech recognition. Chrome or Edge do.</Notice></div> : (
-        <>
-          <p className="mt-2 rounded-control bg-raised px-3 py-2.5 text-[14px]">Say: <em className="not-italic font-medium">“Remind me to call Ada tomorrow at three in the afternoon.”</em></p>
-          <div className="mt-3 flex flex-wrap items-center gap-3">
-            {running
-              ? <Button variant="secondary" onClick={() => { close(); setState('done') }}><Square size={14} strokeWidth={1.5} aria-hidden="true" />Stop</Button>
-              : <Button onClick={start} disabled={!device.micAllowed}><Mic size={16} strokeWidth={1.5} aria-hidden="true" />Start test</Button>}
-            <span className="meta">Language: {lang}</span>
-          </div>
-          {!device.micAllowed && <p className="mt-2 text-[13px] text-ink2">Switch the microphone on for this device (Voice &amp; listening) to test.</p>}
-          <p role="status" className="mt-3 text-[13px] text-ink2">{state === 'starting' ? 'Waiting for the microphone. If your browser asks, choose Allow.' : state === 'listening' ? 'Listening. Say the sentence.' : ''}</p>
-          {(heard || state === 'done') && !error && (
-            <dl className="mt-2 grid gap-3 text-[14px]">
-              <div><dt className="label">It heard</dt><dd className="mt-0.5 rounded-control border border-line px-3 py-2">{heard || '…'}</dd></div>
-              <div><dt className="label">Written in the chat as</dt><dd className="mt-0.5 rounded-control border border-line px-3 py-2">{written || '…'}</dd></div>
-            </dl>
-          )}
-          {error && <div className="mt-3"><Notice tone="error">{error}</Notice></div>}
-        </>
-      )}
     </Group>
   )
 }

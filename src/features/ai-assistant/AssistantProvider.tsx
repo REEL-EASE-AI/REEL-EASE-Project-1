@@ -1,4 +1,4 @@
-import { Mic } from 'lucide-react'
+import { Mic } from '../../components/ui/PixelIcons'
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useAuth } from '../../app/AuthProvider'

@@ -38,7 +38,7 @@ async function show() {
         <Routes>
           <Route element={<AppShell />}>
             <Route path="/app/settings" element={<Link to="/app/settings/ora/voice">Open ORA settings</Link>} />
-            <Route path="/app/settings/ora/:section" element={<Link to="/app/settings/ora/privacy">Privacy section</Link>} />
+            <Route path="/app/settings/ora/:section" element={<Link to="/app/settings/ora/responses">Responses section</Link>} />
           </Route>
         </Routes>
       </DataProvider></AuthProvider>
@@ -54,7 +54,7 @@ describe('a screen opens at its top', () => {
     const { scroll, user } = await show()
     scroll.top = 640 // the bottom of Settings, where the ORA card is
     await user.click(screen.getByRole('link', { name: 'Open ORA settings' }))
-    await screen.findByRole('link', { name: 'Privacy section' })
+    await screen.findByRole('link', { name: 'Responses section' })
     expect(scroll.top).toBe(0)
   })
 
@@ -62,7 +62,7 @@ describe('a screen opens at its top', () => {
     const { scroll, user } = await show()
     await user.click(screen.getByRole('link', { name: 'Open ORA settings' }))
     scroll.top = 480
-    await user.click(await screen.findByRole('link', { name: 'Privacy section' }))
+    await user.click(await screen.findByRole('link', { name: 'Responses section' }))
     expect(scroll.top).toBe(0)
   })
 })

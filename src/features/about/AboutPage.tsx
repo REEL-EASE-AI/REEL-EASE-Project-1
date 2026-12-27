@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { BookOpen, ShieldCheck, Sparkles, Undo2 } from 'lucide-react'
+import { BookOpen, ShieldCheck, Sparkles, Undo2 } from '../../components/ui/PixelIcons'
 import { useAuth } from '../../app/AuthProvider'
 import { useTitle } from '../blog/useTitle'
 import { SiteFooter, SiteHeader } from '../landing/SiteChrome'

@@ -1,13 +1,10 @@
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft } from '../../components/ui/DotArrows'
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
 import { Link, Navigate, NavLink, useParams } from 'react-router-dom'
 import { Notice } from '../../components/ui/Notice'
-import { PageHeader } from '../../components/ui/PageHeader'
 import { cn } from '../../lib/cn'
 import { TWIN } from '../ai-assistant/twin'
 import { useOraAccount, useOraDevice, useOraSaver, type OraAccount } from './oraSettings'
-import { Conversation } from './sections/Conversation'
-import { Privacy } from './sections/Privacy'
 import { Recognition } from './sections/Recognition'
 import { Responses } from './sections/Responses'
 import { VoiceListening } from './sections/VoiceListening'
@@ -18,8 +15,6 @@ export const ORA_SECTIONS: Array<{ id: string; label: string; Page: ComponentTyp
   { id: 'voice', label: 'Voice & listening', Page: VoiceListening },
   { id: 'recognition', label: 'Personalize Voice', Page: Recognition },
   { id: 'responses', label: 'Voice & responses', Page: Responses },
-  { id: 'conversation', label: 'History', Page: Conversation },
-  { id: 'privacy', label: 'Privacy & security', Page: Privacy },
 ]
 
 /**
@@ -73,11 +68,14 @@ export function OraSettingsPage() {
   return (
     <OraContext.Provider value={ctx}>
       <div className="w-full">
-        <Link to="/app/settings" className="mb-3 inline-flex items-center gap-1.5 text-[13px] font-medium text-accent hover:underline">
-          <ArrowLeft size={14} strokeWidth={1.5} aria-hidden="true" />Back
-        </Link>
-        <PageHeader title={`${TWIN.full} settings`}
-          actions={<p role="status" aria-live="polite" className={cn('text-[13px]', error ? 'text-danger' : 'text-ink3')}>{pending > 0 ? 'Saving…' : error ? 'Not saved' : saved ? 'Saved' : ''}</p>} />
+        {/* No title on the page (the top bar says where this is); the heading is there for screen readers. */}
+        <h1 className="sr-only">{`${TWIN.full} settings`}</h1>
+        <div className="mb-5 flex items-center justify-between gap-3">
+          <Link to="/app/settings" className="inline-flex items-center gap-1.5 text-[13px] font-medium text-accent hover:underline">
+            <ArrowLeft size={14} strokeWidth={1.5} aria-hidden="true" />Back
+          </Link>
+          <p role="status" aria-live="polite" className={cn('text-[13px]', error ? 'text-danger' : 'text-ink3')}>{pending > 0 ? 'Saving…' : error ? 'Not saved' : saved ? 'Saved' : ''}</p>
+        </div>
 
         <div className="grid items-start gap-6 lg:grid-cols-[13.5rem_minmax(0,1fr)]">
           <nav ref={nav} aria-label={`${TWIN.full} settings sections`} className="-mx-4 min-w-0 sm:-mx-6 lg:sticky lg:top-0 lg:mx-0">

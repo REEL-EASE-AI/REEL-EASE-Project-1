@@ -25,6 +25,13 @@ describe('the schedule page', () => {
     await setup()
     expect(screen.getByRole('heading', { name: 'My Schedule' }).parentElement!.children).toHaveLength(1)
   })
+
+  it('has Add event as blue words with no box round them', async () => {
+    await setup()
+    const add = screen.getByRole('button', { name: 'Add event' })
+    expect(add).toHaveClass('text-accent')
+    expect(add.className).not.toMatch(/\bbg-/)
+  })
 })
 
 describe('deleting from the schedule', () => {
@@ -77,27 +84,30 @@ describe('ending an event', () => {
     expect(within((await screen.findByText('Dentist')).closest('li')!).queryByRole('button', { name: 'End Dentist now' })).not.toBeInTheDocument()
   })
 
-  it('can also be ended from the event details, next to Delete, and then the dialog closes', async () => {
+  it('is ended from the event details with one End button, which keeps the event, and then the dialog closes', async () => {
     midAppointment()
     const user = userEvent.setup()
     const me = await setup()
     await user.click(within((await screen.findByText('Dentist')).closest('li')!).getByRole('button', { name: /^Dentist/ }))
     const dialog = screen.getByRole('dialog', { name: 'Event details' })
-    expect(within(dialog).getByRole('button', { name: 'Delete' })).toBeInTheDocument()
-    await user.click(within(dialog).getByRole('button', { name: 'End now' }))
+    expect(within(dialog).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument() // End is the only one
+    expect(within(dialog).queryByRole('button', { name: 'End now' })).not.toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'End' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Event details' })).not.toBeInTheDocument())
     const saved = (await backend.data(me.id).load()).schedule.find((s) => s.title === 'Dentist')!
     expect(new Date(saved.ends_at!).getHours() * 60 + new Date(saved.ends_at!).getMinutes()).toBe(13 * 60 + 30)
   })
 
-  it('has no End in the details of an event that is not on now', async () => {
+  it('has End, and no Delete, in the details of an event that is not on now, and End takes it off the calendar', async () => {
     const d = new Date(); d.setHours(12, 0, 0, 0); vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(d)
     const user = userEvent.setup()
     await setup()
     await user.click(within((await screen.findByText('Dentist')).closest('li')!).getByRole('button', { name: /^Dentist/ }))
     const dialog = screen.getByRole('dialog', { name: 'Event details' })
     expect(within(dialog).queryByRole('button', { name: 'End now' })).not.toBeInTheDocument()
-    expect(within(dialog).getByRole('button', { name: 'Delete' })).toBeInTheDocument()
+    expect(within(dialog).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'End' }))
+    await waitFor(() => expect(screen.queryByText('Dentist')).not.toBeInTheDocument())
   })
 })
 
@@ -226,13 +236,16 @@ describe('opening an event', () => {
     expect(new Date(s.ends_at).getTime() - new Date(s.starts_at).getTime()).toBe(3_600_000)
   })
 
-  it('deletes the event from its details', async () => {
-    const user = userEvent.setup()
-    const me = await setup()
-    await user.click(within((await screen.findByText('Dentist')).closest('li')!).getByRole('button', { name: /^Dentist/ }))
-    await user.click(within(screen.getByRole('dialog', { name: 'Event details' })).getByRole('button', { name: 'Delete' }))
-    await waitFor(() => expect(screen.queryByText('Dentist')).not.toBeInTheDocument())
-    expect((await backend.data(me.id).load()).schedule.some((s) => s.title === 'Dentist')).toBe(false)
+  it('removes an event that is not on now with End in its details', async () => {
+    const d = new Date(); d.setHours(12, 0, 0, 0); vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(d) // before the Dentist at 13:00
+    try {
+      const user = userEvent.setup()
+      const me = await setup()
+      await user.click(within((await screen.findByText('Dentist')).closest('li')!).getByRole('button', { name: /^Dentist/ }))
+      await user.click(within(screen.getByRole('dialog', { name: 'Event details' })).getByRole('button', { name: 'End' }))
+      await waitFor(() => expect(screen.queryByText('Dentist')).not.toBeInTheDocument())
+      expect((await backend.data(me.id).load()).schedule.some((s) => s.title === 'Dentist')).toBe(false)
+    } finally { vi.useRealTimers() }
   })
 
   it('has a venue box when an event is added, and it is saved with the event', async () => {

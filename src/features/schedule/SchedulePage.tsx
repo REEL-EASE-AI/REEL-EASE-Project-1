@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
-import { CircleStop, MapPin, Plus, Trash2 } from 'lucide-react'
+import { CircleStop, MapPin, Plus, Trash2 } from '../../components/ui/PixelIcons'
 import { useStore } from '../../app/DataProvider'
-import { Button } from '../../components/ui/Button'
 import { Notice } from '../../components/ui/Notice'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { PlainSelect } from '../../components/ui/PlainSelect'
@@ -66,7 +65,7 @@ export function SchedulePage() {
   return (
     <>
       <PageHeader title="My Schedule"
-        actions={<Button size="sm" onClick={() => setAdding(true)}><Plus size={14} strokeWidth={1.5} />Add event</Button>} />
+        actions={<button type="button" onClick={() => setAdding(true)} className="inline-flex h-8 items-center gap-1.5 rounded-control text-[13px] font-semibold text-accent transition-colors duration-150 ease-calm hover:text-accent-hover"><Plus size={14} strokeWidth={1.5} aria-hidden="true" />Add event</button>} />
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <label className="sr-only" htmlFor="sch-month">Month</label>

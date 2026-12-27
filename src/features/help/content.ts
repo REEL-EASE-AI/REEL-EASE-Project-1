@@ -94,13 +94,11 @@ export const TOPICS: Topic[] = [
       },
       {
         id: 'old-chats', question: 'Where are my earlier chats?',
-        answer: ['They are listed by title in History. Open one to read it, or delete it there, or clear them all. By default they are kept until you close the tab.'],
-        link: { label: 'Open History', to: `${SETTINGS}/conversation` },
+        answer: ['Open the chat and press the History icon at the top. Click an earlier conversation to carry on from it. By default they are kept until you close the tab.'],
       },
       {
         id: 'learns', question: 'What does Taskflo AI (ORA) know about me?',
-        answer: ['Only short notes about things you told it about yourself. It is meant to say what it kept, and every note is listed in History, where you can delete any of them or switch learning off.'],
-        link: { label: 'Open History', to: `${SETTINGS}/conversation` },
+        answer: ['Only short notes about things you told it about yourself. It is meant to say what it kept.'],
       },
       {
         id: 'basic', question: 'Taskflo AI (ORA) only understands a few things', only: 'demo',

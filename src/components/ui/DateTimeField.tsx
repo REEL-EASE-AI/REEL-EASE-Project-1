@@ -1,4 +1,5 @@
-import { ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { X } from './PixelIcons'
+import { ChevronLeft, ChevronRight } from './DotArrows'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useVisibleArea } from '../../hooks/useVisibleArea'

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
-import { ArrowUp, X } from 'lucide-react'
+import { X } from '../../components/ui/PixelIcons'
+import { ArrowUp } from '../../components/ui/DotArrows'
 import { GRADIENT_PERIOD_MS, ringAt } from './ringColours'
 
 const PITCH = 5 // px between bars

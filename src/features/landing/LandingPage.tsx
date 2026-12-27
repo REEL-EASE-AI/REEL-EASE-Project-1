@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { ListChecks, ShieldCheck, Sparkles } from 'lucide-react'
+import { ListChecks, ShieldCheck, Sparkles } from '../../components/ui/PixelIcons'
 import { useAuth } from '../../app/AuthProvider'
 import { HowItWorks } from './HowItWorks'
 import { BriefingArt, DoneArt, OnlyYoursArt } from './productArt'
@@ -27,8 +27,8 @@ export function LandingPage() {
       <main>
         <section className="mx-auto grid max-w-[1200px] gap-x-12 gap-y-8 px-5 pb-16 pt-10 sm:px-8 sm:pt-14 lg:grid-cols-2 lg:pt-[4.5rem]">
           <h1 {...reveal(0)} className="text-[40px] font-medium leading-[1.1] tracking-[-0.02em] sm:text-[48px] lg:col-start-1 lg:row-start-1 lg:text-[54px]">
-            <span className="relative block"><span aria-hidden="true" className="relative top-[0.22em] text-[1.4em] font-extrabold leading-[0] text-accent xl:absolute xl:right-full xl:top-0 xl:leading-[1.1]">“</span>Write/Say it.</span>{' '}
-            <span className="block text-accent">Let ORA sort the day.<span aria-hidden="true" className="relative top-[0.22em] text-[1.4em] font-extrabold leading-[0]">”</span></span>
+            <span className="relative block"><span aria-hidden="true" className="absolute right-full top-0 text-[0.9em] font-extrabold leading-[1.1] text-accent sm:relative sm:right-auto sm:top-[0.22em] sm:text-[1.4em] sm:leading-[0] xl:absolute xl:right-full xl:top-0 xl:leading-[1.1]">“</span>Write/Say it.</span>{' '}
+            <span className="block text-accent">Let ORA sort the day.<span aria-hidden="true" className="relative top-[0.22em] text-[0.9em] font-extrabold leading-[0] sm:text-[1.4em]">”</span></span>
           </h1>
           <p {...reveal(1)} className="max-w-[28rem] text-justify text-[16px] leading-6 text-ink2 lg:col-start-2 lg:row-start-1 lg:pt-5">
             Taskflo is a notebook for your lists, tasks and schedule. Tell Taskflo AI (ORA) what you need to do in plain words, and it adds the tasks, the order and the time blocks. If it gets something wrong, say “undo” within 30 seconds and it puts it back.

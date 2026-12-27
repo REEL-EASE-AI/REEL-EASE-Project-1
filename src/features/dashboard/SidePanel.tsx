@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Plus } from 'lucide-react'
+import { Plus } from '../../components/ui/PixelIcons'
 import { useStore } from '../../app/DataProvider'
 import { Notice } from '../../components/ui/Notice'
 import { SlidingTabs } from '../../components/ui/SlidingTabs'

@@ -102,8 +102,6 @@ export const GUIDE: DocumentContent = {
           list: [
             'Personalize Voice: names to add under My words, and corrections for words it keeps getting wrong.',
             'Voice & responses: whether replies are read aloud, the volume, the speaking style and the reply length.',
-            'History: your conversations, and the short notes it keeps about you, each of which you can delete. You can also switch learning off here.',
-            'Privacy & security: what it can reach and what it sends, and a button to download your data.',
           ],
         },
       ],

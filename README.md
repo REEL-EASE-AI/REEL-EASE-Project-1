@@ -99,7 +99,7 @@ Everything here is off until the person turns it on, one device at a time (the c
 
 ### ORA settings
 
-Settings, ORA settings (`/app/settings/ora`) has five sections: Voice & listening, Personalize Voice, Voice & responses, History, and Privacy & security. Choices about this computer (microphone, the voice, speed, volume, sound effects) are kept in that browser; choices about how ORA behaves (language, sensitivity, learning) follow the account in `user_settings.ora_settings`. A change is shown as saved only after storage confirms it; a failed save shows its reason and leaves the control as it was. Every control does something: what the app lacks is left out, not shown as a dead switch. History lists your conversations with ORA (the latest 30, kept in this tab) and each can be deleted. Privacy & security is the privacy statement, and every line of it is something the app does (`tests/unit/oraSettingsPage.test.tsx` fails if a claim for something not built comes back).
+Settings, ORA settings (`/app/settings/ora`) has three sections: Voice & listening, Personalize Voice, and Voice & responses. Choices about this computer (microphone, the voice, speed, volume, sound effects) are kept in that browser; choices about how ORA behaves (language, sensitivity, learning) follow the account in `user_settings.ora_settings`. A change is shown as saved only after storage confirms it; a failed save shows its reason and leaves the control as it was. Every control does something: what the app lacks is left out, not shown as a dead switch.
 
 ## Signing up, the Terms, and passwords
 

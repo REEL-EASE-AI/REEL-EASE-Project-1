@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useMatch, useNavigate } from 'react-router-dom'
-import { CircleHelp, Search } from 'lucide-react'
+import { CircleHelp, Search } from '../ui/PixelIcons'
 import { useStore } from '../../app/DataProvider'
 import { useMedia } from '../../hooks/useMedia'
 import { cn } from '../../lib/cn'

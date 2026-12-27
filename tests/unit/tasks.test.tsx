@@ -19,6 +19,12 @@ async function setup() {
 }
 
 describe('tasks (demo backend)', () => {
+  it('has no line of counts under the My Tasks heading', async () => {
+    await setup()
+    expect(screen.getByRole('heading', { name: 'My Tasks' }).parentElement!.children).toHaveLength(1)
+    expect(screen.queryByText(/unfinished/)).not.toBeInTheDocument()
+  })
+
   it('adds, completes and deletes a task and keeps the open count accurate', async () => {
     const user = userEvent.setup()
     await setup()

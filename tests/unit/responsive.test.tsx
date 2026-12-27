@@ -108,7 +108,7 @@ describe('the dashboard on a desktop', () => {
     expect(document.querySelector('main')).toHaveClass('dark:lg:bg-page')
   })
 
-  it('has glass for its pull-out sidebar, firmer while it is open over the page, with the new icons in it', async () => {
+  it('has pure glass for its pull-out sidebar, with no fill of its own whether it is shut or open, with the pixel icons in it', async () => {
     const user = userEvent.setup()
     await open('/app')
     const rail = document.querySelector('aside')!
@@ -117,12 +117,12 @@ describe('the dashboard on a desktop', () => {
     const glass = rail.firstElementChild as HTMLElement
     expect(glass).toHaveClass('glass', 'glass-side', 'flex', 'h-full', 'flex-col', 'overflow-hidden')
     expect(glass).not.toHaveClass('bg-card/70')
-    for (const link of within(rail).getAllByRole('link')) expect(link.querySelector('svg [fill-opacity]')).not.toBeNull() // duotone icons
+    for (const link of within(rail).getAllByRole('link')) expect(link.querySelector('svg.pixel-icon')).not.toBeNull() // pixel icons
     await user.hover(rail)
     expect(rail).toHaveClass('w-[268px]', 'shadow-float')
-    expect(glass).toHaveClass('bg-card/70', 'dark:bg-card/70') // firmer, so the words can be read over the page
+    expect(glass.className).not.toMatch(/\bbg-|dark:bg-/) // nothing darkens it while it is open over the page
     await user.unhover(rail)
-    expect(glass).not.toHaveClass('bg-card/70')
+    expect(glass.className).not.toMatch(/\bbg-|dark:bg-/)
   })
 
   it('has the phone header’s flat liquid glass for its top bar, with the menus still opening from it', async () => {

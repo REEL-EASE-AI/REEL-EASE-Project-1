@@ -1,4 +1,6 @@
-import { Check, ChevronRight, Globe, Search, Sparkles, UserRound, type LucideIcon } from 'lucide-react'
+import { Check, Globe, Search, Sparkles, UserRound } from '../ui/PixelIcons'
+import type { LucideIcon } from 'lucide-react'
+import { ChevronRight } from '../ui/DotArrows'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../app/AuthProvider'

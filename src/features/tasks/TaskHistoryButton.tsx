@@ -1,4 +1,4 @@
-import { History } from 'lucide-react'
+import { History } from '../../components/ui/PixelIcons'
 import { useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../../app/AuthProvider'
 import { useStore } from '../../app/DataProvider'

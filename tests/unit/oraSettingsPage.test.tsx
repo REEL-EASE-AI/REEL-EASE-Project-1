@@ -4,13 +4,11 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from '../../src/app/AuthProvider'
 import { DataProvider, useStore } from '../../src/app/DataProvider'
 import { useWakeOn, useWakeWord } from '../../src/features/ai-assistant/wake'
-import { CHAT_CLEARED, archiveChat, clearChat, loadChat, loadHistory, saveChat } from '../../src/features/ai-assistant/chatMemory'
 import { OraSettingsPage } from '../../src/features/ora/OraSettingsPage'
 import { WAKE_NAMES } from '../../src/lib/wakeWord'
 import { backend } from '../../src/services'
 import { DEMO_EMAIL, DEMO_PASSWORD } from '../../src/services/demoService'
 import { ServiceError } from '../../src/services/types'
-import type { AiAction } from '../../src/types'
 
 /** ORA's settings page, end to end on the demo backend (the browser's storage stands in for the database). */
 
@@ -44,10 +42,6 @@ function Ready() {
   return loading ? null : <i data-testid="ready" />
 }
 
-const action = (over: Partial<AiAction>): AiAction => ({
-  id: crypto.randomUUID(), kind: 'create_tasks', summary: 'Add two tasks', payload: { tasks: [] }, status: 'proposed', error: null, created_at: new Date().toISOString(), ...over,
-})
-
 async function open(path = '/app/settings/ora', seed?: (userId: string) => void | Promise<void>) {
   localStorage.clear()
   sessionStorage.clear()
@@ -63,7 +57,7 @@ async function open(path = '/app/settings/ora', seed?: (userId: string) => void 
       </DataProvider></AuthProvider>
     </MemoryRouter>,
   )
-  await screen.findByRole('heading', { name: 'Taskflo AI (ORA) settings' }, { timeout: 4000 })
+  await screen.findByRole('heading', { name: 'Taskflo AI (ORA) settings', hidden: true }, { timeout: 4000 }) // there for screen readers only
   await screen.findByTestId('ready', {}, { timeout: 4000 })
   return me
 }
@@ -80,12 +74,13 @@ afterEach(() => {
 })
 
 describe('the sections', () => {
-  it('opens Voice & listening at the bare address, with five sections, and no Overview, AI engine, Command execution, Pause & stop, Advanced or Activity & logs', async () => {
+  it('opens Voice & listening at the bare address, with three sections, and no Overview, AI engine, Command execution, Pause & stop, Advanced or Activity & logs', async () => {
     await open('/app/settings/ora')
     expect(screen.getByRole('region', { name: 'Voice & listening' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Taskflo AI (ORA) settings', hidden: true })).toHaveClass('sr-only') // no title on the page, only for screen readers
     const nav = screen.getByRole('navigation', { name: 'Taskflo AI (ORA) settings sections' })
     expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual([
-      'Voice & listening', 'Personalize Voice', 'Voice & responses', 'History', 'Privacy & security',
+      'Voice & listening', 'Personalize Voice', 'Voice & responses',
     ])
     expect(within(nav).queryByRole('link', { name: 'Overview' })).not.toBeInTheDocument()
     for (const gone of ['AI engine', 'Command execution', 'Permissions & approvals', 'Pause & stop', 'Advanced', 'Activity & logs']) expect(within(nav).queryByRole('link', { name: gone })).not.toBeInTheDocument()
@@ -102,8 +97,8 @@ describe('the sections', () => {
     expect(screen.queryByRole('button', { name: 'Stop everything' })).not.toBeInTheDocument()
   })
 
-  it('sends the addresses of the sections that were taken out to the first section too', async () => {
-    for (const old of ['engine', 'commands', 'advanced', 'activity']) {
+  it('sends the addresses of the sections that were taken out (History and Privacy & security among them) to the first section too', async () => {
+    for (const old of ['engine', 'commands', 'advanced', 'activity', 'conversation', 'privacy']) {
       cleanup()
       await open(`/app/settings/ora/${old}`)
       expect(screen.getByRole('region', { name: 'Voice & listening' })).toBeInTheDocument()
@@ -161,7 +156,7 @@ describe('Respond when I say ORA', () => {
     await open('/app/settings/ora/voice')
     expect(screen.getByText(/Off until you turn it on\./)).toBeInTheDocument()
     const hint = screen.getByText(/Off until you turn it on\./).closest('p')!
-    expect(hint).toHaveTextContent("Off until you turn it on. Listens only while Taskflo is open, using your browser's speech recognition. Say its name and what you want, and it answers out loud. No audio is recorded.")
+    expect(hint).toHaveTextContent('Off until you turn it on. Listens only while Taskflo is open. No audio is recorded.')
   })
 
   it('only ever says "Listening. Say ORA.", and never writes out what was said', async () => {
@@ -187,270 +182,6 @@ describe('Respond when I say ORA', () => {
     expect(screen.getByText(/Not listening: the microphone is switched off for this device/)).toBeInTheDocument()
     expect(JSON.parse(localStorage.getItem(`taskflow.ora.device.${me.id}`)!).micAllowed).toBe(false) // kept on this computer
     expect((await stored(me.id)).ora).toBeUndefined() // and not on the account
-  })
-})
-
-describe('History', () => {
-  const said = [
-    { id: 'm1', role: 'user' as const, content: 'what is on today' },
-    { id: 'm2', role: 'assistant' as const, content: 'You have a dentist visit at 3pm.', proposals: [action({ summary: 'Add a task' })] },
-    { id: 'm3', role: 'user' as const, content: 'remind me at 2' },
-  ]
-  const earlier = [{ id: 'e1', role: 'user' as const, content: 'plan my week please' }, { id: 'e2', role: 'assistant' as const, content: 'Here is a plan.' }]
-  const oldest = [{ id: 'o1', role: 'user' as const, content: 'so when I say do this do that do this to that we should make sure you do those things' }]
-
-  it('lists the conversations by title, newest first, and nothing else: no bubbles, controls, headings or explanations', async () => {
-    await open('/app/settings/ora/conversation', (id) => {
-      archiveChat(id, 'tab', oldest, 1000)
-      archiveChat(id, 'tab', earlier, 2000)
-      saveChat(id, 'tab', said)
-    })
-    const list = screen.getByRole('list', { name: 'Your conversations with Taskflo AI (ORA)' })
-    const rows = within(list).getAllByRole('button', { expanded: false }) // the titles; each also has a delete button
-    expect(rows.map((r) => r.textContent)).toEqual(['What is on today', 'Plan my week please', 'So when I say do this do that do this…'])
-    expect(screen.queryByText('You have a dentist visit at 3pm.')).not.toBeInTheDocument() // nothing is opened until asked
-    const page = list.closest('section')!
-    expect(page).toHaveAttribute('aria-label', 'History')
-    expect(within(page).queryAllByRole('heading')).toHaveLength(0)
-    for (const kind of ['switch', 'combobox', 'slider', 'radio']) expect(within(page).queryAllByRole(kind)).toHaveLength(0)
-    for (const gone of [/While you talk/, /Let me interrupt/, /Ask when I am unclear/, /What it remembers of this chat/, /Chat history/, /Keep the conversation/,
-      /Clear chat/, /Voice commands such as/, /Memory between chats/, /Resuming an interrupted task/, /Not available/]) {
-      expect(screen.queryByText(gone)).not.toBeInTheDocument()
-    }
-  })
-
-  it('lets the person clear the whole history, after a question, and tells an open chat to empty itself', async () => {
-    const user = userEvent.setup()
-    const me = await open('/app/settings/ora/conversation', (id) => { archiveChat(id, 'tab', oldest, 1000); archiveChat(id, 'tab', earlier, 2000); saveChat(id, 'tab', said) })
-    expect(screen.getByRole('heading', { name: 'Clear history' })).toBeInTheDocument()
-    expect(screen.getByText('3 conversations kept')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Clear history' }))
-    expect(screen.getByText('Clear all history?')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Cancel' }))
-    expect(loadHistory(me.id, 'tab')).toHaveLength(2) // "Cancel" deletes nothing
-    expect(screen.getByRole('button', { name: 'What is on today' })).toBeInTheDocument()
-
-    const cleared = vi.fn()
-    window.addEventListener(CHAT_CLEARED, cleared)
-    await user.click(screen.getByRole('button', { name: 'Clear history' }))
-    await user.click(screen.getByRole('button', { name: 'Yes, clear it' }))
-    window.removeEventListener(CHAT_CLEARED, cleared)
-    expect(cleared).toHaveBeenCalledTimes(1)
-    expect(loadHistory(me.id, 'tab')).toEqual([])
-    expect(loadChat(me.id, 'tab', 0)).toEqual([])
-    expect(await screen.findByText('No conversation kept yet.')).toBeInTheDocument()
-    expect(screen.getByText('History cleared')).toBeInTheDocument()
-    expect(screen.getByText('0 conversations kept')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Clear history' })).toBeDisabled() // nothing left to clear
-    const clear = screen.getByRole('button', { name: 'Clear history' }) // red words with no box round them
-    expect(clear.className).toMatch(/\btext-danger\b/)
-    expect(clear.className).not.toMatch(/\bborder\b|\bbg-/)
-  })
-
-  it('does not touch tasks, the schedule or the activity log when the history is cleared', async () => {
-    const user = userEvent.setup()
-    const me = await open('/app/settings/ora/conversation', (id) => { saveChat(id, 'tab', said) })
-    const before = await backend.data(me.id).load()
-    await user.click(screen.getByRole('button', { name: 'Clear history' }))
-    await user.click(screen.getByRole('button', { name: 'Yes, clear it' }))
-    const after = await backend.data(me.id).load()
-    expect(after.tasks).toEqual(before.tasks)
-    expect(after.lists).toEqual(before.lists)
-    expect(after.schedule).toEqual(before.schedule)
-    expect(after.actions).toEqual(before.actions)
-  })
-
-  it('has nothing to clear, and says so, when no conversation is kept', async () => {
-    await open('/app/settings/ora/conversation')
-    expect(screen.getByText('0 conversations kept')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Clear history' })).toBeDisabled()
-    expect(screen.queryByText('History cleared')).not.toBeInTheDocument()
-  })
-
-  it('opens one conversation to show what was said, and closes it again', async () => {
-    const user = userEvent.setup()
-    await open('/app/settings/ora/conversation', (id) => { archiveChat(id, 'tab', earlier, 2000); saveChat(id, 'tab', said) })
-    await user.click(screen.getByRole('button', { name: 'What is on today' }))
-    const shown = screen.getByRole('list', { name: 'What is on today: what was said' })
-    expect(within(shown).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['You: what is on today', 'ORA: You have a dentist visit at 3pm.', 'You: remind me at 2'])
-    expect(screen.queryByText('Here is a plan.')).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Plan my week please' })) // opening another closes the first
-    expect(screen.getByText('Here is a plan.')).toBeInTheDocument()
-    expect(screen.queryByText('You have a dentist visit at 3pm.')).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Plan my week please' }))
-    expect(screen.queryByText('Here is a plan.')).not.toBeInTheDocument()
-  })
-
-  it('deletes one conversation after a question, and leaves the others alone', async () => {
-    const user = userEvent.setup()
-    const me = await open('/app/settings/ora/conversation', (id) => { archiveChat(id, 'tab', oldest, 1000); archiveChat(id, 'tab', earlier, 2000); saveChat(id, 'tab', said) })
-    await user.click(screen.getByRole('button', { name: 'Plan my week please' })) // open it, so closing it with the delete can be seen
-    expect(screen.getByText('Here is a plan.')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Delete conversation: Plan my week please' }))
-    expect(screen.getByText('Delete this conversation?')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Cancel' }))
-    expect(screen.getByRole('button', { name: 'Plan my week please' })).toBeInTheDocument() // "Cancel" deletes nothing
-    await user.click(screen.getByRole('button', { name: 'Delete conversation: Plan my week please' }))
-    await user.click(screen.getByRole('button', { name: 'Delete conversation' }))
-    expect(screen.queryByRole('button', { name: 'Plan my week please' })).not.toBeInTheDocument()
-    expect(screen.queryByText('Here is a plan.')).not.toBeInTheDocument()
-    const list = screen.getByRole('list', { name: 'Your conversations with Taskflo AI (ORA)' })
-    expect(within(list).getAllByRole('button', { expanded: false }).map((r) => r.textContent)).toEqual(['What is on today', 'So when I say do this do that do this…'])
-    expect(loadHistory(me.id, 'tab').map((p) => p.id)).toEqual(['o1'])
-    expect(loadChat(me.id, 'tab', 0)).toHaveLength(3)
-  })
-
-  it('deleting the conversation in progress tells an open chat to empty itself', async () => {
-    const user = userEvent.setup()
-    const me = await open('/app/settings/ora/conversation', (id) => { archiveChat(id, 'tab', earlier, 2000); saveChat(id, 'tab', said) })
-    const cleared = vi.fn()
-    window.addEventListener(CHAT_CLEARED, cleared)
-    await user.click(screen.getByRole('button', { name: 'Delete conversation: What is on today' }))
-    await user.click(screen.getByRole('button', { name: 'Delete conversation' }))
-    window.removeEventListener(CHAT_CLEARED, cleared)
-    expect(cleared).toHaveBeenCalledTimes(1)
-    expect(loadChat(me.id, 'tab', 0)).toEqual([])
-    expect(screen.queryByRole('button', { name: 'What is on today' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Plan my week please' })).toBeInTheDocument()
-  })
-
-  it('says so when there is nothing kept, and follows the chat as it is written, ended and deleted', async () => {
-    const me = await open('/app/settings/ora/conversation')
-    expect(screen.getByText('No conversation kept yet.')).toBeInTheDocument()
-    act(() => saveChat(me.id, 'tab', said.slice(0, 1)))
-    expect(await screen.findByRole('button', { name: 'What is on today' })).toBeInTheDocument()
-    act(() => { archiveChat(me.id, 'tab', said.slice(0, 1)); saveChat(me.id, 'tab', []) }) // New chat: the one in progress moves down, nothing is lost
-    expect(await screen.findByRole('button', { name: 'What is on today' })).toBeInTheDocument()
-    expect(within(screen.getByRole('list', { name: 'Your conversations with Taskflo AI (ORA)' })).getAllByRole('button', { expanded: false })).toHaveLength(1) // moved, not listed twice
-    act(() => { clearChat(me.id) })
-    expect(await screen.findByText('No conversation kept yet.')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'What is on today' })).not.toBeInTheDocument()
-  })
-
-  it('reads the place the person chose to keep them in, and nowhere else', async () => {
-    await open('/app/settings/ora/conversation', (id) => { archiveChat(id, 'device', earlier); saveChat(id, 'device', said.slice(0, 1)) })
-    expect(screen.getByText('No conversation kept yet.')).toBeInTheDocument() // kept on the device, but the choice is "until this tab is closed"
-  })
-})
-
-describe('what it knows about me', () => {
-  const notes = ['Likes to plan the evening before', 'Sister is called Sandra']
-  const card = () => screen.getByRole('region', { name: 'What Taskflo AI (ORA) knows about you' })
-  const withNotes = (over: Record<string, unknown> = {}) => (id: string) => backend.data(id).saveSettings({ ora: { memory: notes, ...over } as never }).then(() => {})
-  /** Whether a model answers on this computer: only asked of the dev server. */
-  const model = (configured: boolean) => vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ configured }), { headers: { 'content-type': 'application/json' } })))
-  afterEach(() => { vi.unstubAllGlobals() })
-
-  it('is on the History page, named in full, with one real switch that is on until the person turns it off, and says so when nothing is kept', async () => {
-    model(true)
-    await open('/app/settings/ora/conversation')
-    expect(within(card()).getByRole('switch', { name: 'Learn about me' })).toBeChecked()
-    expect(within(card()).getByText('Nothing yet.')).toBeInTheDocument()
-    expect(within(card()).queryByRole('list')).not.toBeInTheDocument()
-    expect(within(card()).getByRole('button', { name: 'Forget everything' })).toBeDisabled()
-    expect(card().textContent!.replaceAll('Taskflo AI (ORA)', '')).not.toMatch(/\bORA\b/) // only ever by its full name
-    const nav = screen.getByRole('navigation', { name: 'Taskflo AI (ORA) settings sections' })
-    expect(within(nav).getAllByRole('link')).toHaveLength(5) // no new section for it
-  })
-
-  it('lists what is kept, each with a button that forgets just that one', async () => {
-    model(true)
-    const user = userEvent.setup()
-    const me = await open('/app/settings/ora/conversation', withNotes())
-    const list = within(card()).getByRole('list', { name: 'What it knows about you' })
-    expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual(notes)
-    await user.click(within(list).getByRole('button', { name: 'Forget: Sister is called Sandra' }))
-    expect(await screen.findByText('Saved')).toBeInTheDocument()
-    expect(within(card()).queryByText('Sister is called Sandra')).not.toBeInTheDocument()
-    expect(within(card()).getByText('Likes to plan the evening before')).toBeInTheDocument()
-    expect((await stored(me.id)).ora?.memory).toEqual(['Likes to plan the evening before'])
-  })
-
-  it('keeps what is left when two notes are forgotten one straight after the other, before the first save has landed', async () => {
-    model(true)
-    const user = userEvent.setup()
-    let slow = false
-    const real = backend.data.bind(backend)
-    vi.spyOn(backend, 'data').mockImplementation((id: string) => ({
-      ...real(id),
-      saveSettings: async (patch) => { if (slow) await new Promise((r) => setTimeout(r, 150)); return real(id).saveSettings(patch) },
-    }))
-    const three = ['Likes tea', 'Sister is called Sandra', 'Works late on Thursdays']
-    const me = await open('/app/settings/ora/conversation', async (id) => { await backend.data(id).saveSettings({ ora: { memory: three } as never }) })
-    slow = true
-    await user.click(within(card()).getByRole('button', { name: 'Forget: Likes tea' }))
-    await user.click(within(card()).getByRole('button', { name: 'Forget: Sister is called Sandra' }))
-    await vi.waitFor(async () => expect((await stored(me.id)).ora?.memory).toEqual(['Works late on Thursdays']))
-    expect(within(card()).getAllByRole('listitem')).toHaveLength(1)
-  })
-
-  it('hands the keyboard focus to the next note when one is forgotten, and to the switch when none is left', async () => {
-    model(true)
-    const user = userEvent.setup()
-    await open('/app/settings/ora/conversation', withNotes())
-    await user.click(within(card()).getByRole('button', { name: 'Forget: Likes to plan the evening before' }))
-    expect(within(card()).getByRole('button', { name: 'Forget: Sister is called Sandra' })).toHaveFocus()
-    await user.click(within(card()).getByRole('button', { name: 'Forget: Sister is called Sandra' }))
-    expect(within(card()).getByRole('switch', { name: 'Learn about me' })).toHaveFocus()
-  })
-
-  it('forgets everything only after asking, and not at all if the person says no', async () => {
-    model(true)
-    const user = userEvent.setup()
-    const me = await open('/app/settings/ora/conversation', withNotes())
-    await user.click(within(card()).getByRole('button', { name: 'Forget everything' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Forget everything?' })
-    expect(dialog).toHaveTextContent('Your conversations, tasks and schedule are not touched.')
-    await user.keyboard('{Escape}')
-    expect(screen.queryByRole('dialog', { name: 'Forget everything?' })).not.toBeInTheDocument()
-    expect((await stored(me.id)).ora?.memory).toEqual(notes)
-    await user.click(within(card()).getByRole('button', { name: 'Forget everything' }))
-    await user.click(within(await screen.findByRole('dialog', { name: 'Forget everything?' })).getByRole('button', { name: 'Yes, forget it all' }))
-    expect(await within(card()).findByText('Nothing yet.')).toBeInTheDocument()
-    expect((await stored(me.id)).ora?.memory).toEqual([])
-  })
-
-  it('switches learning off for real: saved, and the notes that are kept are said to be unused', async () => {
-    model(true)
-    const user = userEvent.setup()
-    const me = await open('/app/settings/ora/conversation', withNotes())
-    await user.click(within(card()).getByRole('switch', { name: 'Learn about me' }))
-    expect(await screen.findByText('Saved')).toBeInTheDocument()
-    expect(within(card()).getByRole('switch', { name: 'Learn about me' })).not.toBeChecked()
-    expect(within(card()).getByText('Switched off. These notes are kept, but not used or sent.')).toBeInTheDocument()
-    const ora = (await stored(me.id)).ora!
-    expect(ora.learn).toBe(false)
-    expect(ora.memory).toEqual(notes) // switching off does not delete: that is the person's choice, with its own button
-  })
-
-  it('says plainly that nothing is learned when no AI model is connected', async () => {
-    model(false)
-    await open('/app/settings/ora/conversation')
-    expect(await within(card()).findByText('Nothing is learned here: no AI model is connected.')).toBeInTheDocument()
-  })
-
-  it('is part of what is downloaded, and clearing the conversations leaves it alone', async () => {
-    model(true)
-    const user = userEvent.setup()
-    const me = await open('/app/settings/ora/conversation', async (id) => { await withNotes()(id); saveChat(id, 'tab', [{ id: 'm1', role: 'user', content: 'hello there' }]) })
-    await user.click(screen.getByRole('button', { name: 'Clear history' }))
-    await user.click(within(await screen.findByRole('dialog', { name: 'Clear all history?' })).getByRole('button', { name: 'Yes, clear it' }))
-    expect(await screen.findByText('History cleared')).toBeInTheDocument()
-    expect((await stored(me.id)).ora?.memory).toEqual(notes)
-    expect(within(card()).getAllByRole('listitem')).toHaveLength(2)
-  })
-
-  it('is in the download from Privacy & security', async () => {
-    model(true)
-    const user = userEvent.setup()
-    await open('/app/settings/ora/privacy', withNotes())
-    let blob: Blob | undefined
-    URL.createObjectURL = vi.fn((b: Blob) => { blob = b; return 'blob:test' }) as never
-    URL.revokeObjectURL = vi.fn() as never
-    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
-    await user.click(screen.getByRole('button', { name: 'Download' }))
-    const text = await new Promise<string>((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.readAsText(blob!) })
-    expect(JSON.parse(text).accountSettings.memory).toEqual(notes)
   })
 })
 
@@ -603,73 +334,5 @@ describe('female or male voice', () => {
     const male = within(screen.getByRole('combobox', { name: 'Female or male voice' })).getByRole('option', { name: 'Male (none available)' })
     expect(male).toBeDisabled()
     expect(within(screen.getByRole('combobox', { name: 'Female or male voice' })).getByRole('option', { name: 'Female' })).toBeEnabled()
-  })
-})
-
-describe('Privacy & security', () => {
-  const FULL = 'Taskflo AI (ORA)'
-  const page = () => screen.getByRole('region', { name: 'Privacy & security' }) // the page itself: the settings page labels each section
-
-  it('is the privacy statement: an introduction, five numbered parts in order, and the commitment that closes it', async () => {
-    await open('/app/settings/ora/privacy')
-    expect(within(page()).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
-      'Privacy & security', '1. Data Privacy', `2. ${FULL} Voice Privacy`, `3. ${FULL} Permissions`, '4. Data Protection', '5. User Control', 'Our privacy commitment',
-    ])
-    expect(page()).toHaveTextContent(`Taskflo is committed to protecting user information, maintaining data privacy and ensuring secure interactions across the platform. ${FULL}, your AI assistant, operates only within the permissions you give it`)
-    const closing = screen.getByRole('region', { name: 'Our privacy commitment' })
-    expect(closing).toHaveTextContent(`At Taskflo, we believe intelligent assistance should never compromise personal privacy. ${FULL} is designed to work for you, not independently of your control.`)
-    expect(closing).toHaveTextContent('Your data. Your permissions. Your control.')
-    expect(within(screen.getByRole('region', { name: '1. Data Privacy' })).getAllByRole('listitem')).toHaveLength(4)
-    expect(within(screen.getByRole('region', { name: '3. ' + FULL + ' Permissions' })).getAllByRole('listitem')).toHaveLength(5)
-  })
-
-  it('uses the new names, and never the old one or the assistant\'s short name on its own', async () => {
-    await open('/app/settings/ora/privacy')
-    const text = page().textContent!.replaceAll(FULL, '')
-    expect(page().textContent).not.toMatch(/TaskFlo/) // "Taskflo" is right; "TaskFlo" and "TaskFlow" are not
-    expect(text).not.toMatch(/\bORA\b/)
-    expect(text).toContain('Taskflo')
-  })
-
-  it('does not promise what the app does not have', async () => {
-    await open('/app/settings/ora/privacy')
-    const text = page().textContent!
-    for (const claim of [/two-factor|2FA/i, /suspicious/i, /active sessions?|device management|connected devices/i, /digital twin/i, /review and revoke|manage .* permissions/i,
-      /disconnect connected/i, /manage or delete their voice history/i, /encryption of sensitive/i, /not available/i]) {
-      expect(text).not.toMatch(claim)
-    }
-    // what it says instead is what is true
-    expect(text).toContain('No voice history is kept, because audio is never recorded.')
-    expect(text).toContain('There are no standing permissions to revoke.')
-  })
-
-  it('has a Back link above the heading that returns to Settings', async () => {
-    await open('/app/settings/ora/privacy')
-    expect(screen.getByRole('link', { name: 'Back' })).toHaveAttribute('href', '/app/settings')
-  })
-
-  it('has one control left, Download, and none of the ones that were taken off it', async () => {
-    await open('/app/settings/ora/privacy')
-    expect(within(page()).getAllByRole('button').map((b) => b.textContent)).toEqual(['Download'])
-    for (const kind of ['switch', 'combobox']) expect(within(page()).queryAllByRole(kind)).toHaveLength(0)
-    for (const gone of [/Microphone on this device/, /Browser permission/, /Account Security/, /Keep the conversation/, /idle for/, /Delete activity/, /Delete (all )?conversations/, /delete your account/i]) {
-      expect(page()).not.toHaveTextContent(gone)
-    }
-    const control = within(screen.getByRole('region', { name: '5. User Control' }))
-    expect(control.getByRole('link', { name: 'History' })).toHaveAttribute('href', '/app/settings/ora/conversation') // clearing conversations is there
-    expect(control.getAllByRole('link', { name: 'Settings' }).every((a) => a.getAttribute('href') === '/app/settings')).toBe(true)
-  })
-
-  it('has the closing sentences of the owner\'s text word for word where they are true, and keeps the page free of secondary hints', async () => {
-    await open('/app/settings/ora/privacy')
-    for (const line of ['Personal information is kept private and protected.', 'User data is only accessed for authorised purposes.', 'as soon as you ask for it, deletions included',
-      'Unauthorised actions are restricted.', 'Clear your conversation history, in History.']) {
-      expect(page()).toHaveTextContent(line)
-    }
-    // what is no longer true is gone: nothing is saved only after approval any more, and it says undo is for 30 seconds
-    expect(page()).not.toHaveTextContent(/nothing is saved until you approve|Approve or dismiss|proposed first/i)
-    expect(page()).toHaveTextContent('within 30 seconds')
-    expect(page()).toHaveTextContent('your first name (never your email address)')
-    expect(page().querySelectorAll('.meta')).toHaveLength(0) // no secondary hints at all
   })
 })

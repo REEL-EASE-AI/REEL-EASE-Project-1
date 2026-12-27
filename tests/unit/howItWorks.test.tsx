@@ -70,7 +70,7 @@ describe('the pictures are the app as it is now', () => {
     show()
     const pic = within(picture())
     expect(pic.getByText('My Tasks', { selector: 'h3' })).toBeInTheDocument()
-    expect(pic.getByText('6 unfinished across 2 lists')).toBeInTheDocument()
+    expect(pic.queryByText(/unfinished/)).not.toBeInTheDocument() // no line under the title, as in the app
     expect(pic.getByText('Add a list')).toBeInTheDocument() // the box at the top makes a list, as in the app
     expect(pic.queryByText('Add a task')).not.toBeInTheDocument() // it is not a box for tasks
     expect(pic.getByText('All lists').parentElement).toHaveTextContent('All lists6')
@@ -175,7 +175,7 @@ describe('the pictures, for someone who asked for less motion', () => {
     const user = userEvent.setup()
     show()
     expect(screen.getByText('Buy milk')).toBeInTheDocument()
-    expect(screen.getByText('3 unfinished in Home and errands')).toBeInTheDocument() // the list is open, one added, one ticked off
+    expect(screen.getByText('Visit the bank')).toHaveClass('line-through') // the list is open, one added, one ticked off
     expect(picture().querySelector('.demo-pulse')).toBeNull()
 
     await user.click(region().getByRole('tab', { name: 'My Schedule' }))
@@ -201,12 +201,12 @@ describe('the pictures, playing', () => {
     reducedMotion(false)
     vi.useFakeTimers()
     show()
-    expect(screen.getByText('6 unfinished across 2 lists')).toBeInTheDocument()
+    expect(screen.getByText('All lists').parentElement).toHaveTextContent('All lists6')
     expect(screen.queryByText('Buy milk')).not.toBeInTheDocument()
     expect(screen.queryByText('New task')).not.toBeInTheDocument()
 
     await run(1_800) // the pointer has gone to the list and pressed it
-    expect(screen.getByText('3 unfinished in Home and errands')).toBeInTheDocument()
+    expect(target('pill-home')).toHaveTextContent('Home and errands3')
     expect(screen.queryByText('Call Sandra about Friday dinner')).toBeInTheDocument()
     expect(screen.queryByText('Send the invoice to Marlow Studio')).not.toBeInTheDocument() // only that list's tasks
     await run(1_500) // and the plus is pressed
@@ -223,10 +223,10 @@ describe('the pictures, playing', () => {
     expect(screen.getAllByText('Buy milk')).toHaveLength(1)
     await run(1_400) // Add task is pressed
     expect(screen.queryByText('New task')).not.toBeInTheDocument()
-    expect(screen.getByText('4 unfinished in Home and errands')).toBeInTheDocument()
+    expect(target('pill-home')).toHaveTextContent('Home and errands4')
     expect(screen.getByText('Buy milk')).toBeInTheDocument()
     await run(2_300) // and Visit the bank is ticked off
-    expect(screen.getByText('3 unfinished in Home and errands')).toBeInTheDocument()
+    expect(target('pill-home')).toHaveTextContent('Home and errands3')
     expect(screen.getByText('Visit the bank')).toHaveClass('line-through')
   })
 
@@ -236,8 +236,8 @@ describe('the pictures, playing', () => {
     show()
     await run(11_000) // the whole scene and the pause after it
     await run(1_000)
-    expect(screen.getByText('6 unfinished across 2 lists')).toBeInTheDocument()
-    expect(screen.queryByText('4 unfinished in Home and errands')).not.toBeInTheDocument() // back at the start
+    expect(screen.getByText('All lists').parentElement).toHaveTextContent('All lists6')
+    expect(screen.queryByText('Buy milk')).not.toBeInTheDocument() // back at the start
 
     const pick = region().getByRole('tab', { name: 'Taskflo AI (ORA)' })
     await act(async () => { pick.click() })

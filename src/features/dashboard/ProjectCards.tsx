@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { CalendarDays, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react'
+import { CalendarDays, MoreHorizontal, Pencil, Plus, Trash2 } from '../../components/ui/PixelIcons'
 import { useAuth } from '../../app/AuthProvider'
 import { useStore } from '../../app/DataProvider'
 import { Button } from '../../components/ui/Button'

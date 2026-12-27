@@ -44,11 +44,11 @@ describe('the three dots beside the lists', () => {
     const items = within(menu).getAllByRole('menuitem')
     expect(items.map((i) => i.getAttribute('aria-label'))).toEqual(['Add task', 'Rename', 'Delete']) // the names are for screen readers
     expect(items.map((i) => i.textContent)).toEqual(['', '', '']) // nothing is written in the card
-    expect(items.map((i) => i.querySelector('svg')?.getAttribute('class')?.match(/lucide-(plus|pencil|trash)/)?.[1])).toEqual(['plus', 'pencil', 'trash'])
+    expect(items.map((i) => i.querySelector('svg')?.getAttribute('class')?.match(/pixel-(plus|pencil|trash)/)?.[1])).toEqual(['plus', 'pencil', 'trash'])
     for (const item of items) expect(item.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
     expect(items[2]).toHaveClass('text-danger') // the bin is red
     // the dots on the button run up and down
-    expect(dots.querySelector('svg')).toHaveClass('lucide-ellipsis-vertical')
+    expect(dots.querySelector('svg')).toHaveClass('pixel-ellipsis-vertical')
     expect(menu.parentElement).toBe(document.body) // drawn over the page, so the sliding row cannot cut it off
   })
 
@@ -91,7 +91,7 @@ describe('the three dots beside the lists', () => {
     const [only] = within(menu).getAllByRole('menuitem')
     expect(only).toHaveClass('h-11', 'w-11')
     expect(only!.textContent).toBe('')
-    expect(only!.querySelector('svg')).toHaveClass('lucide-plus')
+    expect(only!.querySelector('svg')).toHaveClass('pixel-plus')
     expect(menu).toHaveClass('w-max')
     expect(menu.style.width).toBe('')
   })
@@ -212,7 +212,7 @@ describe('the choices beside the lists on a desktop screen', () => {
     const buttons = within(group).getAllByRole('button')
     expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Add task', 'Rename', 'Delete'])
     expect(buttons.map((b) => b.textContent)).toEqual(['', '', '']) // pictures only
-    expect(buttons.map((b) => b.querySelector('svg')?.getAttribute('class')?.match(/lucide-(plus|pencil|trash)/)?.[1])).toEqual(['plus', 'pencil', 'trash'])
+    expect(buttons.map((b) => b.querySelector('svg')?.getAttribute('class')?.match(/pixel-(plus|pencil|trash)/)?.[1])).toEqual(['plus', 'pencil', 'trash'])
     expect(buttons.map((b) => b.getAttribute('title'))).toEqual(['Add task', 'Rename', 'Delete']) // the name on hover
     expect(buttons[2]).toHaveClass('text-danger') // the bin is red
     // in the same row as the list buttons, after the last of them

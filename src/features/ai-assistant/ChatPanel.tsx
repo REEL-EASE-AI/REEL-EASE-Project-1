@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { AlarmClock, ArrowDown, ArrowUp, CalendarDays, CalendarRange, History, ListOrdered, Mic, Plus, Square, Volume2, X } from 'lucide-react'
+import { AlarmClock, CalendarDays, CalendarRange, History, ListOrdered, Mic, Plus, Square, Volume2, X } from '../../components/ui/PixelIcons'
+import { ArrowDown, ArrowUp } from '../../components/ui/DotArrows'
 import { useAuth } from '../../app/AuthProvider'
 import { useStore } from '../../app/DataProvider'
 import { Dialog } from '../../components/ui/Dialog'

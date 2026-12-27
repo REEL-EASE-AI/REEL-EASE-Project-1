@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test'
 // cut off. (Pages of the app need the demo account; against a real project only the public pages are checked.)
 
 const PUBLIC = ['/', '/terms', '/about', '/blog', '/blog/plan-your-day-in-five-minutes', '/login', '/register', '/no-such-page']
-const APP = ['/app', '/app/tasks', '/app/schedule', '/app/productivity', '/app/settings', '/app/settings/ora/conversation', '/app/no-such-page']
+const APP = ['/app', '/app/tasks', '/app/schedule', '/app/productivity', '/app/settings', '/app/settings/ora/voice', '/app/no-such-page']
 
 /** Everything that sticks out past the side of the screen and is not inside something that scrolls or clips it on purpose. */
 async function wider(page: Page) {

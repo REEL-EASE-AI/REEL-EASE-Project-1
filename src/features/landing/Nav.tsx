@@ -1,4 +1,5 @@
-import { ChevronDown, Menu, X } from 'lucide-react'
+import { Menu, X } from '../../components/ui/PixelIcons'
+import { ChevronDown } from '../../components/ui/DotArrows'
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../../app/AuthProvider'

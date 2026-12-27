@@ -1,4 +1,5 @@
-import { Check, ChevronDown } from 'lucide-react'
+import { Check } from '../../components/ui/PixelIcons'
+import { ChevronDown } from '../../components/ui/DotArrows'
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { COUNTRIES, splitPhone, type Country } from '../../lib/phone'

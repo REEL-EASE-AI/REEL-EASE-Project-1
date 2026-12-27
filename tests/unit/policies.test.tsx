@@ -125,7 +125,7 @@ describe('what the documents say', () => {
     const text = whole(GUIDE)
     for (const part of [
       /My Tasks/, /My Schedule/, /Productivity/, /Add event/, /Time block/, /Email notifications/, /Push notifications/, /Task reminders/, /Voice & listening/,
-      /Personalize Voice/, /Voice & responses/, /History/, /Privacy & security/, /Respond when I say ORA/, /within 30 seconds/,
+      /Personalize Voice/, /Voice & responses/, /Respond when I say ORA/, /within 30 seconds/,
     ]) expect(text).toMatch(part)
   })
 })

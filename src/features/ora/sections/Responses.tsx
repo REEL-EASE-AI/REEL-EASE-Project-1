@@ -1,4 +1,4 @@
-import { Square, Volume2 } from 'lucide-react'
+import { Square, Volume2 } from '../../../components/ui/PixelIcons'
 import { Button } from '../../../components/ui/Button'
 import { Notice } from '../../../components/ui/Notice'
 import { TWIN } from '../../ai-assistant/twin'

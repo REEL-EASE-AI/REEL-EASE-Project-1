@@ -1,4 +1,4 @@
-import { AlarmClock, Check, ShieldCheck } from 'lucide-react'
+import { AlarmClock, Check, ShieldCheck } from '../../components/ui/PixelIcons'
 import { useState, type ReactNode } from 'react'
 import { DiscordIcon, GoogleIcon } from '../../components/ui/BrandIcons'
 import { cn } from '../../lib/cn'

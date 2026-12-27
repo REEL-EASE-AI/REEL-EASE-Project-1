@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Bell, Pencil, Trash2 } from 'lucide-react'
+import { Bell, Pencil, Trash2 } from '../../components/ui/PixelIcons'
 import { useAuth } from '../../app/AuthProvider'
 import { useStore } from '../../app/DataProvider'
 import { Button } from '../../components/ui/Button'

@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MicTestPanel } from '../../src/features/ora/sections/VoiceListening'
-import { RecognitionTest } from '../../src/features/ora/sections/Recognition'
 import { DEFAULT_DEVICE, normaliseOra } from '../../src/features/ora/oraSettings'
 import { OraContext } from '../../src/features/ora/ui'
 import { LevelWave } from '../../src/features/ora/LevelWave'
@@ -156,76 +155,6 @@ describe('microphone test', () => {
     cleanup()
     expect(stopTrack).toHaveBeenCalled()
     expect(audios.every((a) => a.closed)).toBe(true)
-  })
-})
-
-// ------------------------------------------------------------------------------ speech recognition
-class Rec {
-  static last: Rec
-  lang = ''; continuous = true; interimResults = false; maxAlternatives = 0
-  onaudiostart: (() => void) | null = null
-  onresult: ((e: unknown) => void) | null = null
-  onend: (() => void) | null = null
-  onerror: ((e: { error?: string }) => void) | null = null
-  started = false; aborted = false
-  constructor() { Rec.last = this }
-  start() { this.started = true }
-  stop() { this.onend?.() }
-  abort() { this.aborted = true }
-  say(text: string) { this.onresult?.({ resultIndex: 0, results: [Object.assign([{ transcript: text }], { isFinal: true })] }) }
-}
-
-describe('recognition test', () => {
-  beforeEach(() => { ;(window as unknown as { webkitSpeechRecognition: unknown }).webkitSpeechRecognition = Rec })
-  afterEach(() => { cleanup(); delete (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition })
-
-  it('listens in the chosen language, and shows what it heard and what would be written, with their words applied', async () => {
-    const user = userEvent.setup()
-    render(withOra(<RecognitionTest />, { language: 'en-NG', vocabulary: ['Ada'], pronunciations: [{ heard: 'or a', write: 'ORA' }] }))
-    await user.click(screen.getByRole('button', { name: 'Start test' }))
-    expect(Rec.last.started).toBe(true)
-    expect(Rec.last.lang).toBe('en-NG')
-    act(() => Rec.last.onaudiostart?.())
-    expect(screen.getByRole('status')).toHaveTextContent(/Listening/)
-    act(() => Rec.last.say('um ask or a to remind me to call ada tomorrow'))
-    expect(screen.getByText('um ask or a to remind me to call ada tomorrow')).toBeInTheDocument()
-    expect(screen.getByText('Ask ORA to remind me to call Ada tomorrow.')).toBeInTheDocument()
-  })
-
-  it('tells the person what went wrong in words', async () => {
-    const user = userEvent.setup()
-    render(withOra(<RecognitionTest />))
-    await user.click(screen.getByRole('button', { name: 'Start test' }))
-    act(() => Rec.last.onerror?.({ error: 'network' }))
-    expect(screen.getByRole('alert')).toHaveTextContent(/internet connection/)
-    expect(screen.getByRole('button', { name: 'Start test' })).toBeEnabled()
-  })
-
-  it('says when nothing was heard', async () => {
-    const user = userEvent.setup()
-    render(withOra(<RecognitionTest />))
-    await user.click(screen.getByRole('button', { name: 'Start test' }))
-    act(() => Rec.last.onend?.())
-    expect(screen.getByRole('alert')).toHaveTextContent(/Nothing was heard/)
-  })
-
-  it('stops listening when the screen goes away', async () => {
-    const user = userEvent.setup()
-    render(withOra(<RecognitionTest />))
-    await user.click(screen.getByRole('button', { name: 'Start test' }))
-    const r = Rec.last
-    cleanup()
-    expect(r.aborted).toBe(true)
-  })
-
-  it('cannot start with the microphone off, and says so where there is no recognition at all', () => {
-    render(withOra(<RecognitionTest />, {}, { micAllowed: false }))
-    expect(screen.getByRole('button', { name: 'Start test' })).toBeDisabled()
-    cleanup()
-    delete (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition
-    render(withOra(<RecognitionTest />))
-    expect(screen.getByText(/no speech recognition/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Start test' })).not.toBeInTheDocument()
   })
 })
 

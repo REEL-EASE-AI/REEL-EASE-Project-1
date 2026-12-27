@@ -18,10 +18,13 @@ export function NotFoundPage() {
   )
 }
 
-/** An address under /app that is not a page of the app: shown inside the app, so the menus stay where they are, with the picture in the middle of what is left. */
+/** Over the whole screen, the top bar and the sidebar (or the tab bar) included, and under only the assistant's button: there is nothing in the menus to go to from here. */
+const COVER = 'fixed inset-0 z-[35] grid content-center justify-items-center gap-10 overflow-y-auto bg-page px-5 text-center'
+
+/** An address under /app that is not a page of the app: the picture covers the app, bars and all, with one way back. */
 export function NotFoundInApp() {
   return (
-    <div className="grid min-h-[calc(100dvh-17.5rem)] short:min-h-0 content-center justify-items-center gap-10 text-center lg:min-h-full">
+    <div className={COVER}>
       <h1 className="sr-only">Page not found</h1>
       <NotFoundArt />
       <Link to="/app" className={`${MAIN} h-10 px-4 text-[14px]`}>Back to dashboard</Link>
@@ -30,12 +33,12 @@ export function NotFoundInApp() {
 }
 
 /**
- * Where the page's data could not be loaded (the connection is down): the same picture in place of the page, with one button to try again.
+ * Where the page's data could not be loaded (the connection is down): the same picture over the whole app, with one button to try again.
  * What went wrong is read out to a screen reader, and is not drawn.
  */
 export function PageUnavailable({ reason, onRetry }: { reason: string; onRetry: () => void }) {
   return (
-    <div className="grid min-h-[calc(100dvh-17.5rem)] short:min-h-0 content-center justify-items-center gap-10 text-center lg:min-h-full">
+    <div className={COVER}>
       <p role="alert" className="sr-only">{reason}</p>
       <NotFoundArt />
       <Button variant="secondary" onClick={onRetry}>Try again</Button>

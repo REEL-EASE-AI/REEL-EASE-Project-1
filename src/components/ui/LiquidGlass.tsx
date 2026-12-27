@@ -68,8 +68,8 @@ function Bend({ id, width, height, map, push }: { id: string; width: number; hei
 /**
  * A pane of glass: what is behind it shows through almost clear, and is bent along the edge where the browser can (see `bends`). It has the look
  * of a pane too: a thin bright rim, a brighter corner where the light catches it, and a soft shadow under it. Its shape (radius, size,
- * position) is the caller's. `bend={false}` leaves it frosted only: for glass that changes size (the sidebar slides open), where the lens would have to be
- * drawn again on every frame.
+ * position) is the caller's. `bend={false}` leaves it frosted only. Glass that changes size (the sidebar slides open) is frosted while it moves,
+ * and gets its lens again, drawn for the new size, a moment after it has stopped.
  */
 export function LiquidGlass({ className, style, gentle, bend = true, children }: { className?: string; style?: CSSProperties; gentle?: boolean; bend?: boolean; children: ReactNode }) {
   const id = `glass-${useId().replace(/[^a-zA-Z0-9]/g, '')}`
@@ -79,19 +79,28 @@ export function LiquidGlass({ className, style, gentle, bend = true, children }:
   useLayoutEffect(() => {
     const el = box.current
     if (!bends || !bend || !el) return
-    const measure = () => {
+    let drawn = ''
+    let timer: number | undefined
+    const draw = () => {
       const width = Math.round(el.offsetWidth)
       const height = Math.round(el.offsetHeight)
+      drawn = `${width}x${height}`
       if (width <= 0 || height <= 0) return setLens(null)
       const radius = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0
       const map = lensMap(width, height, radius)
       setLens(map ? { width, height, map } : null)
     }
-    measure()
+    draw()
     if (typeof ResizeObserver === 'undefined') return
-    const ro = new ResizeObserver(measure)
+    // While the size is changing the lens is dropped (the glass is frosted), and one is drawn for the size it ends up at, not one for every frame.
+    const ro = new ResizeObserver(() => {
+      if (`${Math.round(el.offsetWidth)}x${Math.round(el.offsetHeight)}` === drawn) return
+      setLens(null)
+      window.clearTimeout(timer)
+      timer = window.setTimeout(draw, 160)
+    })
     ro.observe(el)
-    return () => ro.disconnect()
+    return () => { ro.disconnect(); window.clearTimeout(timer) }
   }, [])
 
   const push = gentle ? GENTLE_PUSH : PUSH

@@ -76,12 +76,12 @@ describe('the eye in a password box: hold it to see the password', () => {
     const user = userEvent.setup()
     render(<Field label="Password" type="password" />)
     const icon = () => eye().querySelector('svg')!
-    expect(icon()).toHaveClass('lucide-eye-off')
+    expect(icon()).toHaveClass('pixel-eye-off')
     await user.pointer({ keys: '[MouseLeft>]', target: eye() })
-    expect(icon()).toHaveClass('lucide-eye')
-    expect(icon()).not.toHaveClass('lucide-eye-off')
+    expect(icon()).toHaveClass('pixel-eye')
+    expect(icon()).not.toHaveClass('pixel-eye-off')
     await user.pointer({ keys: '[/MouseLeft]' })
-    expect(icon()).toHaveClass('lucide-eye-off')
+    expect(icon()).toHaveClass('pixel-eye-off')
   })
 
   it('keeps the cursor in the box when it is pressed', async () => {

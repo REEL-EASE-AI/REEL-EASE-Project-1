@@ -1,4 +1,4 @@
-import { AlertCircle, Info } from 'lucide-react'
+import { AlertCircle, Info } from './PixelIcons'
 import type { ReactNode } from 'react'
 import { cn } from '../../lib/cn'
 

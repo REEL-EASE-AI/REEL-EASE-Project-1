@@ -1,4 +1,6 @@
-import { ChevronDown, ChevronLeft, ChevronRight, KeyRound, ListChecks, MessageSquare, Mail, Mic, Sparkles, X, type LucideIcon } from 'lucide-react'
+import { KeyRound, ListChecks, MessageSquare, Mail, Mic, Sparkles, X } from '../../components/ui/PixelIcons'
+import type { LucideIcon } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight } from '../../components/ui/DotArrows'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../app/AuthProvider'

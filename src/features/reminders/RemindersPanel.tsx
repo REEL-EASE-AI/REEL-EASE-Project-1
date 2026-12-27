@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Bell, Trash2 } from 'lucide-react'
+import { Bell, Trash2 } from '../../components/ui/PixelIcons'
 import { useStore } from '../../app/DataProvider'
 import { Button } from '../../components/ui/Button'
 import { DateTimeField } from '../../components/ui/DateTimeField'

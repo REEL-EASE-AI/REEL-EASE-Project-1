@@ -1,4 +1,4 @@
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown } from './DotArrows'
 import type { SelectHTMLAttributes } from 'react'
 import { cn } from '../../lib/cn'
 

@@ -1,4 +1,4 @@
-import { AlarmClock, Check, Mic } from 'lucide-react'
+import { AlarmClock, Check, Mic } from '../../components/ui/PixelIcons'
 import type { ReactNode } from 'react'
 import { DOTS, glow } from '../landing/styles'
 import type { Post } from './posts'

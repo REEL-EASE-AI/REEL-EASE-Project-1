@@ -374,7 +374,7 @@ describe('Personal information', () => {
     const button = screen.getByRole('button', { name: 'Change cover' })
     expect(button).toHaveTextContent('') // no words
     expect(button).toHaveAttribute('title', 'Change cover')
-    expect(button.querySelector('svg')).toHaveClass('lucide-pencil')
+    expect(button.querySelector('svg')).toHaveClass('pixel-pencil')
     expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
   })
 

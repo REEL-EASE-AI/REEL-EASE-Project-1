@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { CircleStop, Trash2 } from 'lucide-react'
+import { CircleStop } from '../../components/ui/PixelIcons'
 import { Button } from '../../components/ui/Button'
 import { DateTimeField } from '../../components/ui/DateTimeField'
 import { Dialog } from '../../components/ui/Dialog'
@@ -13,8 +13,8 @@ import type { NewScheduleInput, ScheduleItem } from '../../types'
 
 /**
  * An event on the calendar. With no `item` it adds one (nothing appears on the calendar unless the user adds it); with an `item` it is that
- * event's details: the title, the kind, the day and the times, and where it is, all of them open to change, and the event can be removed, or
- * (when it is on now) ended where it is.
+ * event's details: the title, the kind, the day and the times, and where it is, all of them open to change, and the event can be ended: where
+ * it is when it is on now, and by taking it off the calendar when it is not.
  */
 export function EventDialog({ item, defaultStart, onClose, onSave, onDelete, onEnd }: {
   item?: ScheduleItem
@@ -62,6 +62,8 @@ export function EventDialog({ item, defaultStart, onClose, onSave, onDelete, onE
     if (ok) onClose()
   }
 
+  const running = Boolean(item && onEnd && isRunning(item, Date.now()))
+
   const remove = async () => {
     const ok = await act.run(async () => { await onDelete!(); return true })
     if (ok) onClose()
@@ -71,10 +73,10 @@ export function EventDialog({ item, defaultStart, onClose, onSave, onDelete, onE
     <form onSubmit={submit} noValidate>
       <Dialog title={item ? 'Event details' : 'Add event'} onClose={onClose}
         footer={<>
-          {item && (onDelete || onEnd) && (
-            <div className="mr-auto flex gap-2">
-              {onEnd && isRunning(item, Date.now()) && <Button variant="secondary" disabled={act.busy} onClick={() => void endNow()}><CircleStop size={14} strokeWidth={1.5} aria-hidden="true" />End now</Button>}
-              {onDelete && <Button variant="danger" disabled={act.busy} onClick={() => void remove()}><Trash2 size={14} strokeWidth={1.5} aria-hidden="true" />Delete</Button>}
+          {item && (running || onDelete) && (
+            <div className="mr-auto">
+              {/* One button: an event that is on now is ended where it is and stays on the calendar; one that is not on now is taken off it. */}
+              <Button variant={running ? 'secondary' : 'danger'} disabled={act.busy} onClick={() => void (running ? endNow() : remove())}><CircleStop size={14} strokeWidth={1.5} aria-hidden="true" />End</Button>
             </div>
           )}
           <Button variant="secondary" onClick={onClose}>Cancel</Button>

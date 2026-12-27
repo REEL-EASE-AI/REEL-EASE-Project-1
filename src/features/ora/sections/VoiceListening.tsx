@@ -1,12 +1,12 @@
-import { Mic, MicOff } from 'lucide-react'
+import { Mic, MicOff } from '../../../components/ui/PixelIcons'
 import { Button } from '../../../components/ui/Button'
 import { Notice } from '../../../components/ui/Notice'
 import { TWIN } from '../../ai-assistant/twin'
 import { useWakeLive } from '../hooks'
 import { SENSITIVITY_BARS } from '../oraSettings'
 import { LevelWave } from '../LevelWave'
-import { Facts, Group, PermissionText, Rows, SwitchRow, useOra } from '../ui'
-import { micSupported, useMicPermission, useMicTest } from '../useMic'
+import { Group, Rows, SwitchRow, useOra } from '../ui'
+import { useMicPermission, useMicTest } from '../useMic'
 
 export function VoiceListening() {
   const { device, setDevice } = useOra()
@@ -18,17 +18,13 @@ export function VoiceListening() {
       <Group label="Listening">
         <Rows>
           <SwitchRow label="Microphone on this device" checked={device.micAllowed} onChange={(v) => setDevice({ micAllowed: v })}
-            hint={`The master switch. When off, ${TWIN.full} never listens, dictates or tests the microphone on this computer, whatever else is set.`} />
+            hint={`When off, ${TWIN.full} never listens, dictates or tests the microphone on this computer.`} />
           <SwitchRow label={`Respond when I say ${TWIN.name}`} checked={wake.wakeOn} disabled={!wake.canListen || !device.micAllowed}
             onChange={wake.setWake} note={wake.live} hint={<><strong className="font-medium text-ink2">Off until you turn it on.</strong> {wake.note}</>} />
         </Rows>
       </Group>
 
       <Group title="Microphone">
-        <Facts items={[
-          { name: 'Browser permission', value: <PermissionText permission={permission} supported={micSupported()} /> },
-          { name: 'On this device', value: device.micAllowed ? 'Allowed' : 'Switched off above' },
-        ]} />
         {permission === 'denied' && (
           <div className="mt-3"><Notice tone="error">The microphone is blocked for this site. Click the lock (or tune) icon beside the address, set Microphone to Allow, then reload the page.</Notice></div>
         )}

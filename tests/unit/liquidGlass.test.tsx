@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 // Read from disk: the test runner hands back an empty string for a stylesheet imported as text (see glow.test.ts).
@@ -107,6 +107,28 @@ describe('LiquidGlass', () => {
     const { pane, container } = await glassIn(CHROME, { width: 0, height: 0 })
     expect(container.querySelector('filter')).toBeNull()
     expect(pane.style.backdropFilter).toBeFalsy()
+  })
+
+  it('is frosted while its size changes (the sidebar sliding open), and gets a lens drawn for the new size a moment after it stops', async () => {
+    vi.useFakeTimers()
+    try {
+      stubCanvas()
+      let notify: () => void = () => {}
+      vi.stubGlobal('ResizeObserver', class { constructor(cb: () => void) { notify = cb } observe() {} disconnect() {} })
+      const { LiquidGlass } = await load(CHROME, { width: 56, height: 400 })
+      const { container } = render(<LiquidGlass className="glass-side">menu</LiquidGlass>)
+      const pane = container.firstElementChild as HTMLElement
+      expect(container.querySelector('filter')!.getAttribute('width')).toBe('56')
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(268)
+      act(() => notify())
+      expect(container.querySelector('filter')).toBeNull() // frosted by the stylesheet while it moves
+      expect(pane.style.backdropFilter).toBeFalsy()
+      act(() => { vi.advanceTimersByTime(100) })
+      expect(container.querySelector('filter')).toBeNull() // not yet: it may still be moving
+      act(() => { vi.advanceTimersByTime(100) })
+      expect(container.querySelector('filter')!.getAttribute('width')).toBe('268')
+      expect(pane).toHaveAttribute('data-bends')
+    } finally { vi.useRealTimers(); vi.unstubAllGlobals() }
   })
 
   it('gives each pane its own filter name', async () => {

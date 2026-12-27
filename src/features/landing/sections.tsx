@@ -1,7 +1,6 @@
-import {
-  AlarmClock, ArrowUpRight, CalendarDays, ChartNoAxesColumn, Check, CheckCheck, Download, ListChecks, LogIn, Mail, MessageSquare, Mic,
-  type LucideIcon,
-} from 'lucide-react'
+import { AlarmClock, CalendarDays, ChartNoAxesColumn, Check, CheckCheck, Download, ListChecks, LogIn, Mail, MessageSquare, Mic } from '../../components/ui/PixelIcons'
+import type { LucideIcon } from 'lucide-react'
+import { ArrowUpRight } from '../../components/ui/DotArrows'
 import { useId, useRef, useState, type KeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../app/AuthProvider'

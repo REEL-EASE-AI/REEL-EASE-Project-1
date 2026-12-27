@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
-import { AtSign, CalendarDays, Camera, LoaderCircle, Mail, Pencil, Phone } from 'lucide-react'
+import { AtSign, CalendarDays, Camera, LoaderCircle, Mail, Pencil, Phone } from '../../components/ui/PixelIcons'
 import { useAuth } from '../../app/AuthProvider'
 import { useStore } from '../../app/DataProvider'
 import { Avatar } from '../../components/ui/Avatar'

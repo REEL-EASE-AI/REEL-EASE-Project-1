@@ -1,4 +1,5 @@
-import { ArrowRight, LoaderCircle, X } from 'lucide-react'
+import { LoaderCircle, X } from '../../components/ui/PixelIcons'
+import { ArrowRight } from '../../components/ui/DotArrows'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useAuth } from '../../app/AuthProvider'
 import { Field } from '../../components/ui/Field'

@@ -1,4 +1,4 @@
-import { LoaderCircle } from 'lucide-react'
+import { LoaderCircle } from '../../components/ui/PixelIcons'
 import { useState } from 'react'
 import { useAuth } from '../../app/AuthProvider'
 import { DiscordIcon, GoogleIcon } from '../../components/ui/BrandIcons'

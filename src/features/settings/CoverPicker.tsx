@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react'
+import { Check } from '../../components/ui/PixelIcons'
 import { useStore } from '../../app/DataProvider'
 import { Button } from '../../components/ui/Button'
 import { Dialog } from '../../components/ui/Dialog'

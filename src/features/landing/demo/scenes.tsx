@@ -1,8 +1,9 @@
-import { AlarmClock, ArrowUp, Bell, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, EllipsisVertical, History, ListChecks, Mic, MoreHorizontal, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { AlarmClock, Bell, CalendarDays, EllipsisVertical, History, ListChecks, Mic, MoreHorizontal, Pencil, Plus, Trash2, X } from '../../../components/ui/PixelIcons'
+import { ArrowUp, ChevronDown, ChevronLeft, ChevronRight } from '../../../components/ui/DotArrows'
 import { useId, useRef, useState } from 'react'
 import { cn } from '../../../lib/cn'
 import { useDemo, type Stage } from './engine'
-import { Box, blueButton, Caret, DemoWindow, Labelled, Modal, PageHeading, plainButton, Shell } from './frame'
+import { Box, blueButton, blueText, Caret, DemoWindow, Labelled, Modal, PageHeading, plainButton, Shell } from './frame'
 
 // Four scenes, one for each place in the app. What is drawn is the app's own: its screens as they are today, its demo lists and tasks, and
 // the words Taskflo AI (ORA) really uses ("Done", "Ok, I’ve undone that."). Each scene is a picture that plays itself; it does nothing,
@@ -88,7 +89,7 @@ export function TasksScene({ play, still }: SceneProps) {
         return (
           <Shell place="tasks" list={s.filter === 'home' ? HOME : undefined} compact={compact}>
             <div className={pad(compact)}>
-              <PageHeading title="My Tasks" sub={s.filter === 'home' ? `${open(HOME)} unfinished in ${HOME}` : `${open()} unfinished across 2 lists`}>
+              <PageHeading title="My Tasks">
                 <span className="grid h-10 w-10 place-items-center rounded-full border border-line bg-card"><History size={18} strokeWidth={1.5} /></span>
               </PageHeading>
               <div className="card relative mt-3.5 overflow-hidden">
@@ -219,7 +220,7 @@ export function ScheduleScene({ play, still }: SceneProps) {
         <Shell place="schedule" compact={compact}>
           <div className={pad(compact)}>
             <PageHeading title="My Schedule">
-              <span data-t="add-event" className={blueButton()}><Plus size={14} strokeWidth={1.5} />Add event</span>
+              <span data-t="add-event" className={blueText()}><Plus size={14} strokeWidth={1.5} />Add event</span>
             </PageHeading>
             <div className="mt-4 flex items-center gap-2">{select('December')}{select('2026')}</div>
             <div className="mt-4 grid grid-cols-2 items-start gap-4">
@@ -306,7 +307,7 @@ function Calendar({ planned }: { planned: boolean }) {
         <span className={sel}>December<ChevronDown size={11} className="text-ink3" /></span>
         <span className={sel}>2026<ChevronDown size={11} className="text-ink3" /></span>
         <span className={ctl}><ChevronRight size={15} strokeWidth={1.5} /></span>
-        <span className={cn(blueButton('h-8'), 'ml-auto')}><Plus size={14} strokeWidth={1.75} />Add event</span>
+        <span className={cn(blueText('h-8'), 'ml-auto')}><Plus size={14} strokeWidth={1.75} />Add event</span>
       </div>
       <div className="flex border-y border-line bg-page/60">
         {WEEK.map(([n, name], i) => (

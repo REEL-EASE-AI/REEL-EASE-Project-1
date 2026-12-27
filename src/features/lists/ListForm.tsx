@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Plus } from 'lucide-react'
+import { Plus } from '../../components/ui/PixelIcons'
 import { useStore } from '../../app/DataProvider'
 import { Button } from '../../components/ui/Button'
 import { Notice } from '../../components/ui/Notice'

@@ -39,14 +39,10 @@ export function TasksPage() {
     return () => window.clearTimeout(id)
   }, [tasks, tick])
 
-  const openCount = rows.filter((t) => !t.is_completed).length
-  const sub = active
-    ? `${openCount} unfinished in ${active.name}`
-    : `${openCount} unfinished across ${lists.length} ${lists.length === 1 ? 'list' : 'lists'}`
 
   return (
     <>
-      <PageHeader title="My Tasks" sub={sub} actions={<TaskHistoryButton />} />
+      <PageHeader title="My Tasks" actions={<TaskHistoryButton />} />
       <section aria-label={active ? `Tasks in ${active.name}` : 'All tasks'} className="card overflow-hidden">
         <ListForm onCreated={(l) => nav(`/app/tasks/${l.id}`)} />
         <ListBar active={active} onDeleted={() => nav('/app/tasks')} />

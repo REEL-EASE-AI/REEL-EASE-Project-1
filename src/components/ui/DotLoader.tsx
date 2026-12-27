@@ -1,4 +1,4 @@
-import { CloudOff } from 'lucide-react'
+import { CloudOff } from './PixelIcons'
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { cn } from '../../lib/cn'
 import { connectionPhase, subscribeConnection } from '../../lib/connection'

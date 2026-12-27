@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { Plus } from '../../components/ui/PixelIcons'
+import { ChevronLeft, ChevronRight } from '../../components/ui/DotArrows'
 import { EventDialog } from '../schedule/EventDialog'
 import { useStore } from '../../app/DataProvider'
 import { PlainSelect } from '../../components/ui/PlainSelect'
@@ -101,7 +102,7 @@ export function CalendarTimeline() {
             {(years.includes(yearOf(mid)) ? years : [...years, yearOf(mid)].sort()).map((y) => <option key={y} value={y}>{y}</option>)}
           </PlainSelect>
           <button aria-label="Next week" onClick={() => setFirst(addDays(first, 7))} className="grid h-9 w-9 shrink-0 place-items-center rounded-control border border-line text-ink2 transition-colors duration-150 ease-calm hover:bg-raised"><ChevronRight size={16} strokeWidth={1.5} /></button>
-          <button onClick={() => setAdding(nextFullHour())} className="ml-auto inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-control bg-accent text-[13px] font-semibold text-white transition-colors duration-150 ease-calm hover:bg-accent-hover sm:w-auto sm:px-3"><Plus size={16} strokeWidth={1.75} aria-hidden="true" /><span className="sr-only sm:not-sr-only">Add event</span></button>
+          <button onClick={() => setAdding(nextFullHour())} className="ml-auto inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-control text-[13px] font-semibold text-accent transition-colors duration-150 ease-calm hover:text-accent-hover sm:w-auto"><Plus size={16} strokeWidth={1.75} aria-hidden="true" /><span className="sr-only sm:not-sr-only">Add event</span></button>
         </div>
       </div>
       <div ref={wrap} className="no-scrollbar overflow-x-auto border-t border-line">

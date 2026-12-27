@@ -1,4 +1,5 @@
-import { AlarmClock, CalendarDays, ChartNoAxesColumn, Clock, ListChecks, Mic, Undo2, type LucideIcon } from 'lucide-react'
+import { AlarmClock, CalendarDays, ChartNoAxesColumn, Clock, ListChecks, Mic, Undo2 } from '../../components/ui/PixelIcons'
+import type { LucideIcon } from 'lucide-react'
 
 /** A paragraph, a heading, or a bulleted list. */
 export type Block = string | { h: string } | { list: string[] }

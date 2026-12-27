@@ -1,4 +1,4 @@
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight } from '../../components/ui/DotArrows'
 import { Link } from 'react-router-dom'
 import { TWIN } from '../ai-assistant/twin'
 
@@ -11,7 +11,7 @@ export function OraCard() {
     <section aria-label={TWIN.full} className="card flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6">
       <div className="min-w-0">
         <h2 className="text-[15px] font-semibold">{TWIN.full}</h2>
-        <p className="meta mt-1">Listening, voice, language, replies, conversations and privacy.</p>
+        <p className="meta mt-1">Listening, voice, recognition and replies.</p>
       </div>
       <Link to="/app/settings/ora/voice"
         className="group inline-flex h-10 items-center justify-center gap-2 rounded-control border border-line bg-card px-4 text-[14px] font-medium text-ink transition-colors duration-150 ease-calm hover:bg-raised">

@@ -67,7 +67,7 @@ describe('the top bar on a desktop screen', () => {
   })
 
   it('goes one level deeper in ORA\'s own settings pages, which are not about the person: Settings / ORA settings', async () => {
-    for (const path of ['/app/settings/ora', '/app/settings/ora/voice', '/app/settings/ora/privacy']) {
+    for (const path of ['/app/settings/ora', '/app/settings/ora/voice', '/app/settings/ora/responses']) {
       await show(path)
       const crumbs = await screen.findByRole('navigation', { name: 'You are here' })
       expect(within(crumbs).getByText('ORA settings')).toHaveAttribute('aria-current', 'page')

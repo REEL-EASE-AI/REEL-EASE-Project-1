@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { EllipsisVertical, Pencil, Plus, Trash2, type LucideIcon } from 'lucide-react'
+import { EllipsisVertical, Pencil, Plus, Trash2 } from '../../components/ui/PixelIcons'
+import type { LucideIcon } from 'lucide-react'
 import { useMedia } from '../../hooks/useMedia'
 import { cn } from '../../lib/cn'
 

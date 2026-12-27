@@ -1,4 +1,4 @@
-import { Bell, Check, CircleHelp, Search } from 'lucide-react'
+import { Bell, Check, CircleHelp, Search } from '../../../components/ui/PixelIcons'
 import { useRef, type ReactNode, type RefObject } from 'react'
 import { Logo } from '../../../components/ui/Logo'
 import { LiquidGlass } from '../../../components/ui/LiquidGlass'
@@ -186,6 +186,8 @@ export function Caret() {
 }
 
 /** A button as the app draws it, in the brand blue (`h-9` for a small one, `h-10` or `h-11` for the bigger ones). */
+/** Blue words with no box round them, as the app's Add event is. */
+export const blueText = (height = 'h-9') => cn('inline-flex items-center justify-center gap-1.5 whitespace-nowrap text-[13px] font-semibold text-accent', height)
 export const blueButton = (height = 'h-9') => cn('inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-control bg-accent px-4 text-[13px] font-semibold text-white', height)
 /** The plain button beside it (Cancel). */
 export const plainButton = 'inline-flex h-10 items-center justify-center rounded-control border border-line bg-card px-4 text-[13px] font-medium'
