@@ -50,7 +50,7 @@ describe('My Tasks and the history', () => {
     expect(screen.queryByText('Choose the final logo')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Task history' }))
     const dialog = screen.getByRole('dialog', { name: 'Task history' })
-    await user.click(within(dialog).getByRole('button', { name: /^Completed / }))
+    await user.click(within(dialog).getByRole('button', { name: 'Completed' }))
     expect(within(dialog).getByText('Write the launch announcement')).toBeInTheDocument()
     expect(within(dialog).getByText('Choose the final logo')).toBeInTheDocument()
   })
@@ -65,7 +65,7 @@ describe('My Tasks and the history', () => {
     // in the history right away (it is not waiting for the hour to pass)
     await user.click(screen.getByRole('button', { name: 'Task history' }))
     const dialog = screen.getByRole('dialog', { name: 'Task history' })
-    await user.click(within(dialog).getByRole('button', { name: /^Completed / }))
+    await user.click(within(dialog).getByRole('button', { name: 'Completed' }))
     expect(within(dialog).getByText('Review analytics setup')).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Close' }))
 
@@ -77,7 +77,7 @@ describe('My Tasks and the history', () => {
     expect(screen.queryByText('Review analytics setup')).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Task history' }))
     const again = screen.getByRole('dialog', { name: 'Task history' })
-    await user.click(within(again).getByRole('button', { name: /^Completed / }))
+    await user.click(within(again).getByRole('button', { name: 'Completed' }))
     expect(within(again).getByText('Review analytics setup')).toBeInTheDocument()
   })
 

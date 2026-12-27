@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { useStore } from '../../app/DataProvider'
 import { Notice } from '../../components/ui/Notice'
+import { SlidingTabs } from '../../components/ui/SlidingTabs'
 import { useAction } from '../../hooks/useAction'
 import { listNameOf } from '../../lib/briefing'
 import { formatDay, formatDue, formatTime, isOverdue } from '../../lib/dates'
@@ -78,7 +79,7 @@ function TodayTasks() {
         </button>
       </div>
 
-      <FilterTabs value={filter} onChange={setFilter} />
+      <SlidingTabs label="Filter" items={FILTERS} value={filter} onChange={setFilter} className="mt-5" />
 
       {act.error && <div className="mt-3"><Notice tone="error">{act.error}</Notice></div>}
 
@@ -96,31 +97,7 @@ function TodayTasks() {
   )
 }
 
-/**
- * The filter: a track of three equal columns, one word in each, and one blue container behind the chosen word. Choosing another slides the
- * container to its column. The columns are equal, so the container needs no measuring: it is one column wide and moves by whole columns.
- * It does not slide in on the first show, and not at all for someone who has asked for less motion.
- */
 const FILTERS = [['all', 'All'], ['list', 'List'], ['closed', 'Closed']] as const
-function FilterTabs({ value, onChange }: { value: Filter; onChange: (f: Filter) => void }) {
-  const index = FILTERS.findIndex(([id]) => id === value)
-  const [ready, setReady] = useState(false)
-  useEffect(() => {
-    const id = requestAnimationFrame(() => setReady(true))
-    return () => cancelAnimationFrame(id)
-  }, [])
-  return (
-    <div className="relative mt-5 grid grid-cols-3 rounded-full bg-raised p-1 text-[13px]" role="group" aria-label="Filter">
-      <span aria-hidden="true" data-testid="filter-pill"
-        className={cn('pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-0.5rem)/3)] rounded-full bg-accent shadow-small motion-reduce:transition-none', ready && 'transition-transform duration-300 ease-calm')}
-        style={{ transform: `translateX(${index * 100}%)` }} />
-      {FILTERS.map(([id, label]) => (
-        <button key={id} aria-pressed={value === id} onClick={() => onChange(id)}
-          className={cn('relative h-8 rounded-full transition-colors duration-150 ease-calm', value === id ? 'font-semibold text-white' : 'text-ink3 hover:text-ink')}>{label}</button>
-      ))}
-    </div>
-  )
-}
 
 /** What the List tab shows: the lists you have, each opening its own page. */
 function ListsAvailable() {

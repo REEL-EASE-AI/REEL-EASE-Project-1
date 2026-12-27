@@ -4,6 +4,7 @@ import { useAuth } from '../../app/AuthProvider'
 import { useStore } from '../../app/DataProvider'
 import { Button } from '../../components/ui/Button'
 import { ConfirmDialog, Dialog } from '../../components/ui/Dialog'
+import { SlidingTabs } from '../../components/ui/SlidingTabs'
 import { useAction } from '../../hooks/useAction'
 import { cn } from '../../lib/cn'
 import { formatDay, formatTime } from '../../lib/dates'
@@ -69,7 +70,7 @@ function TaskHistory({ onClose }: { onClose: () => void }) {
     if (ok) setAsking(false)
   }
 
-  const TABS: Array<[Tab, string, number]> = [['all', 'All', completed.length + gone.length], ['completed', 'Completed', completed.length], ['deleted', 'Deleted', gone.length]]
+  const TABS = [['all', 'All'], ['completed', 'Completed'], ['deleted', 'Deleted']] as const
   const LABEL: Record<Tab, string> = { all: 'All tasks', completed: 'Completed tasks', deleted: 'Deleted tasks' }
   const NONE: Record<Tab, string> = { all: 'No history yet.', completed: 'No completed tasks yet.', deleted: 'No deleted tasks.' }
 
@@ -77,14 +78,7 @@ function TaskHistory({ onClose }: { onClose: () => void }) {
     <>
       <Dialog title="Task history" onClose={onClose} wide closeButton
         footer={<Button variant="dangerText" onClick={() => { act.clear(); setAsking(true) }} disabled={empty}>Clear history</Button>}>
-        <div role="group" aria-label="Show" className="flex gap-4 text-[13px]">
-          {TABS.map(([id, label, n]) => (
-            <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)}
-              className={cn('inline-flex items-center gap-1.5 transition-colors duration-150 ease-calm', tab === id ? 'font-semibold text-accent' : 'text-ink3 hover:text-ink')}>
-              {label}<span className={cn('tnum rounded-full px-1.5 text-[11px] leading-4', tab === id ? 'bg-accent text-white' : 'bg-raised')}>{n}</span>
-            </button>
-          ))}
-        </div>
+        <SlidingTabs label="Show" items={TABS} value={tab} onChange={setTab} />
 
         {items.length === 0 ? <p className="mt-4 text-ink2">{NONE[tab]}</p> : (
           <ul aria-label={LABEL[tab]} className="ruled mt-2">

@@ -90,11 +90,11 @@ describe('the Your Tasks panel', () => {
     await panelFor(async (data, list) => { await data.createTask({ list_id: list, text: 'Buy bread' }) })
     await screen.findByText('Buy bread', {}, { timeout: 4000 })
     const group = screen.getByRole('group', { name: 'Filter' })
-    const pill = screen.getByTestId('filter-pill')
+    const pill = screen.getByTestId('tabs-pill')
     expect(group).toHaveClass('grid', 'grid-cols-3') // the three words share the width equally, none of them crowded to one side
     expect([...group.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['All', 'List', 'Closed']) // words only
     expect(group.textContent).not.toMatch(/\d/)
-    expect(group.querySelectorAll('[data-testid="filter-pill"]')).toHaveLength(1) // one container for all three
+    expect(group.querySelectorAll('[data-testid="tabs-pill"]')).toHaveLength(1) // one container for all three
     expect(pill).toHaveClass('bg-accent', 'rounded-full', 'w-[calc((100%-0.5rem)/3)]') // one column wide
     expect(pill).toHaveAttribute('aria-hidden', 'true')
     expect(pill.style.transform).toBe('translateX(0%)')
