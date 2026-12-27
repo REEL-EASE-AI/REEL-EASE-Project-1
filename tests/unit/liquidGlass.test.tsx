@@ -183,8 +183,9 @@ describe('the glass in the stylesheet', () => {
     expect(styles.indexOf('.dark .glass-panel {')).toBeGreaterThan(styles.indexOf('.dark .glass {')) // later, so it wins over the dark glass
   })
 
-  it('lets the page colour go on a phone in the dark theme, so the night picture behind the pages shows (the colour under it is the same dark)', () => {
-    expect(styles).toMatch(/@media \(max-width: 1023\.98px\) \{ \.dark body \{ background-color: transparent; \} \}/)
+  it('lets the page colour go in the dark theme, on every screen, so the night picture behind the phone pages and the desktop dashboard shows (the colour under it is the same dark)', () => {
+    expect(styles).toMatch(/\.dark body \{ background-color: transparent; \}/)
+    expect(styles).not.toMatch(/@media[^{]*\{ \.dark body/)
     expect(styles).toContain('--backdrop: 8 10 15;') // the dark page colour
   })
 

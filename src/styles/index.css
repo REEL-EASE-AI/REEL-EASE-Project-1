@@ -43,9 +43,9 @@
     @apply bg-backdrop font-sans text-[14px] leading-[22px] text-ink antialiased;
     overflow-x: hidden;
   }
-  /* The night picture that the app puts behind the phone pages in the dark theme is behind the page, so the page may not paint a colour over it.
+  /* The night picture that the app puts behind the phone pages, and the desktop dashboard, in the dark theme is behind the page, so the page may not paint a colour over it.
      The colour underneath it (html, set in index.html) is the same dark as the page's own, so nothing else changes. */
-  @media (max-width: 1023.98px) { .dark body { background-color: transparent; } }
+  .dark body { background-color: transparent; }
   h1, h2, h3 { font-weight: 600; }
   :focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; border-radius: 8px; }
   /* A field being filled in gets a thin, soft outline hugging its edge. Buttons and links keep the stronger ring above.

@@ -64,10 +64,10 @@ function Body() {
 
   return (
     <div className="min-h-app">
-      {/* On a phone or a tablet in the dark theme the pages are on a night picture (a blue light on black, 70% see-through so it only tints the page) that stays put while the page scrolls under the glass bars. */}
-      <div aria-hidden="true" data-testid="wallpaper" className="pointer-events-none fixed inset-0 -z-10 hidden bg-cover bg-top bg-no-repeat opacity-30 dark:block dark:lg:hidden" style={{ backgroundImage: `url(${night})` }} />
+      {/* On a phone or a tablet in the dark theme the pages are on a night picture (a blue light on black, 70% see-through so it only tints the page) that stays put while the page scrolls under the glass bars. On a desktop the dashboard has the same picture. */}
+      <div aria-hidden="true" data-testid="wallpaper" className={cn('pointer-events-none fixed inset-0 -z-10 hidden bg-cover bg-top bg-no-repeat opacity-30 dark:block', !isDashboard && 'dark:lg:hidden')} style={{ backgroundImage: `url(${night})` }} />
       {/* On a phone the page itself scrolls, so this must not be a scroll box (overflow-hidden would be one): the small header can only stay put at the top if it is not. */}
-      <div className="flex min-h-app flex-col overflow-x-clip bg-card dark:bg-transparent dark:lg:bg-card lg:h-screen lg:overflow-hidden">
+      <div className={cn('flex min-h-app flex-col overflow-x-clip bg-card dark:bg-transparent lg:h-screen lg:overflow-hidden', !isDashboard && 'dark:lg:bg-card')}>
         <AppHeader />
         <div className="flex min-h-0 flex-1">
         {/* Sidebar: the placeholder keeps the page beside the rail, the panel itself opens over the page. */}
@@ -113,7 +113,7 @@ function Body() {
 
           {isDashboard && <TopBar />}
 
-          <main ref={main} className={cn('rail-scroll relative min-h-0 flex-1 bg-page dark:bg-transparent dark:lg:bg-page', isDashboard ? 'lg:flex lg:flex-col lg:overflow-hidden' : 'overflow-y-auto px-4 pb-28 pt-6 short:pb-20 short:pt-4 sm:px-6 lg:px-8 lg:pb-10 lg:pt-8')}>
+          <main ref={main} className={cn('rail-scroll relative min-h-0 flex-1 bg-page dark:bg-transparent', !isDashboard && 'dark:lg:bg-page', isDashboard ? 'lg:flex lg:flex-col lg:overflow-hidden' : 'overflow-y-auto px-4 pb-28 pt-6 short:pb-20 short:pt-4 sm:px-6 lg:px-8 lg:pb-10 lg:pt-8')}>
             {content}
           </main>
         </div>

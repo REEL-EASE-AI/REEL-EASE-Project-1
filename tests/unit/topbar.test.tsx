@@ -239,7 +239,7 @@ describe('the top bar on a phone or tablet', () => {
     expect(await screen.findAllByRole('button', { name: /^Notifications/ })).toHaveLength(1)
   })
 
-  it('has no fill behind the small-header bell in the dark theme (an outline only), and keeps it in the light one and on a desktop', async () => {
+  it('has no fill behind the bell in the dark theme (an outline only) in the small header and in the desktop top bar, and keeps it in the light one', async () => {
     localStorage.clear()
     await backend.auth.login(DEMO_EMAIL, DEMO_PASSWORD)
     screenIs(false)
@@ -252,8 +252,10 @@ describe('the top bar on a phone or tablet', () => {
     screenIs(true)
     render(<MemoryRouter><AuthProvider><DataProvider><AppHeader /></DataProvider></AuthProvider></MemoryRouter>)
     const desk = (await screen.findAllByRole('button', { name: /^Notifications/ }))[0]
-    expect(desk).toHaveClass('bg-card')
-    expect(desk).not.toHaveClass('dark:bg-transparent')
+    expect(desk).toHaveClass('bg-card', 'dark:bg-transparent', 'dark:hover:bg-raised') // the same on the desktop's glass bar
+    const bar = desk.closest('header')!
+    expect(within(bar).getByRole('button', { name: 'Help' })).toHaveClass('bg-card', 'dark:bg-transparent', 'dark:hover:bg-raised')
+    expect(within(bar).getByRole('textbox', { name: 'Search tasks and lists' })).toHaveClass('bg-card', 'dark:bg-transparent')
   })
 
   it('builds the small-header bell on a phone only: a desktop has its bell in the top bar', async () => {

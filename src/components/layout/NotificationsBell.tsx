@@ -24,7 +24,7 @@ interface Item {
 }
 
 const circle = 'relative grid h-9 w-9 shrink-0 place-items-center rounded-full border border-line bg-card text-ink transition-colors duration-150 ease-calm hover:bg-raised'
-/** In the small header of a phone, in the dark theme, the circle has no fill: the outline only (it still answers a finger). */
+/** On the glass bar at the top (the phone's small header and the desktop's top bar), in the dark theme, the circle has no fill: the outline only (it still answers a finger or the pointer). */
 const bare = 'dark:bg-transparent dark:hover:bg-raised'
 
 /**

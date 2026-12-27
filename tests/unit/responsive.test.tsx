@@ -75,6 +75,53 @@ describe('the styles for touch screens and short screens', () => {
   })
 })
 
+describe('the dashboard on a desktop', () => {
+  async function open(path: string) {
+    localStorage.clear()
+    screenIs(true)
+    await backend.auth.login(DEMO_EMAIL, DEMO_PASSWORD)
+    render(
+      <MemoryRouter initialEntries={[path]}>
+        <AuthProvider><DataProvider><Routes><Route path="/app" element={<AppShell />}><Route index element={<p>home page</p>} /><Route path="tasks" element={<p>a page</p>} /></Route></Routes></DataProvider></AuthProvider>
+      </MemoryRouter>,
+    )
+    await screen.findAllByRole('button', { name: 'Your account' }) // the small header is built too (a stylesheet hides it on a desktop), so there are two
+  }
+  /** The desktop's own top bar: the first header on the page. */
+  const topBar = () => document.querySelector('header')!
+  afterEach(() => cleanup())
+
+  it('has the same night picture as the phone behind it in the dark theme, with the page see-through over it', async () => {
+    await open('/app')
+    const wall = screen.getByTestId('wallpaper')
+    expect(wall).toHaveClass('fixed', 'inset-0', '-z-10', 'hidden', 'dark:block', 'opacity-30', 'pointer-events-none')
+    expect(wall).not.toHaveClass('dark:lg:hidden') // on a desktop it stays
+    expect(document.querySelector('main')).toHaveClass('dark:bg-transparent')
+    expect(document.querySelector('main')).not.toHaveClass('dark:lg:bg-page')
+    expect(wall.nextElementSibling).toHaveClass('dark:bg-transparent')
+    expect(wall.nextElementSibling).not.toHaveClass('dark:lg:bg-card')
+  })
+
+  it('keeps the other pages of a desktop on their own colours, without the picture', async () => {
+    await open('/app/tasks')
+    expect(screen.getByTestId('wallpaper')).toHaveClass('dark:lg:hidden')
+    expect(document.querySelector('main')).toHaveClass('dark:lg:bg-page')
+  })
+
+  it('has the phone header’s flat liquid glass for its top bar, with the menus still opening from it', async () => {
+    await open('/app')
+    const header = topBar()
+    expect(header).toHaveClass('relative', 'z-30') // over the page, so the menus that open from it are not under it
+    expect(header).not.toHaveClass('bg-card')
+    const glass = header.firstElementChild as HTMLElement
+    expect(glass).toHaveClass('glass-flat', 'flex', 'h-14', 'items-center', 'justify-between')
+    expect(glass).not.toHaveClass('border-b') // the glass has its own line along its lower edge
+    expect(within(glass).getByRole('link', { name: 'Taskflo home' })).toBeInTheDocument()
+    for (const name of ['Help', 'Your account']) expect(within(glass).getByRole('button', { name })).toBeInTheDocument()
+    expect(within(glass).getByRole('button', { name: /^Notifications/ })).toBeInTheDocument()
+  })
+})
+
 describe('the app’s header on a phone', () => {
   beforeEach(async () => {
     localStorage.clear()

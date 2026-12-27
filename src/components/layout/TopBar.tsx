@@ -4,6 +4,7 @@ import { CircleHelp, Search } from 'lucide-react'
 import { useStore } from '../../app/DataProvider'
 import { useMedia } from '../../hooks/useMedia'
 import { cn } from '../../lib/cn'
+import { LiquidGlass } from '../ui/LiquidGlass'
 import { Logo } from '../ui/Logo'
 import { HelpPanel } from '../../features/help/HelpPanel'
 import { AccountMenu } from './AccountMenu'
@@ -62,7 +63,7 @@ function SearchBox({ pill }: { pill?: boolean }) {
         className={cn(
           'rounded-full border border-line bg-card placeholder:text-ink3 outline-none focus:outline-none focus-visible:outline-none',
           pill
-            ? 'h-9 w-[176px] pl-9 pr-4 text-[13px] transition-[width,border-color] duration-200 ease-calm focus:w-[320px] focus:border-ink/25 max-xl:focus:w-[260px]'
+            ? 'h-9 w-[176px] pl-9 pr-4 text-[13px] transition-[width,border-color] duration-200 ease-calm focus:w-[320px] focus:border-ink/25 max-xl:focus:w-[260px] dark:bg-transparent' // in the top bar's glass, in the dark theme, an outline only
             : 'h-12 w-full pl-12 pr-4 text-[14px] shadow-[0_1px_4px_-1px_rgb(var(--ink)/0.04)] short:h-10 dark:bg-transparent', // on a phone in the dark theme it is an outline only, with no fill
         )} />
       {open && needle && (
@@ -82,7 +83,8 @@ function SearchBox({ pill }: { pill?: boolean }) {
   )
 }
 
-const iconButton = 'relative grid h-9 w-9 shrink-0 place-items-center rounded-full border border-line bg-card text-ink transition-colors duration-150 ease-calm hover:bg-raised'
+/** A round button in the top bar's glass. In the dark theme it has no fill, like the bell and the search beside it (it fills only under a finger or the pointer). */
+const iconButton = 'relative grid h-9 w-9 shrink-0 place-items-center rounded-full border border-line bg-card text-ink transition-colors duration-150 ease-calm hover:bg-raised dark:bg-transparent dark:hover:bg-raised'
 /** The same button, as big as the search beside it on a phone, and lifted off the page like it. In the dark theme it has no fill, like the search (it fills only under a finger or the pointer). */
 const floatingButton = 'relative grid h-12 w-12 shrink-0 place-items-center rounded-full border border-line bg-card text-ink shadow-[0_1px_4px_-1px_rgb(var(--ink)/0.04)] transition-colors duration-150 ease-calm hover:bg-raised short:h-10 short:w-10 dark:bg-transparent dark:hover:bg-raised'
 
@@ -131,23 +133,28 @@ function HelpButton({ floating }: { floating?: boolean }) {
   )
 }
 
-/** Desktop: one slim bar across the top. The logo and where you are on the left; search, help, notifications and your account on the right. */
+/**
+ * Desktop: one slim bar across the top. The logo and where you are on the left; search, help, notifications and your account on the right.
+ * It is the same flat liquid glass as the phone's header, so what is behind it (the night picture on the dashboard in the dark theme) shows through.
+ */
 export function AppHeader() {
   // Only one of the two bars is built at a time: this one on a desktop screen, TopBar below it.
   if (!useMedia(DESKTOP)) return null
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-line bg-card px-4">
-      <div className="flex min-w-0 items-center gap-2.5">
-        <Link to="/app" aria-label="Taskflo home" className="shrink-0 rounded-control"><Logo mark size={20} /></Link>
-        <Crumbs />
-      </div>
-      <div className="flex shrink-0 items-center gap-2.5">
-        <FeedbackButton />
-        <SearchBox pill />
-        <HelpButton />
-        <NotificationsBell />
-        <AccountMenu />
-      </div>
+    <header className="relative z-30 shrink-0">
+      <LiquidGlass className="glass-flat flex h-14 items-center justify-between gap-4 px-4">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <Link to="/app" aria-label="Taskflo home" className="shrink-0 rounded-control"><Logo mark size={20} /></Link>
+          <Crumbs />
+        </div>
+        <div className="flex shrink-0 items-center gap-2.5">
+          <FeedbackButton />
+          <SearchBox pill />
+          <HelpButton />
+          <NotificationsBell noFill />
+          <AccountMenu />
+        </div>
+      </LiquidGlass>
     </header>
   )
 }
