@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AuthProvider } from '../../src/app/AuthProvider'
 import { DataProvider } from '../../src/app/DataProvider'
-import { buildBars, buildDays, buildGrid, levelOf, RANGES, YEAR } from '../../src/features/productivity/series'
+import { buildDays, buildGrid, levelOf, RANGES, YEAR } from '../../src/features/productivity/series'
 import { ProductivityPage } from '../../src/features/productivity/ProductivityPage'
 import { recordDeleted } from '../../src/features/tasks/taskHistory'
 import { dayKey, ensureBackfilled, forgetDeletions, loadTaskLog, recordDeletions, TASK_LOG_CHANGED } from '../../src/features/tasks/taskLog'
@@ -162,29 +162,19 @@ describe('what the grid draws', () => {
   })
 })
 
-describe('the bars', () => {
+describe('the days', () => {
   const real = [{ created_at: '2026-12-24T08:00:00Z', completed_at: '2026-12-24T09:00:00Z' }, { created_at: '2026-12-22T08:00:00Z', completed_at: '2026-12-23T09:00:00Z' }, { created_at: '2026-12-20T08:00:00Z', completed_at: null }]
 
-  it('is a bar for each day with the tasks completed that day, today last and named Today', () => {
-    const bars = buildBars(buildDays(7, real, EMPTY, NOW), NOW)
-    expect(bars).toHaveLength(7)
-    expect(bars.map((b) => b.value)).toEqual([0, 0, 0, 0, 0, 1, 1]) // Fri 18 to Thu 24: one done on the 23rd, one on the 24th
-    expect(bars.map((b) => b.today)).toEqual([false, false, false, false, false, false, true])
-    expect(bars.at(-1)!.long).toBe('Today')
-    expect(bars.at(-2)!.long).toMatch(/Wednesday/)
-  })
-
-  it('names a week by the first letter of each day, and a longer stretch by the day of the month', () => {
-    expect(buildBars(buildDays(7, [], EMPTY, NOW), NOW).map((b) => b.label)).toEqual(['F', 'S', 'S', 'M', 'T', 'W', 'T'])
-    const month = buildBars(buildDays(30, [], EMPTY, NOW), NOW)
-    expect(month.at(-1)!.label).toBe('24')
-    expect(month[0]!.label).toBe('25')
-    for (const b of month) expect(b.label).toMatch(/^\d{1,2}$/)
+  it('is a day for each of the last seven, today last, with the tasks completed on it', () => {
+    const days = buildDays(7, real, EMPTY, NOW)
+    expect(days).toHaveLength(7)
+    expect(days.map((d) => d.completed)).toEqual([0, 0, 0, 0, 0, 1, 1]) // Fri 18 to Thu 24: one done on the 23rd, one on the 24th
+    expect(days.at(-1)!.key).toBe('2026-12-24')
   })
 
   it('counts a task that was completed and deleted afterwards, as it did before', () => {
-    const bars = buildBars(buildDays(7, [], { ...EMPTY, done: { '2026-12-21': 2 } }, NOW), NOW)
-    expect(bars.find((b) => b.key === '2026-12-21')!.value).toBe(2)
+    const days = buildDays(7, [], { ...EMPTY, done: { '2026-12-21': 2 } }, NOW)
+    expect(days.find((d) => d.key === '2026-12-21')!.completed).toBe(2)
   })
 })
 
@@ -262,7 +252,7 @@ describe('the Productivity page', () => {
     const paths = [...card.querySelectorAll('svg path')]
     const strokes = paths.filter((p) => (p as SVGElement).style.stroke)
     expect(strokes).toHaveLength(3) // one line for each
-    expect(strokes.map((p) => (p as SVGElement).style.stroke)).toEqual(['#8fb2f5', 'rgb(var(--accent))', '#e5484d'])
+    expect(strokes.map((p) => (p as SVGElement).style.stroke)).toEqual(['#b14bf4', 'rgb(var(--accent))', '#e5484d'])
     for (const p of strokes) expect(p.getAttribute('d')).toMatch(/^M[\d. ]+( C[\d. -]+)+$/) // a curve, not a polyline
     expect(paths.filter((p) => p.getAttribute('fill')?.startsWith('url(#'))).toHaveLength(1) // the fade under the completed line
     expect(days()).toHaveLength(30) // the last 30 days to begin with
@@ -279,7 +269,7 @@ describe('the Productivity page', () => {
     const card = screen.getByRole('region', { name: 'Tasks over time' })
     const key = within(card).getAllByRole('list').find((l) => /Added/.test(l.textContent ?? '') && !l.hasAttribute('aria-label') && !l.hasAttribute('aria-hidden'))!
     expect([...key.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['Added', 'Completed', 'Deleted'])
-    expect([...key.querySelectorAll('li > span')].map((s) => (s as HTMLElement).style.background)).toEqual(['rgb(143, 178, 245)', 'rgb(var(--accent))', 'rgb(229, 72, 77)'])
+    expect([...key.querySelectorAll('li > span')].map((s) => (s as HTMLElement).style.background)).toEqual(['rgb(177, 75, 244)', 'rgb(var(--accent))', 'rgb(229, 72, 77)'])
     expect(within(key).queryByRole('radio')).toBeNull()
     expect(within(key).queryByRole('button')).toBeNull()
     expect(screen.queryByRole('radiogroup', { name: 'Count' })).not.toBeInTheDocument()

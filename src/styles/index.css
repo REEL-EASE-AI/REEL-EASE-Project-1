@@ -130,6 +130,14 @@
 .demo-pulse { animation: demo-pulse 480ms ease-out both; }
 @media (prefers-reduced-motion: reduce) { .demo-pulse { animation: none; opacity: 0; } }
 
+/* The tick in the shield of the "Only yours" picture on the landing page: its six pixels light up one after another from the short stroke, stay on,
+   and go out in the same order, over and over (--i is the pixel's place in the tick). Declared only for no-preference: with less motion the whole tick
+   stays on. */
+@keyframes shield-tick { 0% { opacity: 0; } 4% { opacity: 1; } 78% { opacity: 0; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .shield-tick { animation: shield-tick 3.6s step-end infinite both; animation-delay: calc(var(--i) * 110ms); }
+}
+
 /* The pen stroke that draws when a task is checked. One short, explanatory motion. */
 .check-stroke {
   stroke-dasharray: 20;

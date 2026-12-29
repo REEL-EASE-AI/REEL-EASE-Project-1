@@ -134,7 +134,7 @@ describe('the pictures inside the articles', () => {
       'one-list-or-many': ['Home and errands', 'Visit the bank'],
       'a-reminder-you-will-not-ignore': ['Call Sandra', 'Reminder · 15:30'],
       'time-blocks-and-appointments': ['Mon', 'Dentist'],
-      'read-your-week-from-what-you-finished': ['8 tasks', 'Thu'],
+      'read-your-week-from-what-you-finished': ['Thursday', 'M'],
     }
     for (const [slug, words] of Object.entries(seen)) {
       await show(`/blog/${slug}`)

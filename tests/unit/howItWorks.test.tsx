@@ -120,7 +120,7 @@ describe('the pictures are the app as it is now', () => {
     expect(pic.getAllByText('Dentist')).toHaveLength(1)
   })
 
-  it('Productivity: the chart is thin blue bars under a title, with a switch of 1W, 2W and 1M', async () => {
+  it('Productivity: the chart is three lines under a title, with a switch of 1W, 2W and 1M and a key to the lines', async () => {
     reducedMotion(false)
     const user = userEvent.setup()
     show()
@@ -130,11 +130,14 @@ describe('the pictures are the app as it is now', () => {
     expect(['1W', '2W', '1M'].map((p) => pic.getByText(p))).toHaveLength(3)
     expect(pic.getByText('2W')).toHaveClass('bg-card') // the picture shows fourteen days
     expect(pic.queryByText('6M')).not.toBeInTheDocument()
-    expect(pic.queryByText('Added')).not.toBeInTheDocument() // no choice of what to count
-    expect(picture().querySelectorAll('svg[viewBox="0 0 100 100"]')).toHaveLength(0) // no lines
+    expect(pic.getByText('Added')).toBeInTheDocument() // the key: purple, blue and red
+    expect(pic.getByText('Deleted')).toBeInTheDocument()
+    expect(pic.getAllByText('Completed')).toHaveLength(2) // the number above and the key
+    expect(picture().querySelectorAll('svg[viewBox="0 0 100 100"]')).toHaveLength(1) // one plot, three lines
+    expect([...picture().querySelectorAll('svg path')].map((p) => (p as SVGElement).style.stroke).filter(Boolean)).toEqual(['#b14bf4', 'rgb(var(--accent))', '#e5484d'])
     expect(picture().querySelectorAll('li[class*="aspect-square"]')).toHaveLength(0) // no squares
-    expect(picture().querySelectorAll('li[data-t]')).toHaveLength(14) // a bar for each day
-    expect(picture().querySelectorAll('span[style*="linear-gradient"]').length).toBeGreaterThanOrEqual(5)
+    expect(picture().querySelectorAll('li[data-t]')).toHaveLength(14) // a point for each day
+    expect(picture().querySelectorAll('span[style*="linear-gradient"]')).toHaveLength(0) // no bars
   })
 })
 
@@ -270,7 +273,7 @@ describe('the pictures, playing', () => {
     expect(bars().filter((t) => t?.startsWith('Dentist'))).toHaveLength(1)
   })
 
-  it('Productivity: the numbers count up, the bars come in, and the pointer shows two days', async () => {
+  it('Productivity: the numbers count up, the lines come in, and the pointer shows two days', async () => {
     reducedMotion(false)
     vi.useFakeTimers()
     show()
@@ -283,10 +286,10 @@ describe('the pictures, playing', () => {
     await run(2_500) // the pointer is on Tuesday
     expect(tip()).toHaveTextContent('Tuesday')
     expect(tip()).toHaveTextContent('22')
-    expect(tip()).toHaveTextContent('4 completed')
+    expect(tip()!.closest('li')!.getAttribute('aria-label')).toMatch(/^Tuesday.*: \d+ added, 4 completed, \d+ deleted$/)
     await run(2_000) // and then Wednesday
     expect(tip()).toHaveTextContent('Wednesday')
-    expect(tip()).toHaveTextContent('3 completed')
+    expect(tip()!.closest('li')!.getAttribute('aria-label')).toMatch(/^Wednesday.*: \d+ added, 3 completed, \d+ deleted$/)
   })
 
   it('stops for good, with no timer left running, when it goes off the page', async () => {

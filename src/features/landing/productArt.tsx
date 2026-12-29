@@ -1,10 +1,10 @@
-import { AlarmClock, Check, ShieldCheck } from '../../components/ui/PixelIcons'
-import { useState, type ReactNode } from 'react'
+import { AlarmClock, Check, GRID, glyphOf, glyphPath } from '../../components/ui/PixelIcons'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import { DiscordIcon, GoogleIcon } from '../../components/ui/BrandIcons'
 import { cn } from '../../lib/cn'
 import { addDays, startOfWeek } from '../../lib/dates'
-import { BarChart } from '../productivity/BarChart'
-import { buildBars, type Day } from '../productivity/series'
+import { LineChart } from '../productivity/LineChart'
+import type { Day } from '../productivity/series'
 import { dayKey } from '../tasks/taskLog'
 import { LIGHT_BLUE_BLOCK, glow } from './styles'
 
@@ -143,15 +143,14 @@ export function sampleDays(now = new Date(), weeks = 16): Day[] {
 }
 
 /**
- * Productivity: the bars of the Productivity page, with sample days. A thin bar for each of fourteen days, as tall as the tasks completed that day,
- * in a blue that fades towards the foot. Pointing at a bar (or tapping it, or the keyboard) opens its date and number above it, as on the page.
+ * Productivity: the lines of the Productivity page, with sample days. For each of fourteen days the tasks added (purple), completed (blue) and
+ * deleted (red). Pointing at a day (or tapping it, or the keyboard) draws a line down it and opens its date and numbers above it, as on the page.
  */
 export function ProductivityArt() {
-  const bars = buildBars(sampleDays().slice(-14))
   return (
-    <Stage label="Sample of tasks completed each day">
+    <Stage label="Sample of tasks added, completed and deleted each day">
       <div className="absolute inset-x-6 bottom-8">
-        <BarChart bars={bars} label="Tasks completed each day, for sample days" height={96} maxBar={14} />
+        <LineChart days={sampleDays().slice(-14)} label="Tasks added, completed and deleted each day, for sample days" height={96} />
       </div>
     </Stage>
   )
@@ -203,6 +202,23 @@ export function DoneArt() {
   )
 }
 
+/** The shield's pixels that make the tick, as [column, row], in the order they light up: from the short stroke up to the tip of the long one. */
+const TICK = [[2, 4], [3, 5], [4, 5], [5, 4], [6, 3], [7, 2]] as const
+const SHIELD = glyphOf('ShieldCheck')
+const OUTLINE = SHIELD.map((row, y) => [...row].map((c, x) => (TICK.some(([tx, ty]) => tx === x && ty === y) ? '.' : c)).join(''))
+const SHIELD_AT = [Math.floor((GRID - SHIELD[0]!.length) / 2), Math.floor((GRID - SHIELD.length) / 2)] as const
+
+/** The shield icon, drawn in two parts: its outline, and the tick, whose pixels light up one after another and go out again (.shield-tick in index.css). */
+function ShieldTick({ size }: { size: number }) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox={`0 0 ${GRID} ${GRID}`} fill="#fff" stroke="none" shapeRendering="crispEdges"
+      aria-hidden="true" className="pixel-icon pixel-shield-check">
+      <path d={glyphPath(OUTLINE)} />
+      {TICK.map(([x, y], i) => <rect key={i} className="shield-tick" x={SHIELD_AT[0] + x} y={SHIELD_AT[1] + y} width="1" height="1" style={{ '--i': i } as CSSProperties} />)}
+    </svg>
+  )
+}
+
 /** Only yours: a shield at the middle of two rings. */
 export function OnlyYoursArt() {
   return (
@@ -212,7 +228,7 @@ export function OnlyYoursArt() {
           <span className="absolute inset-0 rounded-full border border-ink/[0.09]" />
           <span className="absolute inset-8 rounded-full border border-ink/[0.12]" />
           <span className="absolute inset-[60px] rounded-full bg-accent-soft transition-transform duration-500 ease-calm motion-safe:group-hover/card:scale-125" />
-          <span className="relative grid h-14 w-14 place-items-center rounded-2xl bg-accent shadow-glow transition-transform duration-300 ease-calm motion-safe:group-hover/card:scale-110"><ShieldCheck size={26} strokeWidth={1.75} color="#fff" /></span>
+          <span className="relative grid h-14 w-14 place-items-center rounded-2xl bg-accent shadow-glow transition-transform duration-300 ease-calm motion-safe:group-hover/card:scale-110"><ShieldTick size={26} /></span>
         </div>
       </div>
     </Stage>

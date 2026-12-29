@@ -1,6 +1,9 @@
 import { AlarmClock, Check, Mic } from '../../components/ui/PixelIcons'
 import type { ReactNode } from 'react'
 import { DOTS, glow } from '../landing/styles'
+import { LineChart } from '../productivity/LineChart'
+import type { Day } from '../productivity/series'
+import { dayKey } from '../tasks/taskLog'
 import type { Post } from './posts'
 
 // Pictures for the large card at the top of the blog, and inside each article. They are drawings made of the app's own parts (the notebook
@@ -182,20 +185,19 @@ function WeekArt() {
   )
 }
 
-/** Read your week: seven bars of tasks finished, the best day picked out with its count. */
+/** A week of made-up days, Monday 21 to Sunday 27 December 2026: what was added, completed and deleted on each. Thursday is the best one. */
+const WEEK_END = new Date(2026, 11, 27, 12)
+const WEEK: Day[] = ([[4, 3, 0], [6, 5, 1], [5, 4, 0], [9, 8, 1], [7, 6, 0], [3, 2, 1], [5, 4, 0]] as const).map(([added, completed, deleted], i) => {
+  const date = new Date(2026, 11, 21 + i, 12)
+  return { date, key: dayKey(date), added, completed, deleted, visits: 0 }
+})
+
+/** Read your week: the three lines of tasks added, completed and deleted over seven days, the best day picked out with its numbers. */
 function ProgressArt() {
-  const week: Array<[string, number]> = [['Mon', 3], ['Tue', 5], ['Wed', 4], ['Thu', 8], ['Fri', 6], ['Sat', 2], ['Sun', 4]]
   return (
     <Stage>
-      <div className="absolute inset-x-[8%] bottom-6 flex items-end gap-3">
-        {week.map(([day, n]) => (
-          <div key={day} className="flex flex-1 flex-col items-center gap-2">
-            <div className={`relative w-full rounded-t-lg ${day === 'Thu' ? 'bg-accent shadow-glow' : 'bg-accent/30'}`} style={{ height: n * 14 }}>
-              {day === 'Thu' && <span className="absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md border border-ink/[0.12] bg-card px-2 py-1 text-[11px] font-medium shadow-small">{n} tasks</span>}
-            </div>
-            <span className={`text-[10px] ${day === 'Thu' ? 'text-ink' : 'text-ink3'}`}>{day}</span>
-          </div>
-        ))}
+      <div className="absolute inset-x-[8%] bottom-5">
+        <LineChart days={WEEK} label="Tasks added, completed and deleted each day, for a sample week" height={120} now={WEEK_END} tour={{ open: WEEK[3]!.key }} />
       </div>
     </Stage>
   )

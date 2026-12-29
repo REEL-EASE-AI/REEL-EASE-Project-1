@@ -4,7 +4,7 @@ import { useStore } from '../../app/DataProvider'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { cn } from '../../lib/cn'
 import { isOverdue } from '../../lib/dates'
-import { LINES, LineChart } from './LineChart'
+import { LineChart, LineLegend } from './LineChart'
 import { buildDays, RANGES, type Range } from './series'
 import { useTaskLog } from './useTaskLog'
 
@@ -61,14 +61,7 @@ export function ProductivityPage() {
           </div>
         </div>
 
-        <ul className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-ink2">
-          {LINES.map((x) => (
-            <li key={x.id} className="flex items-center gap-2">
-              <span className="h-2.5 w-2.5 rounded-full" style={{ background: x.color }} aria-hidden="true" />
-              {x.name}
-            </li>
-          ))}
-        </ul>
+        <LineLegend className="mt-2.5" />
 
         {/* A little room above the lines for the tooltip, which opens over the card's own heading when a point is a high one. */}
         <div className="mt-1 pt-14">

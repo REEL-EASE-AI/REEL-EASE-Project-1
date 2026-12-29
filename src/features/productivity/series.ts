@@ -90,27 +90,6 @@ export function longOf(date: Date, now: Date): string {
   return sameDay(date, now) ? 'Today' : dateText(date, { weekday: 'long', day: 'numeric', month: 'short' })
 }
 
-/** One bar: the tasks completed on a day. */
-export interface Bar {
-  key: string
-  /** Under the bar: the first letter of the day for a week, the day of the month for longer. */
-  label: string
-  long: string
-  value: number
-  today: boolean
-}
-
-export function buildBars(days: ReadonlyArray<Day>, now = new Date()): Bar[] {
-  const week = days.length <= 7
-  return days.map((d) => ({
-    key: d.key,
-    label: dateText(d.date, week ? { weekday: 'narrow' } : { day: 'numeric' }),
-    long: longOf(d.date, now),
-    value: d.completed,
-    today: sameDay(d.date, now),
-  }))
-}
-
 /** The days laid out as the grid: weeks across, the days of the week down, the months named along the top. */
 export function buildGrid(days: ReadonlyArray<Day>, measure: Measure, now = new Date()): Grid {
   if (!days.length) return { weeks: [], months: [], max: 1 }

@@ -3,9 +3,9 @@ import { cn } from '../../lib/cn'
 import { dateText, sameDay } from '../../lib/dates'
 import { longOf, type Day, type Measure } from './series'
 
-/** In the order they are drawn and listed: the brand blue for what was done, a lighter blue for what was added, and red for what was deleted. */
+/** In the order they are drawn and listed: purple for what was added, the brand blue for what was done, and red for what was deleted. */
 export const LINES: ReadonlyArray<{ id: Measure; name: string; color: string; glow: string }> = [
-  { id: 'added', name: 'Added', color: '#8fb2f5', glow: 'rgb(143 178 245 / 0.55)' },
+  { id: 'added', name: 'Added', color: '#b14bf4', glow: 'rgb(177 75 244 / 0.5)' },
   { id: 'completed', name: 'Completed', color: 'rgb(var(--accent))', glow: 'rgb(var(--accent) / 0.6)' },
   { id: 'deleted', name: 'Deleted', color: '#e5484d', glow: 'rgb(229 72 77 / 0.5)' },
 ]
@@ -40,6 +40,20 @@ function smooth(pts: ReadonlyArray<readonly [number, number]>): string {
   return d
 }
 
+/** What each line is, in colour and name: the row under the heading of the Productivity page (and of its pictures on the home page). */
+export function LineLegend({ className }: { className?: string }) {
+  return (
+    <ul className={cn('flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-ink2', className)}>
+      {LINES.map((x) => (
+        <li key={x.id} className="flex items-center gap-2">
+          <span className="h-2.5 w-2.5 rounded-full" style={{ background: x.color }} aria-hidden="true" />
+          {x.name}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 interface Props {
   days: ReadonlyArray<Day>
   /** What the list of days is called for a screen reader. */
@@ -47,6 +61,8 @@ interface Props {
   /** The height of the plot, in pixels. */
   height?: number
   now?: Date
+  /** The home page's tour (a picture the keyboard does not enter): every day can be pointed at by name (data-t), and one can be held open. */
+  tour?: { open: string | null }
   className?: string
 }
 
@@ -55,7 +71,7 @@ interface Props {
  * a faded fill under the completed ones and a ringed dot where each ends, today. Pointing at a day, tapping it, or the keyboard draws a line
  * down it with a dot on each line, and opens its date and numbers above it.
  */
-export function LineChart({ days, label, height = 180, now = new Date(), className }: Props) {
+export function LineChart({ days, label, height = 180, now = new Date(), tour, className }: Props) {
   const fill = useId().replace(/:/g, '')
   const n = days.length
   const most = Math.max(1, ...days.flatMap((d) => [d.added, d.completed, d.deleted]))
@@ -95,18 +111,19 @@ export function LineChart({ days, label, height = 180, now = new Date(), classNa
             const side = i < n / 4 ? 'left-0' : i >= (n * 3) / 4 ? 'right-0' : 'left-1/2 -translate-x-1/2'
             const long = longOf(d.date, now)
             const last = i === n - 1
+            const shown = tour?.open === d.key
             return (
-              <li key={d.key} tabIndex={0} aria-label={`${long}: ${d.added} added, ${d.completed} completed, ${d.deleted} deleted`}
+              <li key={d.key} {...(tour ? { 'data-t': `pt-${d.key}` } : { tabIndex: 0 })} aria-label={`${long}: ${d.added} added, ${d.completed} completed, ${d.deleted} deleted`}
                 className={cn(slot, 'group relative h-full cursor-default rounded-[6px] outline-none focus-visible:ring-2 focus-visible:ring-accent')}>
-                <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-ink/25 opacity-0 transition-opacity group-hover:opacity-100 group-focus:opacity-100" />
+                <span aria-hidden="true" className={cn('pointer-events-none absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-ink/25 opacity-0 transition-opacity group-hover:opacity-100 group-focus:opacity-100', shown && 'opacity-100')} />
                 {LINES.map((x) => (
                   <span key={x.id} aria-hidden="true" data-dot={x.id}
                     className={cn('pointer-events-none absolute left-1/2 z-10 h-[9px] w-[9px] -translate-x-1/2 -translate-y-1/2 rounded-full border-2 bg-card transition-opacity',
-                      last ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus:opacity-100')}
+                      last || shown ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus:opacity-100')}
                     style={{ top: `${level(d[x.id], most)}%`, borderColor: x.color, boxShadow: `0 0 6px ${x.glow}` }} />
                 ))}
                 <span aria-hidden="true" style={{ bottom: `calc(${100 - level(tallest, most)}% + 12px)` }}
-                  className={cn('pointer-events-none absolute z-20 whitespace-nowrap rounded-xl bg-raised px-3 py-2 text-[12px] leading-none text-ink opacity-0 shadow-small transition-opacity group-hover:opacity-100 group-focus:opacity-100', side)}>
+                  className={cn('pointer-events-none absolute z-20 whitespace-nowrap rounded-xl bg-raised px-3 py-2 text-[12px] leading-none text-ink opacity-0 shadow-small transition-opacity group-hover:opacity-100 group-focus:opacity-100', shown && 'opacity-100', side)}>
                   <span className="block text-ink2">{long}</span>
                   <span className="mt-1.5 flex items-center gap-3">
                     {LINES.map((x) => (

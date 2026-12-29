@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from '../../src/app/AuthProvider'
 import { DataProvider } from '../../src/app/DataProvider'
 import { PublicOnlyRoute } from '../../src/app/ProtectedRoute'
+import { glyphOf, glyphPath } from '../../src/components/ui/PixelIcons'
 import { LandingPage } from '../../src/features/landing/LandingPage'
 import { LoginPage } from '../../src/features/auth/LoginPage'
 import { backend } from '../../src/services'
@@ -293,33 +294,47 @@ describe('landing page', () => {
       expect(row().getByRole('button', { name: 'Call Sandra, reminder at 15:30, unread' })).toBeInTheDocument()
     })
 
-    it('Productivity: is the bars of the Productivity page (a thin blue bar for each of fourteen days), not squares, lines or a row of fat bars', async () => {
+    it('Productivity: is the lines of the Productivity page (added in purple, completed in blue, deleted in red, over fourteen days), not squares or bars', async () => {
       await show()
-      const picture = row().getByRole('group', { name: 'Sample of tasks completed each day' })
-      expect(picture.querySelectorAll('svg')).toHaveLength(0) // no lines
+      const picture = row().getByRole('group', { name: 'Sample of tasks added, completed and deleted each day' })
+      expect(picture.querySelectorAll('svg[viewBox="0 0 100 100"]')).toHaveLength(1) // one plot
+      const strokes = [...picture.querySelectorAll('svg path')].map((p) => (p as SVGElement).style.stroke).filter(Boolean)
+      expect(strokes).toEqual(['#b14bf4', 'rgb(var(--accent))', '#e5484d']) // three lines
       expect(picture.querySelectorAll('li[class*="aspect-square"]')).toHaveLength(0) // no squares
+      expect(picture.querySelectorAll('span[style*="linear-gradient"]')).toHaveLength(0) // no bars
       const days = within(picture).getAllByRole('listitem').filter((li) => li.hasAttribute('tabindex'))
       expect(days).toHaveLength(14)
-      for (const d of days) expect(d.getAttribute('aria-label')).toMatch(/: \d+ tasks? completed$/)
+      for (const d of days) expect(d.getAttribute('aria-label')).toMatch(/: \d+ added, \d+ completed, \d+ deleted$/)
       expect(days.at(-1)!.getAttribute('aria-label')).toMatch(/^Today: /) // it ends on today
-      const tall = [...picture.querySelectorAll('span[style*="linear-gradient"]')] as HTMLElement[]
-      expect(tall.length).toBeGreaterThanOrEqual(5) // the busy days
-      for (const t of tall) expect(t.style.background).toContain('var(--accent)') // in the brand blue
-      expect(Math.max(...tall.map((t) => parseFloat(t.style.height)))).toBe(100) // the busiest is the tallest
     })
 
-    it('Productivity: each bar can be pointed at, tapped or reached by keyboard, and opens its date and number', async () => {
+    it('Productivity: each day can be pointed at, tapped or reached by keyboard, and opens its date and its three numbers', async () => {
       await show()
-      const picture = row().getByRole('group', { name: 'Sample of tasks completed each day' })
+      const picture = row().getByRole('group', { name: 'Sample of tasks added, completed and deleted each day' })
       const days = within(picture).getAllByRole('listitem').filter((li) => li.hasAttribute('tabindex'))
       for (const d of [days[0]!, days[7]!, days.at(-1)!]) {
         expect(d).toHaveAttribute('tabindex', '0')
         expect(d.className).toContain('group')
-        const tip = [...d.querySelectorAll('span[aria-hidden="true"]')].find((s) => s.className.includes('group-hover:opacity-100'))!
+        const tip = [...d.querySelectorAll('span[aria-hidden="true"]')].find((s) => s.className.includes('bg-raised'))!
+        expect(tip.className).toContain('group-hover:opacity-100')
         expect(tip.className).toContain('group-focus:opacity-100')
-        expect(tip).toHaveTextContent(/\d+ completed$/)
+        expect(tip.querySelectorAll('.tnum')).toHaveLength(3) // added, completed, deleted
       }
     })
+  })
+
+  it('Only yours: the tick in the shield is six pixels of their own, in order, and with the outline they are the shield icon', async () => {
+    await show()
+    const card = screen.getByRole('heading', { name: 'Only yours' }).closest('article')!
+    const svg = card.querySelector('div[aria-hidden="true"] svg.pixel-shield-check')!
+    const ticks = [...svg.querySelectorAll<SVGRectElement>('rect.shield-tick')]
+    expect(ticks).toHaveLength(6)
+    expect(ticks.map((t) => t.style.getPropertyValue('--i'))).toEqual(['0', '1', '2', '3', '4', '5']) // they light up one after another
+    const drawn = new Set(ticks.map((t) => `${t.getAttribute('x')},${t.getAttribute('y')}`))
+    for (const m of svg.querySelector('path')!.getAttribute('d')!.matchAll(/M(\d+) (\d+)h(\d+)/g)) for (let i = 0; i < Number(m[3]); i++) drawn.add(`${Number(m[1]) + i},${m[2]}`)
+    const icon = new Set<string>()
+    for (const m of glyphPath(glyphOf('ShieldCheck')).matchAll(/M(\d+) (\d+)h(\d+)/g)) for (let i = 0; i < Number(m[3]); i++) icon.add(`${Number(m[1]) + i},${m[2]}`)
+    expect([...drawn].sort()).toEqual([...icon].sort())
   })
 
   it('has a picture under each of the three cards below the headline, skipped by screen readers', async () => {

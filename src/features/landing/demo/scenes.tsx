@@ -3,8 +3,7 @@ import { ArrowUp, ChevronDown, ChevronLeft, ChevronRight } from '../../../compon
 import { useMemo, useRef, useState } from 'react'
 import { cn } from '../../../lib/cn'
 import { addDays } from '../../../lib/dates'
-import { BarChart } from '../../productivity/BarChart'
-import { buildBars } from '../../productivity/series'
+import { LineChart, LineLegend } from '../../productivity/LineChart'
 import { dayKey } from '../../tasks/taskLog'
 import { sampleDays } from '../productArt'
 import { useDemo, type Stage } from './engine'
@@ -467,7 +466,7 @@ export function OraScene({ play, still }: SceneProps) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Productivity: the numbers and the bars.
+// Productivity: the numbers and the lines.
 
 interface ProdState { grow: boolean; n: { c: number; r: number; o: number; v: number }; open: string | null }
 const PROD_START: ProdState = { grow: false, n: { c: 0, r: 0, o: 0, v: 0 }, open: null }
@@ -483,10 +482,7 @@ export function ProductivityScene({ play, still }: SceneProps) {
   const [s, set] = useState<ProdState>(still ? PROD_END : PROD_START)
   const patch = patcher<ProdState>(set)
   const count = (g: Stage, key: keyof ProdState['n'], to: number) => g.tween(0, to, 800, (v) => set((p) => ({ ...p, n: { ...p.n, [key]: v } })))
-  const bars = useMemo(() => {
-    const days = sampleDays(PROD_NOW, 3).slice(-14).map((d) => (d.key === TUESDAY() ? { ...d, completed: 4 } : d.key === WEDNESDAY() ? { ...d, completed: 3 } : d))
-    return buildBars(days, PROD_NOW)
-  }, [])
+  const days = useMemo(() => sampleDays(PROD_NOW, 3).slice(-14).map((d) => (d.key === TUESDAY() ? { ...d, completed: 4, added: Math.max(d.added, 5) } : d.key === WEDNESDAY() ? { ...d, completed: 3, added: Math.max(d.added, 4) } : d)), [])
   const { pointer, pulse } = useDemo(canvas, {
     reset: () => set(PROD_START),
     run: async (g) => {
@@ -524,8 +520,9 @@ export function ProductivityScene({ play, still }: SceneProps) {
                   <span className="px-3 py-1 text-ink3">1W</span><span className="rounded-full bg-card px-3 py-1 font-medium shadow-small">2W</span><span className="px-3 py-1 text-ink3">1M</span>
                 </span>
               </div>
-              <div className="pt-16" style={{ opacity: s.grow ? 1 : 0, transition: 'opacity 1100ms cubic-bezier(0.22, 1, 0.36, 1)' }}>
-                <BarChart bars={bars} label="Tasks completed each day, for sample days" height={compact ? 90 : 110} maxBar={compact ? 16 : 26} tour={{ open: s.open }} />
+              <LineLegend className="mt-2" />
+              <div className="pt-14" style={{ opacity: s.grow ? 1 : 0, transition: 'opacity 1100ms cubic-bezier(0.22, 1, 0.36, 1)' }}>
+                <LineChart days={days} label="Tasks added, completed and deleted each day, for sample days" height={compact ? 90 : 110} now={PROD_NOW} tour={{ open: s.open }} />
               </div>
             </div>
           </div>
