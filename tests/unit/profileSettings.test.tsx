@@ -22,6 +22,9 @@ vi.mock('../../src/lib/avatarImage', () => ({
 const pushLib = vi.hoisted(() => ({ ensurePush: vi.fn(async (_key: string) => undefined), forgetPush: vi.fn(async () => undefined), supported: true }))
 vi.mock('../../src/lib/push', () => ({ ensurePush: pushLib.ensurePush, forgetPush: pushLib.forgetPush, pushSupported: () => pushLib.supported }))
 
+// The Activity map (a square for each day of a year) makes every query on this page slow, and has tests of its own in activityCard.test.tsx.
+vi.mock('../../src/features/settings/ActivityCard', () => ({ ActivityCard: () => null }))
+
 const SAM = 'sam@example.com'
 const PASSWORD = 'correct-horse-1'
 
@@ -332,7 +335,7 @@ describe('Personal information', () => {
     expect(within(screen.getByRole('dialog', { name: 'Edit profile' })).queryByRole('button', { name: /Remove/ })).not.toBeInTheDocument()
   })
 
-  it('has everything on the profile card in one column, centred on a phone and on the left on a desktop: the picture, the name, the details and the Edit profile button', async () => {
+  it('has everything on the profile card in one column, centred on a phone and on a desktop: the picture, the name, the details and the Edit profile button', async () => {
     await open()
     const profile = within(screen.getByRole('region', { name: 'Personal information' }))
     const name = profile.getByRole('heading', { level: 1 })
@@ -343,11 +346,9 @@ describe('Personal information', () => {
     expect(column).toContainElement(profile.getByRole('button', { name: 'Edit profile' }))
     expect(profile.getByText(DEMO_EMAIL).closest('p')).toHaveClass('justify-center') // and the details line is centred when it wraps
     expect(column.className).not.toMatch(/justify-between/) // not the old left and right halves
-    expect(column.className).not.toMatch(/(^|\s)items-start/) // centred on a phone...
-    expect(column.className).toMatch(/lg:items-start/) // ...and on the left on a desktop
-    expect(column.className).toMatch(/lg:text-left/)
+    expect(column.className).not.toMatch(/items-start|text-left/) // centred on a phone, and not moved to the left on a desktop
     expect(column.className).not.toMatch(/lg:flex-row/) // one column, not a row
-    expect(profile.getByText(DEMO_EMAIL).closest('p')).toHaveClass('lg:justify-start')
+    expect(profile.getByText(DEMO_EMAIL).closest('p')!.className).not.toMatch(/justify-start/)
   })
 
   it('draws the picture 96px on a phone and 141px on a desktop, 0.7 times the 201px it was', async () => {

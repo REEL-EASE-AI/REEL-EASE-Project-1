@@ -44,6 +44,9 @@ describe('About us', () => {
     expect(await about.findByRole('link', { name: 'Get Started' })).toHaveAttribute('href', '/app')
     expect(about.queryByRole('link', { name: 'Create your account' })).not.toBeInTheDocument()
     expect(about.queryByRole('link', { name: 'Go to your dashboard' })).not.toBeInTheDocument()
+    const start = about.getByRole('link', { name: 'Get Started' })
+    expect(start.querySelector('svg.cta-arrow')).toHaveAttribute('aria-hidden', 'true')
+    expect(start).toHaveClass('cta-arrow-link')
     await backend.auth.logout()
   })
 
@@ -62,9 +65,11 @@ describe('About us', () => {
   it('says what Taskflo is about in four cards, ends with the way in and the Contact section, and has no form', async () => {
     await show()
     const about = within(screen.getByRole('region', { name: 'What Taskflo is about' }))
-    const note = about.getByText((_, el) => el?.tagName === 'P' && /^Taskflo is a notebook for your lists, tasks and schedule\./.test(el.textContent ?? '')) // a short note describing all of it
-    for (const part of [/saved online/, /week calendar/, /reminder at a time you give/, /Taskflo AI \(ORA\)/, /6-digit code/]) expect(note).toHaveTextContent(part)
-    expect(note).toHaveClass('text-[14.5px]', 'leading-[25.5px]', 'sm:text-[16px]', 'sm:leading-7') // a tenth smaller on a phone (16 / 1.1), as it was from a tablet up
+    const note = about.getByText((_, el) => el?.tagName === 'P' && /^Taskflo is a notebook for your lists, tasks and schedule, saved online\./.test(el.textContent ?? '')) // a short note describing all of it
+    for (const part of [/lists, tasks and schedule/, /saved online/, /Taskflo AI \(ORA\)/, /adds the tasks and time blocks/]) expect(note).toHaveTextContent(part)
+    expect(note).toHaveClass('text-[16px]', 'leading-7') // the size is not changed; the note is shorter
+    expect((note.textContent ?? '').replace(/\s+/g, ' ').trim().length).toBeLessThanOrEqual(155) // four lines on a phone (it was nine: 471 characters); the cards below say the rest
+    expect(note).not.toHaveTextContent(/typed or spoken|actually completed|6-digit|week calendar|reminder at a time/)
     expect(about.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['One notebook', 'An assistant that does it', 'You can take it back', 'Only yours'])
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
     expect(about.getByRole('link', { name: 'Create your account' })).toHaveAttribute('href', '/register')

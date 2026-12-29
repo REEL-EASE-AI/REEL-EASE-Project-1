@@ -122,10 +122,10 @@ export function ProfileHeader() {
       </div>
 
       <div className="px-5 pb-5 sm:px-7">
-        {/* On a phone everything is centred: the picture in the middle of the cover's lower edge, and the name, the details and the button under it.
-            On a desktop it is all on the left, under the cover's left edge, with a bigger picture. */}
-        <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
-          <div className="flex min-w-0 max-w-full flex-col items-center lg:items-start">
+        {/* Everything is centred, on a phone and on a desktop: the picture in the middle of the cover's lower edge (bigger on a desktop), and the name,
+            the details and the button under it. */}
+        <div className="flex flex-col items-center text-center">
+          <div className="flex min-w-0 max-w-full flex-col items-center">
             {/* The avatar overlaps the cover; the name and email sit fully below it. */}
             <span className="relative z-10 -mt-12 shrink-0 rounded-full ring-4 ring-card sm:-mt-14 lg:-mt-[70px]">
               <Avatar name={shownName} size={desktop ? AVATAR_DESKTOP : AVATAR} src={savedPhoto} />
@@ -138,8 +138,8 @@ export function ProfileHeader() {
             <div className="mt-3 min-w-0 max-w-full">
               <h1 className="break-words text-[20px] font-semibold leading-7">{shownName}</h1>
               {settings.username && <p className="inline-flex items-center gap-1 text-[13px] text-ink2"><AtSign size={13} strokeWidth={1.5} aria-hidden="true" />{settings.username}</p>}
-              {settings.bio && <p className="mx-auto mt-1.5 max-w-md break-words text-[14px] leading-5 text-ink2 lg:mx-0">{settings.bio}</p>}
-              <p className="mt-1.5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[13px] text-ink2 lg:justify-start">
+              {settings.bio && <p className="mx-auto mt-1.5 max-w-md break-words text-[14px] leading-5 text-ink2">{settings.bio}</p>}
+              <p className="mt-1.5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[13px] text-ink2">
                 <span className="inline-flex min-w-0 items-center gap-1.5"><Mail size={14} strokeWidth={1.5} aria-hidden="true" className="shrink-0" /><span className="truncate">{user?.email}</span></span>
                 {settings.phone && <span className="inline-flex items-center gap-1.5"><Phone size={14} strokeWidth={1.5} aria-hidden="true" />{formatPhone(settings.phone)}</span>}
                 {since && <span className="inline-flex items-center gap-1.5"><CalendarDays size={14} strokeWidth={1.5} aria-hidden="true" />Member since {since}</span>}

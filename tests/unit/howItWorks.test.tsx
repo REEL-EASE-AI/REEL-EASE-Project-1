@@ -120,20 +120,21 @@ describe('the pictures are the app as it is now', () => {
     expect(pic.getAllByText('Dentist')).toHaveLength(1)
   })
 
-  it('Productivity: the chart is lines under a title, a switch of 1W, 2W and 1M, and the three things counted', async () => {
+  it('Productivity: the chart is thin blue bars under a title, with a switch of 1W, 2W and 1M', async () => {
     reducedMotion(false)
     const user = userEvent.setup()
     show()
     await user.click(region().getByRole('tab', { name: 'Productivity' }))
     const pic = within(picture())
     expect(pic.getByText('Task in the last')).toBeInTheDocument()
-    expect(pic.queryByText(/Tasks in the last 7 days/)).not.toBeInTheDocument()
     expect(['1W', '2W', '1M'].map((p) => pic.getByText(p))).toHaveLength(3)
-    expect(pic.getByText('1W')).toHaveClass('bg-card')
-    expect(['Added', 'Completed', 'Deleted'].map((l) => pic.getAllByText(l)[0])).toHaveLength(3)
-    expect(picture().querySelectorAll('svg[viewBox="0 0 100 100"] path[stroke]')).toHaveLength(3) // a line for each
-    const letters = [...picture().querySelectorAll('.text-center')].map((e) => e.textContent).join('')
-    expect(letters).toContain('FSSMTWT') // the last seven days, ending on a Thursday
+    expect(pic.getByText('2W')).toHaveClass('bg-card') // the picture shows fourteen days
+    expect(pic.queryByText('6M')).not.toBeInTheDocument()
+    expect(pic.queryByText('Added')).not.toBeInTheDocument() // no choice of what to count
+    expect(picture().querySelectorAll('svg[viewBox="0 0 100 100"]')).toHaveLength(0) // no lines
+    expect(picture().querySelectorAll('li[class*="aspect-square"]')).toHaveLength(0) // no squares
+    expect(picture().querySelectorAll('li[data-t]')).toHaveLength(14) // a bar for each day
+    expect(picture().querySelectorAll('span[style*="linear-gradient"]').length).toBeGreaterThanOrEqual(5)
   })
 })
 
@@ -143,11 +144,15 @@ describe('the phone’s picture', () => {
     vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(500)
     show()
     const pic = within(picture())
-    expect(pic.getByText('Home')).toBeInTheDocument()
-    expect(['Home', 'Tasks', 'Schedule', 'Progress'].map((t) => pic.getByText(t))).toHaveLength(4)
-    expect(pic.getByText('Tasks').closest('.glass')).not.toBeNull()
-    expect(pic.getByText('Tasks')).toHaveClass('text-accent') // the page that is open
-    expect(pic.getByText('Schedule')).toHaveClass('text-ink2')
+    for (const name of ['Home', 'Tasks', 'Schedule', 'Progress']) expect(pic.queryByText(name)).not.toBeInTheDocument() // icons only, as on the phone itself
+    const bar = picture().querySelector('.glass-panel.grid-cols-4') as HTMLElement
+    expect(bar).not.toBeNull()
+    expect(bar.closest('.glass')).not.toBeNull()
+    const places = [...bar.children] as HTMLElement[]
+    expect(places).toHaveLength(4)
+    expect(places.every((p) => p.querySelector('svg') && !p.textContent)).toBe(true)
+    expect(places[1]).toHaveClass('text-accent') // the page that is open
+    expect(places[2]).toHaveClass('text-ink2')
     expect(pic.queryByText('Feedback')).not.toBeInTheDocument() // the desktop bar is not on a phone
     expect(target('dots')).not.toBeNull() // the list's choices are behind the three dots
     expect(target('plus')).toBeNull()
@@ -265,22 +270,23 @@ describe('the pictures, playing', () => {
     expect(bars().filter((t) => t?.startsWith('Dentist'))).toHaveLength(1)
   })
 
-  it('Productivity: the numbers count up, the lines are drawn, and the pointer shows two days', async () => {
+  it('Productivity: the numbers count up, the bars come in, and the pointer shows two days', async () => {
     reducedMotion(false)
     vi.useFakeTimers()
     show()
     await act(async () => { region().getByRole('tab', { name: 'Productivity' }).click() })
-    const tip = () => picture().querySelector('.bg-raised.shadow-small')
+    const tip = () => picture().querySelector('.bg-raised.opacity-100')
     expect(screen.getByText('0%')).toBeInTheDocument()
     expect(tip()).toBeNull()
     await run(2_000)
     expect(screen.getByText('40%')).toBeInTheDocument()
     await run(2_500) // the pointer is on Tuesday
-    expect(tip()).toHaveTextContent('Tuesday 22 Dec')
-    expect(tip()).toHaveTextContent('2added')
-    expect(tip()).toHaveTextContent('1completed')
+    expect(tip()).toHaveTextContent('Tuesday')
+    expect(tip()).toHaveTextContent('22')
+    expect(tip()).toHaveTextContent('4 completed')
     await run(2_000) // and then Wednesday
-    expect(tip()).toHaveTextContent('Wednesday 23 Dec')
+    expect(tip()).toHaveTextContent('Wednesday')
+    expect(tip()).toHaveTextContent('3 completed')
   })
 
   it('stops for good, with no timer left running, when it goes off the page', async () => {

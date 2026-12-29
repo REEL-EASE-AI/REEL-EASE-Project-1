@@ -520,6 +520,24 @@ export function demoData(userId: string): DataService {
         throw new Error('Could not save: browser storage is full or blocked')
       }
     },
+    async checkIn(day) {
+      const key = `taskflow.demo.check-ins.${userId}`
+      let kept: Record<string, number> = {}
+      try { kept = JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, number> } catch { /* damaged: start again */ }
+      try {
+        localStorage.setItem(key, JSON.stringify({ ...kept, [day]: Math.min((kept[day] ?? 0) + 1, 1000) }))
+      } catch {
+        throw new Error('Could not save: browser storage is full or blocked')
+      }
+    },
+    async loadCheckIns(since) {
+      try {
+        const kept = JSON.parse(localStorage.getItem(`taskflow.demo.check-ins.${userId}`) ?? '{}') as Record<string, number>
+        return Object.fromEntries(Object.entries(kept).filter(([day]) => day >= since))
+      } catch {
+        return {}
+      }
+    },
     async deleteActivity(olderThanDays) {
       return mutate((s) => {
         const cutoff = olderThanDays ? Date.now() - olderThanDays * 86_400_000 : Infinity

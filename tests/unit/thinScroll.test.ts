@@ -1,4 +1,4 @@
-import { HANDLE, installThinScroll } from '../../src/lib/thinScroll'
+import { HANDLE, IDLE_MS, installThinScroll } from '../../src/lib/thinScroll'
 
 /**
  * The thin scroll bar: a line the length of the scrolling area with a short handle on it. jsdom has no layout, so the sizes of the
@@ -58,6 +58,48 @@ afterEach(() => {
 })
 
 describe('the thin scroll bar', () => {
+  it('is awake (rail-active) while the area is being scrolled, and goes back to sleep IDLE_MS after the last scroll, for the phone styles to hide it', () => {
+    vi.useFakeTimers()
+    try {
+      const s = build()
+      expect(bar()!.classList.contains('rail-active')).toBe(false) // not scrolled: not showing
+      s.scrollTop = 100
+      area.dispatchEvent(new Event('scroll'))
+      expect(bar()!.classList.contains('rail-active')).toBe(true)
+      vi.advanceTimersByTime(IDLE_MS - 1)
+      s.scrollTop = 200
+      area.dispatchEvent(new Event('scroll')) // scrolled again: the wait starts over
+      vi.advanceTimersByTime(IDLE_MS - 1)
+      expect(bar()!.classList.contains('rail-active')).toBe(true)
+      vi.advanceTimersByTime(1)
+      expect(bar()!.classList.contains('rail-active')).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('does not wake the bar when the area only changes size or content (nothing was scrolled)', async () => {
+    const s = build()
+    s.scrollHeight = 2400
+    area.appendChild(document.createElement('p'))
+    await flush()
+    expect(bar()!.classList.contains('rail-active')).toBe(false)
+  })
+
+  it('forgets its wait when it is switched off', () => {
+    vi.useFakeTimers()
+    try {
+      build()
+      area.dispatchEvent(new Event('scroll'))
+      const b = bar()!
+      off()
+      vi.advanceTimersByTime(IDLE_MS * 2) // nothing is left to change the removed bar
+      expect(b.classList.contains('rail-active')).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('adds a line beside a scrolling area, hidden from assistive technology, and has the browser’s own bar step aside', () => {
     build()
     expect(bar()).not.toBeNull()
@@ -207,6 +249,20 @@ describe('the bar for a page that scrolls the whole window', () => {
     h.dispatchEvent(new MouseEvent('pointerdown', { clientY: 0, button: 0, bubbles: true }))
     h.dispatchEvent(new MouseEvent('pointermove', { clientY: (600 - HANDLE) / 2, bubbles: true })) // half of the way again, from the middle
     expect(window.scrollY).toBe(1200)
+  })
+
+  it('wakes while the window scrolls, and sleeps again after IDLE_MS', () => {
+    vi.useFakeTimers()
+    try {
+      const w = page(3000)
+      expect(pageBar()!.classList.contains('rail-active')).toBe(false)
+      w.scrollTo(400)
+      expect(pageBar()!.classList.contains('rail-active')).toBe(true)
+      vi.advanceTimersByTime(IDLE_MS)
+      expect(pageBar()!.classList.contains('rail-active')).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('is not shown on a page that fits the window', () => {

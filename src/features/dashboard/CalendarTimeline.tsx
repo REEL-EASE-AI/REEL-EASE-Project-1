@@ -88,7 +88,7 @@ export function CalendarTimeline() {
   const chosen = schedule.find((x) => x.id === selected)
 
   return (
-    <section aria-label="Calendar" className="border-t border-line">
+    <section aria-label="Calendar" className="border-t border-line lg:flex lg:flex-1 lg:flex-col">
       <div className="flex px-4 sm:px-6 lg:px-8">
         {/* The arrows, the month and the year start at the left edge, with no title above them, and only Add event is at the right edge. On a phone Add event is only its picture, so the month and the year have room to be read. */}
         <div className="flex w-full items-center gap-1.5 py-3 sm:flex-wrap sm:gap-2">
@@ -105,9 +105,9 @@ export function CalendarTimeline() {
           <button onClick={() => setAdding(nextFullHour())} className="ml-auto inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-control text-[13px] font-semibold text-accent transition-colors duration-150 ease-calm hover:text-accent-hover sm:w-auto"><Plus size={16} strokeWidth={1.75} aria-hidden="true" /><span className="sr-only sm:not-sr-only">Add event</span></button>
         </div>
       </div>
-      <div ref={wrap} className="no-scrollbar overflow-x-auto border-t border-line">
-        <div style={{ width: col * DAYS }}>
-          <div className="relative flex border-b border-line bg-page/60" style={{ width: col * DAYS }}>
+      <div ref={wrap} className="no-scrollbar overflow-x-auto border-t border-line lg:flex lg:flex-1 lg:flex-col">
+        <div className="lg:flex lg:flex-1 lg:flex-col" style={{ width: col * DAYS }}>
+          <div className="relative flex border-b border-line bg-page/60 lg:shrink-0" style={{ width: col * DAYS }}>
             {days.map((d) => {
               const isToday = sameDay(d, today)
               return (
@@ -119,7 +119,7 @@ export function CalendarTimeline() {
               )
             })}
           </div>
-          <div className="relative" style={{ width: col * DAYS, height }}>
+          <div className="relative lg:flex-1" style={{ width: col * DAYS, minHeight: height }}>
             {days.map((d, i) => (
               <button key={d.toISOString()} aria-label={`Add an event on ${dateText(d, { weekday: 'long', month: 'long', day: 'numeric' })}`}
                 onClick={() => setAdding(atTime(d, 9))}

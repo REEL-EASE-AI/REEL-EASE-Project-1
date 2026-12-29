@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { ArrowRight } from '../../components/ui/DotArrows'
 import { ListChecks, ShieldCheck, Sparkles } from '../../components/ui/PixelIcons'
 import { useAuth } from '../../app/AuthProvider'
 import { HowItWorks } from './HowItWorks'
@@ -27,15 +28,15 @@ export function LandingPage() {
       <main>
         <section className="mx-auto grid max-w-[1200px] gap-x-12 gap-y-8 px-[30px] pb-16 pt-10 sm:px-8 sm:pt-14 lg:grid-cols-2 lg:pt-[4.5rem]">
           <h1 {...reveal(0)} className="text-[40px] font-medium leading-[1.1] tracking-[-0.02em] sm:text-[48px] lg:col-start-1 lg:row-start-1 lg:text-[54px]">
-            <span className="relative block"><span aria-hidden="true" className="absolute right-[calc(100%_+_2.6px)] top-0 text-[1.08em] font-extrabold leading-[1.1] text-accent sm:relative sm:right-auto sm:top-[0.22em] sm:text-[1.4em] sm:leading-[0] xl:absolute xl:right-full xl:top-0 xl:leading-[1.1]">“</span>Write/Say it.</span>{' '}
-            <span className="block text-accent">Let ORA sort the day.<span aria-hidden="true" className="relative top-[0.22em] ml-1 text-[1.08em] font-extrabold leading-[0] sm:ml-0 sm:text-[1.4em]">”</span></span>
+            <span className="relative block"><span aria-hidden="true" className="relative top-[0.22em] text-[1.4em] font-extrabold leading-[0] text-accent xl:absolute xl:right-full xl:top-0 xl:leading-[1.1]">“</span>Write/Say it.</span>{' '}
+            <span className="block text-accent">Let ORA sort the day.<span aria-hidden="true" className="relative top-[0.22em] text-[1.4em] font-extrabold leading-[0]">”</span></span>
           </h1>
-          <p {...reveal(1)} className="max-w-[28rem] text-justify text-[15px] leading-[22px] text-ink2 sm:text-[16px] sm:leading-6 lg:col-start-2 lg:row-start-1 lg:pt-5">
-            Taskflo is a notebook for your lists, tasks and schedule. Tell Taskflo AI (ORA) what you need to do in plain words, and it adds the tasks, the order and the time blocks. If it gets something wrong, say “undo” within 30 seconds and it puts it back.
+          <p {...reveal(1)} className="max-w-[28rem] text-justify text-[16px] leading-6 text-ink2 lg:col-start-2 lg:row-start-1 lg:pt-5">
+            Taskflo is a notebook for your lists, tasks and schedule. Tell Taskflo AI (ORA) what you need to do, and it adds the tasks, the order and time blocks. If something goes wrong, say “undo” within 30 seconds and it is put back.
           </p>
           <div {...reveal(2)} className="flex flex-wrap gap-3 lg:col-start-1 lg:row-start-2">
             {user ? (
-              <Link to="/app" className={`${MAIN} h-10 px-4 text-[14px]`}>Get Started</Link>
+              <Link to="/app" className={`${MAIN} cta-arrow-link h-10 gap-2 px-4 text-[14px]`}>Get Started<ArrowRight size={16} className="cta-arrow" aria-hidden="true" /></Link>
             ) : (
               <>
                 <Link to="/register" className={`${MAIN} h-10 px-4 text-[14px]`}>Create your account</Link>

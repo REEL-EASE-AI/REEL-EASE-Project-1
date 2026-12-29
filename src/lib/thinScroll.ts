@@ -10,6 +10,12 @@
 
 /** How long the handle (the scroll bar's thumb) is, in pixels, whatever the length of what is being scrolled. */
 export const HANDLE = 128
+/**
+ * On a phone (or any touch screen) the bar is only there while the page is being scrolled, and fades this long after the last scroll
+ * (index.css has the look of it). The bar is told it is awake with the class `rail-active`.
+ */
+export const IDLE_MS = 900
+const ACTIVE = 'rail-active'
 const MARK = 'rail-scroll'
 const SELECTOR = `.${MARK}`
 
@@ -71,6 +77,19 @@ function drag(handle: HTMLElement, box: HTMLElement, scroller: { top: () => numb
   return () => { handle.removeEventListener('pointerdown', down); handle.removeEventListener('wheel', wheel) }
 }
 
+/** Marks the bar as awake whenever the area is scrolled, and lets it go back to sleep IDLE_MS after the last scroll. */
+function wakes(box: HTMLElement) {
+  let timer = 0
+  return {
+    wake: () => {
+      box.classList.add(ACTIVE)
+      clearTimeout(timer)
+      timer = window.setTimeout(() => box.classList.remove(ACTIVE), IDLE_MS)
+    },
+    stop: () => { clearTimeout(timer); box.classList.remove(ACTIVE) },
+  }
+}
+
 function place(box: HTMLElement, handle: HTMLElement, length: number, at: number, scrolled: number, room: number) {
   const h = Math.min(HANDLE, Math.floor(length / 2))
   handle.style.height = `${h}px`
@@ -99,11 +118,13 @@ function attach(el: HTMLElement): Rail | null {
     place(box, handle, el.clientHeight, el.offsetTop + el.clientTop, el.scrollTop, room)
   }
   const later = frame(update)
+  const awake = wakes(box)
+  const onScroll = () => { awake.wake(); later() }
 
   const stopDrag = drag(handle, box, {
     top: () => el.scrollTop, set: (v) => { el.scrollTop = v }, by: (d) => { el.scrollTop += d }, room: () => range(el), length: () => el.clientHeight,
   })
-  el.addEventListener('scroll', later, { passive: true })
+  el.addEventListener('scroll', onScroll, { passive: true })
   const sizes = new ResizeObserver(later)
   const watchKids = () => { sizes.disconnect(); sizes.observe(el); for (const k of Array.from(el.children)) sizes.observe(k) }
   watchKids()
@@ -116,7 +137,8 @@ function attach(el: HTMLElement): Rail | null {
     el,
     stop: () => {
       stopDrag()
-      el.removeEventListener('scroll', later)
+      awake.stop()
+      el.removeEventListener('scroll', onScroll)
       sizes.disconnect()
       kids.disconnect()
       view.removeEventListener('resize', later)
@@ -143,10 +165,12 @@ function attachPage(doc: Document): Rail | null {
     place(box, handle, view.innerHeight, 0, view.scrollY, room)
   }
   const later = frame(update)
+  const awake = wakes(box)
+  const onScroll = () => { awake.wake(); later() }
   const stopDrag = drag(handle, box, {
     top: () => view.scrollY, set: (v) => view.scrollTo({ top: v }), by: (d) => view.scrollBy({ top: d }), room: () => range(root), length: () => view.innerHeight,
   })
-  view.addEventListener('scroll', later, { passive: true })
+  view.addEventListener('scroll', onScroll, { passive: true })
   view.addEventListener('resize', later)
   const sizes = new ResizeObserver(later)
   sizes.observe(doc.body)
@@ -155,7 +179,8 @@ function attachPage(doc: Document): Rail | null {
     el: root,
     stop: () => {
       stopDrag()
-      view.removeEventListener('scroll', later)
+      awake.stop()
+      view.removeEventListener('scroll', onScroll)
       view.removeEventListener('resize', later)
       sizes.disconnect()
       root.removeAttribute('data-rail-page')

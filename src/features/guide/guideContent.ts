@@ -6,7 +6,7 @@ import type { DocumentContent } from '../legal/DocumentPage'
  */
 export const GUIDE: DocumentContent = {
   title: 'User guide',
-  updated: '23 December 2026',
+  updated: '29 December 2026',
   subject: 'Taskflo question',
   intro:
     'Taskflo is a notebook for your lists, tasks and schedule, with an assistant, Taskflo AI (ORA), that can do the typing for you. This guide goes through each part in the order you will meet it.',
@@ -81,7 +81,7 @@ export const GUIDE: DocumentContent = {
     {
       title: '6. Productivity',
       blocks: [
-        'Productivity counts your tasks that are done, open and overdue. Its chart shows how many tasks you added, completed and deleted (every deleted task is recorded, done or not) over the last 7 days, 14 days or month: choose 1W, 2W or 1M beside "Task in the last". Tap or point at a bar to see its numbers. Deleted tasks are counted on the device where you deleted them.',
+        'Productivity counts your tasks that are done, open and overdue. Its chart has three smooth lines, for the tasks you added, completed and deleted each day: it shows the last 30 days to begin with, and you can choose 1W, 2W or 1M beside "Task in the last". A task you completed and later deleted still counts. Tap or point at a day to see its date and numbers. Your Settings page has an Activity map of your check-ins: a square for every day of the last year (the last six months on a phone), in blue, darker the more times you opened Taskflo that day. Opening Taskflo adds a visit to today, and coming back after half an hour or more away adds another. It counts from the day check-ins began, so earlier days are empty, and it does not depend on what you did in Taskflo.',
       ],
     },
     {

@@ -80,7 +80,7 @@ export function SchedulePage() {
       {act.error && <div className="mb-4"><Notice tone="error">{act.error}</Notice></div>}
 
       <div>
-        {dayCards.length === 0 && <p className="rounded-card border border-dashed border-line px-4 py-10 text-center text-ink2">Nothing scheduled in {monthName(shown.month)} {shown.year}.</p>}
+        {dayCards.length === 0 && <p className="rounded-card border border-dashed border-ink/[0.18] px-4 py-10 text-center text-ink2">Nothing scheduled in {monthName(shown.month)} {shown.year}.</p>}
         <div className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {/* Only days that have something on them get a card. */}
           {dayCards.map(({ d, entries }) => {

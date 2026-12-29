@@ -13,7 +13,7 @@ import { UNDO_WINDOW_MS, carryOut, undoChange, type Made } from './changes'
 import { asksToForget, asksToUndo } from './undoIntent'
 import { asksWhatYouKnow } from './knowIntent'
 import { spokenContext, threadFor, type Thread } from './spokenContext'
-import { TWIN, TwinAvatar } from './twin'
+import { TWIN } from './twin'
 import { RecordingBar } from './RecordingBar'
 import { formatDay, formatTime } from '../../lib/dates'
 import { cn } from '../../lib/cn'
@@ -644,7 +644,6 @@ export function ChatPanel({ open, onClose, pendingPrompt, clearPrompt, voice, cl
   return (
     <>
       <header className="flex h-16 shrink-0 items-center gap-3 border-b border-line px-4">
-        <TwinAvatar size={36} />
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-[15px] font-semibold leading-5" title={topic}>{topic}</h2>
           {status && <p className="meta truncate" data-testid="chat-status">{status}</p>}

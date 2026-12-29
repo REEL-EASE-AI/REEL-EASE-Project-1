@@ -134,7 +134,10 @@ describe('what the schedule page lists', () => {
     })
     await user.selectOptions(screen.getByLabelText('Year'), '2031')
     await user.selectOptions(screen.getByLabelText('Month'), '2') // March
-    expect(await screen.findByText('Nothing scheduled in March 2031.')).toBeInTheDocument()
+    const empty = await screen.findByText('Nothing scheduled in March 2031.')
+    expect(empty).toBeInTheDocument()
+    expect(empty).toHaveClass('border-dashed', 'border-ink/[0.18]') // its dotted line is twice as strong as the usual hairline (ink at 9%)
+    expect(empty).not.toHaveClass('border-line')
     expect(screen.queryByText('Renew the licence')).not.toBeInTheDocument()
     expect(screen.queryByText('Call the bank')).not.toBeInTheDocument()
     expect(screen.queryAllByRole('region')).toHaveLength(0)

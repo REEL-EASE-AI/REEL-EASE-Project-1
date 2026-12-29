@@ -1,7 +1,12 @@
 import { AlarmClock, Bell, CalendarDays, EllipsisVertical, History, ListChecks, Mic, MoreHorizontal, Pencil, Plus, Trash2, X } from '../../../components/ui/PixelIcons'
 import { ArrowUp, ChevronDown, ChevronLeft, ChevronRight } from '../../../components/ui/DotArrows'
-import { useId, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { cn } from '../../../lib/cn'
+import { addDays } from '../../../lib/dates'
+import { BarChart } from '../../productivity/BarChart'
+import { buildBars } from '../../productivity/series'
+import { dayKey } from '../../tasks/taskLog'
+import { sampleDays } from '../productArt'
 import { useDemo, type Stage } from './engine'
 import { Box, blueButton, blueText, Caret, DemoWindow, Labelled, Modal, PageHeading, plainButton, Shell } from './frame'
 
@@ -372,7 +377,6 @@ function Chat({ s, compact }: { s: OraState; compact: boolean }) {
   return (
     <div className="flex h-full min-h-0 flex-col bg-card">
       <div className="flex items-center gap-2.5 border-b border-line px-4 py-3">
-        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent text-[9px] font-bold text-white">ORA</span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-[13px] font-medium">{s.stage ? ASK : 'New conversation'}</p>
           {thinking && <p className="text-[11px] leading-3 text-ink3">Thinking</p>}
@@ -463,35 +467,26 @@ export function OraScene({ play, still }: SceneProps) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Productivity: the numbers and the week's chart.
+// Productivity: the numbers and the bars.
 
-interface ProdState { grow: boolean; n: { c: number; r: number; o: number; v: number }; tip: number | null }
-const PROD_START: ProdState = { grow: false, n: { c: 0, r: 0, o: 0, v: 0 }, tip: null }
-const PROD_END: ProdState = { grow: true, n: { c: 4, r: 40, o: 6, v: 1 }, tip: null }
+interface ProdState { grow: boolean; n: { c: number; r: number; o: number; v: number }; open: string | null }
+const PROD_START: ProdState = { grow: false, n: { c: 0, r: 0, o: 0, v: 0 }, open: null }
+const PROD_END: ProdState = { grow: true, n: { c: 4, r: 40, o: 6, v: 1 }, open: null }
 
-/** The last seven days, ending today (Thursday): the letter under the line, the day for the card, and how many tasks were added, completed and deleted. */
-const DAYS: Array<{ id: string; letter: string; long: string; added: number; completed: number; deleted: number }> = [
-  { id: 'fri', letter: 'F', long: 'Friday 18 Dec', added: 1, completed: 0, deleted: 0 },
-  { id: 'sat', letter: 'S', long: 'Saturday 19 Dec', added: 3, completed: 1, deleted: 0 },
-  { id: 'sun', letter: 'S', long: 'Sunday 20 Dec', added: 2, completed: 0, deleted: 0 },
-  { id: 'mon', letter: 'M', long: 'Monday 21 Dec', added: 1, completed: 1, deleted: 0 },
-  { id: 'tue', letter: 'T', long: 'Tuesday 22 Dec', added: 2, completed: 1, deleted: 0 },
-  { id: 'wed', letter: 'W', long: 'Wednesday 23 Dec', added: 1, completed: 1, deleted: 0 },
-  { id: 'thu', letter: 'T', long: 'Thursday 24 Dec', added: 0, completed: 0, deleted: 0 },
-]
-const SERIES = [
-  { key: 'added', name: 'Added', colour: '#8fb2f5' },
-  { key: 'completed', name: 'Completed', colour: '#5b57f5' },
-  { key: 'deleted', name: 'Deleted', colour: '#ee8a8f' },
-] as const
-const TOP = 4
+/** The day the picture is set on: Thursday 24 December. Fourteen sample days end on it, with Tuesday and Wednesday given numbers to point at. */
+const PROD_NOW = new Date('2026-12-24T12:00:00Z')
+const TUESDAY = () => dayKey(addDays(PROD_NOW, -2))
+const WEDNESDAY = () => dayKey(addDays(PROD_NOW, -1))
 
 export function ProductivityScene({ play, still }: SceneProps) {
   const canvas = useRef<HTMLDivElement>(null)
-  const ids = useId().replace(/[^a-zA-Z0-9]/g, '')
   const [s, set] = useState<ProdState>(still ? PROD_END : PROD_START)
   const patch = patcher<ProdState>(set)
   const count = (g: Stage, key: keyof ProdState['n'], to: number) => g.tween(0, to, 800, (v) => set((p) => ({ ...p, n: { ...p.n, [key]: v } })))
+  const bars = useMemo(() => {
+    const days = sampleDays(PROD_NOW, 3).slice(-14).map((d) => (d.key === TUESDAY() ? { ...d, completed: 4 } : d.key === WEDNESDAY() ? { ...d, completed: 3 } : d))
+    return buildBars(days, PROD_NOW)
+  }, [])
   const { pointer, pulse } = useDemo(canvas, {
     reset: () => set(PROD_START),
     run: async (g) => {
@@ -499,21 +494,16 @@ export function ProductivityScene({ play, still }: SceneProps) {
       patch({ grow: true })
       await Promise.all([count(g, 'c', 4), count(g, 'r', 40), count(g, 'o', 6), count(g, 'v', 1)])
       await g.wait(500)
-      await g.move('pt-tue'); patch({ tip: 4 })
+      await g.move(`pt-${TUESDAY()}`); patch({ open: TUESDAY() })
       await g.wait(1900)
-      await g.move('pt-wed'); patch({ tip: 5 })
-      await g.wait(1900); patch({ tip: null })
+      await g.move(`pt-${WEDNESDAY()}`); patch({ open: WEDNESDAY() })
+      await g.wait(1900); patch({ open: null })
     },
   }, play && !still)
 
   const stats: Array<[string, string, string]> = [
     ['Completed', String(s.n.c), 'of 10 tasks'], ['Completion rate', `${s.n.r}%`, 'of all tasks'], ['Open', String(s.n.o), 'still to do'], ['Overdue', String(s.n.v), 'past their due time'],
   ]
-  const x = (i: number) => ((i + 0.5) / DAYS.length) * 100
-  const y = (v: number) => 100 - (v / TOP) * 100
-  const line = (k: (typeof SERIES)[number]['key']) => DAYS.map((d, i) => `${i ? 'L' : 'M'}${x(i)},${y(d[k])}`).join(' ')
-  const area = (k: (typeof SERIES)[number]['key']) => `${line(k)} L${x(DAYS.length - 1)},100 L${x(0)},100 Z`
-  const tip = s.tip === null ? null : DAYS[s.tip]!
   return (
     <DemoWindow canvas={canvas} pointer={still ? null : pointer} pulse={pulse}>
       {(compact) => (
@@ -531,37 +521,12 @@ export function ProductivityScene({ play, still }: SceneProps) {
               <div className="flex items-center justify-between">
                 <p className="text-[15px] font-semibold">Task in the last</p>
                 <span className="inline-flex rounded-full bg-raised p-0.5 text-[11px]">
-                  <span className="rounded-full bg-card px-3 py-1 font-medium shadow-small">1W</span><span className="px-3 py-1 text-ink3">2W</span><span className="px-3 py-1 text-ink3">1M</span>
+                  <span className="px-3 py-1 text-ink3">1W</span><span className="rounded-full bg-card px-3 py-1 font-medium shadow-small">2W</span><span className="px-3 py-1 text-ink3">1M</span>
                 </span>
               </div>
-              <div className="mt-2 flex gap-4 text-[11px] text-ink2">
-                {SERIES.map((l) => <span key={l.key} className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ background: l.colour }} />{l.name}</span>)}
+              <div className="pt-16" style={{ opacity: s.grow ? 1 : 0, transition: 'opacity 1100ms cubic-bezier(0.22, 1, 0.36, 1)' }}>
+                <BarChart bars={bars} label="Tasks completed each day, for sample days" height={compact ? 90 : 110} maxBar={compact ? 16 : 26} tour={{ open: s.open }} />
               </div>
-              <div className={cn('relative ml-7 mt-3', compact ? 'h-[110px]' : 'h-[128px]')}>
-                {[4, 3, 2, 1, 0].map((n) => <span key={n} className="absolute -left-6 w-4 -translate-y-1/2 text-right text-[10px] text-ink3" style={{ top: `${y(n)}%` }}>{n}</span>)}
-                <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-0 h-full w-full overflow-visible"
-                  style={{ clipPath: s.grow ? 'inset(-8px 0 -8px 0)' : 'inset(-8px 100% -8px 0)', transition: 'clip-path 1100ms cubic-bezier(0.22, 1, 0.36, 1)' }}>
-                  <defs>
-                    {SERIES.map((l) => (
-                      <linearGradient key={l.key} id={`${ids}${l.key}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={l.colour} stopOpacity="0.3" /><stop offset="1" stopColor={l.colour} stopOpacity="0" /></linearGradient>
-                    ))}
-                  </defs>
-                  {SERIES.map((l) => <path key={`a${l.key}`} d={area(l.key)} fill={`url(#${ids}${l.key})`} />)}
-                  {SERIES.map((l) => <path key={l.key} d={line(l.key)} fill="none" stroke={l.colour} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />)}
-                </svg>
-                {DAYS.map((d, i) => <span key={d.id} data-t={`pt-${d.id}`} className="absolute h-6 w-6 -translate-x-1/2 -translate-y-1/2" style={{ left: `${x(i)}%`, top: `${y(d.completed)}%` }} />)}
-                {tip && s.tip !== null && (
-                  <>
-                    <span className="absolute w-px bg-ink/25" style={{ left: `${x(s.tip)}%`, top: `${y(Math.max(tip.added, tip.completed, tip.deleted))}%`, bottom: 0 }} />
-                    {SERIES.map((l) => <span key={l.key} className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-white" style={{ left: `${x(s.tip!)}%`, top: `${y(tip[l.key])}%`, background: l.colour }} />)}
-                    <span className="absolute z-10 -translate-x-1/2 whitespace-nowrap rounded-card bg-raised px-3 py-2 text-[11px] shadow-small" style={{ left: `${x(s.tip)}%`, bottom: `calc(${100 - y(Math.max(tip.added, tip.completed, tip.deleted))}% + 12px)` }}>
-                      <span className="block text-ink2">{tip.long}</span>
-                      {SERIES.map((l) => <span key={l.key} className="mt-0.5 flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: l.colour }} /><span className="tnum text-[14px] font-medium">{tip[l.key]}</span>{l.name.toLowerCase()}</span>)}
-                    </span>
-                  </>
-                )}
-              </div>
-              <div className="ml-7 mt-1.5 flex text-[11px] text-ink3">{DAYS.map((d, i) => <span key={d.id} className={cn('flex-1 text-center', i === DAYS.length - 1 && 'font-semibold text-ink')}>{d.letter}</span>)}</div>
             </div>
           </div>
         </Shell>

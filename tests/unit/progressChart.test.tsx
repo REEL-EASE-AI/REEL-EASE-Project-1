@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AuthProvider } from '../../src/app/AuthProvider'
 import { DataProvider } from '../../src/app/DataProvider'
-import { buildSeries, RANGES } from '../../src/features/productivity/series'
+import { buildBars, buildDays, buildGrid, levelOf, RANGES, YEAR } from '../../src/features/productivity/series'
 import { ProductivityPage } from '../../src/features/productivity/ProductivityPage'
 import { recordDeleted } from '../../src/features/tasks/taskHistory'
 import { dayKey, ensureBackfilled, forgetDeletions, loadTaskLog, recordDeletions, TASK_LOG_CHANGED } from '../../src/features/tasks/taskLog'
@@ -101,7 +101,7 @@ describe('the deletions made before the counts were kept', () => {
   })
 })
 
-describe('what the chart draws', () => {
+describe('what the grid draws', () => {
   const task = (made: string, done: string | null = null) => ({ created_at: made, completed_at: done })
   const log = {
     deleted: { '2026-12-24': 2, '2026-12-22': 1, '2026-11-10': 4 },
@@ -116,57 +116,126 @@ describe('what the chart draws', () => {
     task('2026-12-20T08:00:00Z'),
     task('2026-11-30T23:30:00Z', '2026-12-01T00:30:00Z'),
   ]
+  const byKey = (length: number) => new Map(buildDays(length, tasks, log, NOW).map((d) => [d.key, d]))
 
-  it('has the last 7 days a day each, named S M T W T F S by their first letter, with today last', () => {
-    const s = buildSeries('1w', tasks, log, NOW)
-    expect(s.map((b) => b.label)).toEqual(['F', 'S', 'S', 'M', 'T', 'W', 'T']) // Fri 18 to Thu 24
-    expect(s.map((b) => b.today ?? false)).toEqual([false, false, false, false, false, false, true])
-    expect(s[6]!.long).toBe('Today')
-    expect(s[5]!.long).toMatch(/Wednesday/)
-    expect(s[6]).toMatchObject({ added: 2, completed: 2, deleted: 2 })
-    expect(s[5]).toMatchObject({ added: 1, completed: 0, deleted: 0 }) // Wed 23: one task
-    expect(s[4]).toMatchObject({ added: 0, completed: 0, deleted: 1 }) // Tue 22: one deleted
-    expect(s[3]).toMatchObject({ added: 0, completed: 2, deleted: 0 }) // Mon 21: two completed that are deleted now: they were completed
-    expect(s[2]).toMatchObject({ added: 1 + 3, completed: 0, deleted: 0 }) // Sun 20: one task, and three since deleted
-    expect(s.reduce((n, b) => n + b.deleted, 0)).toBe(3)
+  it('has a day each for the length asked, in order, with today last: 7, 14 and 30 days for the bars, a year for the profile', () => {
+    expect(YEAR).toBe(365)
+    for (const n of [7, 14, 30, 91, 182, YEAR]) {
+      const days = buildDays(n, tasks, log, NOW)
+      expect(days, String(n)).toHaveLength(n)
+      expect(days.at(-1)!.key).toBe('2026-12-24')
+      expect(days.map((d) => d.key)).toEqual([...days.map((d) => d.key)].sort()) // one after another
+      expect(new Set(days.map((d) => d.key)).size).toBe(n) // and none twice
+    }
+    expect(buildDays(30, tasks, log, NOW)[0]!.key).toBe('2026-11-25')
   })
 
-  it('has the last month as six stretches of five days, and counts every day of the 30 once', () => {
-    const s = buildSeries('1m', tasks, log, NOW)
-    expect(s).toHaveLength(6)
-    expect(s.reduce((n, b) => n + b.deleted, 0)).toBe(3) // 24th: 2, 22nd: 1; the 10 November counts are outside
-    expect(s.reduce((n, b) => n + b.completed, 0)).toBe(3 + 2) // three tasks completed, and two since deleted that were completed on the 21st
-    expect(s.reduce((n, b) => n + b.added, 0)).toBe(5 + 3) // five tasks added since 25 November, and three deleted that were added on the 20th
-    expect(s[5]!.long).toMatch(/to 24 Dec|Dec 24/)
+  it('counts what was added, completed and deleted on each day, and a deleted task stays in Added and Completed', () => {
+    const d = byKey(30)
+    expect(d.get('2026-12-24')).toMatchObject({ added: 2, completed: 2, deleted: 2 })
+    expect(d.get('2026-12-23')).toMatchObject({ added: 1, completed: 0, deleted: 0 })
+    expect(d.get('2026-12-22')).toMatchObject({ added: 0, completed: 0, deleted: 1 }) // one deleted
+    expect(d.get('2026-12-21')).toMatchObject({ added: 0, completed: 2, deleted: 0 }) // two completed that are deleted now: they were completed
+    expect(d.get('2026-12-20')).toMatchObject({ added: 1 + 3, completed: 0, deleted: 0 }) // one task, and three since deleted
+    const all = [...d.values()]
+    expect(all.reduce((n, x) => n + x.deleted, 0)).toBe(3) // the 10 November counts are outside the month
+    expect(all.reduce((n, x) => n + x.completed, 0)).toBe(3 + 2) // three tasks completed, and two since deleted that were completed on the 21st
+    expect(all.reduce((n, x) => n + x.added, 0)).toBe(5 + 3) // five tasks added since 25 November, and three deleted that were added on the 20th
   })
 
-  it('has the last 14 days a day each, two weeks of S M T W T F S with today last, and counts every day once', () => {
-    const s = buildSeries('2w', tasks, log, NOW)
-    expect(s).toHaveLength(14)
-    expect(s.map((b) => b.label)).toEqual(['F', 'S', 'S', 'M', 'T', 'W', 'T', 'F', 'S', 'S', 'M', 'T', 'W', 'T']) // Fri 11 to Thu 24
-    expect(s.map((b) => b.today ?? false)).toEqual([...Array(13).fill(false), true])
-    expect(s[13]!.long).toBe('Today')
-    expect(s[12]!.long).toMatch(/Wednesday/)
-    expect(s[13]).toMatchObject({ added: 2, completed: 2, deleted: 2 })
-    expect(s.reduce((n, b) => n + b.deleted, 0)).toBe(3) // the 10 November counts are outside
-    // the same days as the week, with the week before them added
-    const week = buildSeries('1w', tasks, log, NOW)
-    expect(s.slice(7).map(({ added, completed, deleted }) => ({ added, completed, deleted }))).toEqual(week.map(({ added, completed, deleted }) => ({ added, completed, deleted })))
+  it('reaches further back for 3 and 6 months: the days of November count there', () => {
+    expect([...byKey(91).values()].reduce((n, x) => n + x.deleted, 0)).toBe(3 + 4) // and the 10 November counts are inside
+    expect(byKey(91).get('2026-11-10')).toMatchObject({ added: 0, completed: 1, deleted: 4 })
   })
 
-  it('has no 4 months or year any more', () => {
+  it('has 1W, 2W and 1M for the bars', () => {
     expect(RANGES.map((r) => r.id)).toEqual(['1w', '2w', '1m'])
+    expect(RANGES.map((r) => r.label)).toEqual(['1W', '2W', '1M'])
+    expect(RANGES.map((r) => r.days)).toEqual([7, 14, 30])
   })
 
   it('reads days in the zone in use, so a late evening in Lagos is still that day', () => {
     setTimeZone('Africa/Lagos') // UTC+1
-    const s = buildSeries('1w', [task('2026-12-23T23:30:00Z')], EMPTY, NOW)
-    expect(s[6]!.added).toBe(1) // 00:30 on the 24th there
-    expect(s[5]!.added).toBe(0)
+    const days = buildDays(30, [task('2026-12-23T23:30:00Z')], EMPTY, NOW)
+    expect(days.at(-1)).toMatchObject({ key: '2026-12-24', added: 1 }) // 00:30 on the 24th there
+    expect(days.at(-2)!.added).toBe(0)
   })
 })
 
-describe('the Progress page', () => {
+describe('the bars', () => {
+  const real = [{ created_at: '2026-12-24T08:00:00Z', completed_at: '2026-12-24T09:00:00Z' }, { created_at: '2026-12-22T08:00:00Z', completed_at: '2026-12-23T09:00:00Z' }, { created_at: '2026-12-20T08:00:00Z', completed_at: null }]
+
+  it('is a bar for each day with the tasks completed that day, today last and named Today', () => {
+    const bars = buildBars(buildDays(7, real, EMPTY, NOW), NOW)
+    expect(bars).toHaveLength(7)
+    expect(bars.map((b) => b.value)).toEqual([0, 0, 0, 0, 0, 1, 1]) // Fri 18 to Thu 24: one done on the 23rd, one on the 24th
+    expect(bars.map((b) => b.today)).toEqual([false, false, false, false, false, false, true])
+    expect(bars.at(-1)!.long).toBe('Today')
+    expect(bars.at(-2)!.long).toMatch(/Wednesday/)
+  })
+
+  it('names a week by the first letter of each day, and a longer stretch by the day of the month', () => {
+    expect(buildBars(buildDays(7, [], EMPTY, NOW), NOW).map((b) => b.label)).toEqual(['F', 'S', 'S', 'M', 'T', 'W', 'T'])
+    const month = buildBars(buildDays(30, [], EMPTY, NOW), NOW)
+    expect(month.at(-1)!.label).toBe('24')
+    expect(month[0]!.label).toBe('25')
+    for (const b of month) expect(b.label).toMatch(/^\d{1,2}$/)
+  })
+
+  it('counts a task that was completed and deleted afterwards, as it did before', () => {
+    const bars = buildBars(buildDays(7, [], { ...EMPTY, done: { '2026-12-21': 2 } }, NOW), NOW)
+    expect(bars.find((b) => b.key === '2026-12-21')!.value).toBe(2)
+  })
+})
+
+describe('how the days lie in the grid', () => {
+  const task = (made: string, done: string | null = null) => ({ created_at: made, completed_at: done })
+  const days = buildDays(30, [], EMPTY, NOW) // Wed 25 Nov to Thu 24 Dec
+  const grid = buildGrid(days, 'completed', NOW)
+
+  it('is a column for every week, Monday at the top, with no place for the days outside the range', () => {
+    expect(grid.weeks).toHaveLength(5) // Mon 23 Nov to Sun 27 Dec
+    for (const w of grid.weeks) expect(w).toHaveLength(7)
+    expect(grid.weeks[0]!.map((c) => !!c)).toEqual([false, false, true, true, true, true, true]) // the range starts on a Wednesday
+    expect(grid.weeks[0]![2]!.key).toBe('2026-11-25')
+    expect(grid.weeks[4]!.map((c) => !!c)).toEqual([true, true, true, true, false, false, false]) // and ends on a Thursday: nothing after today
+    expect(grid.weeks[4]![3]).toMatchObject({ key: '2026-12-24', long: 'Today' })
+    expect(grid.weeks.flat().filter(Boolean)).toHaveLength(30) // every day once
+  })
+
+  it('has the value of what is counted for each day, and the most of any day', () => {
+    const real = buildDays(30, [task('2026-12-24T08:00:00Z', '2026-12-24T09:00:00Z'), task('2026-12-24T10:00:00Z', '2026-12-24T11:00:00Z'), task('2026-12-23T10:00:00Z')], EMPTY, NOW)
+    const done = buildGrid(real, 'completed', NOW)
+    expect(done.weeks[4]![3]!.value).toBe(2)
+    expect(done.weeks[4]![2]!.value).toBe(0)
+    expect(done.max).toBe(2)
+    const added = buildGrid(real, 'added', NOW)
+    expect(added.weeks[4]![2]!.value).toBe(1)
+    expect(added.max).toBe(2)
+    expect(buildGrid(days, 'added', NOW).max).toBe(1) // never less than 1: nothing divides by nothing
+  })
+
+  it('names a month over the first week that has it, and leaves out a name that would sit on the next', () => {
+    expect(grid.months.map((m) => [m.col, m.name])).toEqual([[2, 'Dec']]) // Nov starts the first column, only two weeks before Dec: Dec wins
+    const six = buildGrid(buildDays(182, [], EMPTY, NOW), 'completed', NOW)
+    expect(six.months.map((m) => m.name)).toEqual(['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map((n) => expect.stringContaining(n)))
+    for (let i = 1; i < six.months.length; i++) expect(six.months[i]!.col - six.months[i - 1]!.col).toBeGreaterThanOrEqual(3)
+  })
+
+  it('has nothing for no days', () => {
+    expect(buildGrid([], 'added', NOW)).toEqual({ weeks: [], months: [], max: 1 })
+  })
+
+  it('shades a day from none to four steps, by how near it is to the most', () => {
+    expect([0, 1, 2, 3, 4].map((v) => levelOf(v, 4))).toEqual([0, 1, 2, 3, 4])
+    expect([0, 1, 5, 6, 10].map((v) => levelOf(v, 10))).toEqual([0, 1, 2, 3, 4])
+    expect(levelOf(1, 1)).toBe(4) // the only busy day is the darkest
+    expect(levelOf(3, 0)).toBe(4) // and nothing breaks without a most
+    expect(levelOf(-2, 5)).toBe(0)
+  })
+})
+
+describe('the Productivity page', () => {
   const page = () => render(<MemoryRouter><AuthProvider><DataProvider><ProductivityPage /></DataProvider></AuthProvider></MemoryRouter>)
   async function open(seed?: (data: ReturnType<typeof backend.data>, listId: string) => Promise<void>) {
     await backend.auth.register('progress@example.com', 'correct-horse-1', true)
@@ -178,15 +247,43 @@ describe('the Progress page', () => {
     await screen.findByRole('heading', { name: 'Task in the last' }, { timeout: 4000 })
     return { me, data, user: userEvent.setup() }
   }
-  const groups = () => within(screen.getByRole('list', { name: /^Added, completed and deleted tasks/ })).getAllByRole('listitem')
+  const chart = () => screen.getByRole('list', { name: /^Tasks added, completed and deleted each day/ })
+  const days = () => within(chart()).getAllByRole('listitem').filter((li) => li.hasAttribute('tabindex'))
+  const today = () => days().at(-1)!
+  const TODAY = /^Today: \d+ added, \d+ completed, \d+ deleted$/
 
-  it('lists Added, Completed and Deleted, in that order, and is a short card', async () => {
+  it('is three smooth lines (added, completed and deleted) in the brand colours with a ringed dot where each ends, and no bars or squares', async () => {
+    await open(async (data, list) => {
+      const a = await data.createTask({ list_id: list, text: 'Mow' })
+      await data.updateTask(a.id, { is_completed: true })
+    })
+    await screen.findByLabelText('Today: 1 added, 1 completed, 0 deleted', {}, { timeout: 4000 })
+    const card = screen.getByRole('region', { name: 'Tasks over time' })
+    const paths = [...card.querySelectorAll('svg path')]
+    const strokes = paths.filter((p) => (p as SVGElement).style.stroke)
+    expect(strokes).toHaveLength(3) // one line for each
+    expect(strokes.map((p) => (p as SVGElement).style.stroke)).toEqual(['#8fb2f5', 'rgb(var(--accent))', '#e5484d'])
+    for (const p of strokes) expect(p.getAttribute('d')).toMatch(/^M[\d. ]+( C[\d. -]+)+$/) // a curve, not a polyline
+    expect(paths.filter((p) => p.getAttribute('fill')?.startsWith('url(#'))).toHaveLength(1) // the fade under the completed line
+    expect(days()).toHaveLength(30) // the last 30 days to begin with
+    const dots = [...today().querySelectorAll('[data-dot]')]
+    expect(dots.map((d) => d.getAttribute('data-dot'))).toEqual(['added', 'completed', 'deleted'])
+    for (const d of dots) expect(d.className).toMatch(/(^| )opacity-100( |$)/) // today's end of each line is always marked
+    for (const d of days()[0]!.querySelectorAll('[data-dot]')) expect(d.className).toMatch(/(^| )opacity-0( |$)/) // the others only when pointed at
+    expect(card.querySelectorAll('li[class*="aspect-square"]')).toHaveLength(0) // not the activity grid: that is on the profile
+    expect(card.querySelectorAll('span[style*="linear-gradient"]')).toHaveLength(0) // and not the bars
+  })
+
+  it('names the three lines above the chart, in the same colours, and they are a key, not a choice', async () => {
     await open()
     const card = screen.getByRole('region', { name: 'Tasks over time' })
-    const legend = within(card).getAllByRole('listitem').slice(0, 3).map((li) => li.textContent)
-    expect(legend).toEqual(['Added', 'Completed', 'Deleted'])
-    expect(card.className).toMatch(/p-4/) // not the roomy card it was
-    expect(card.querySelector('[style*="height: 132px"]')).not.toBeNull() // and a short plot
+    const key = within(card).getAllByRole('list').find((l) => /Added/.test(l.textContent ?? '') && !l.hasAttribute('aria-label') && !l.hasAttribute('aria-hidden'))!
+    expect([...key.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['Added', 'Completed', 'Deleted'])
+    expect([...key.querySelectorAll('li > span')].map((s) => (s as HTMLElement).style.background)).toEqual(['rgb(143, 178, 245)', 'rgb(var(--accent))', 'rgb(229, 72, 77)'])
+    expect(within(key).queryByRole('radio')).toBeNull()
+    expect(within(key).queryByRole('button')).toBeNull()
+    expect(screen.queryByRole('radiogroup', { name: 'Count' })).not.toBeInTheDocument()
+    expect(within(screen.getByRole('radiogroup', { name: 'Period' })).getAllByRole('radio')).toHaveLength(3) // the only choice is how far back
   })
 
   it('is headed "Task in the last", always, with the choice of period after it at the other end of the line', async () => {
@@ -196,105 +293,70 @@ describe('the Progress page', () => {
     expect(heading.parentElement!.className).not.toMatch(/flex-wrap/) // and it is one line on every phone: the row never wraps
     expect(heading.parentElement!.className).toMatch(/justify-between/) // the words at the left edge of the card, the choice at the right
     expect(heading.className).toMatch(/whitespace-nowrap/)
-    await user.click(screen.getByRole('radio', { name: 'Last month' }))
+    await user.click(screen.getByRole('radio', { name: 'Last 7 days' }))
     expect(screen.getByRole('heading', { name: 'Task in the last' })).toBe(heading) // the same words whatever the period
-    expect(screen.queryByRole('heading', { name: /last month|last 7 days|last 14 days/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /last 7 days|last 14 days|last 30 days/i })).not.toBeInTheDocument()
   })
 
-  it('has 1W, 2W and 1M, on 1W to begin with, and the bars follow the choice', async () => {
+  it('has 1W, 2W and 1M, on 1M to begin with, and the lines follow the choice', async () => {
     const { user } = await open()
     const radios = within(screen.getByRole('radiogroup', { name: 'Period' })).getAllByRole('radio')
     expect(radios.map((r) => r.textContent)).toEqual(['1W', '2W', '1M'])
-    expect(radios.map((r) => r.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false'])
-    expect(groups()).toHaveLength(7)
+    expect(radios.map((r) => r.getAttribute('aria-checked'))).toEqual(['false', 'false', 'true'])
+    expect(screen.getByRole('list', { name: 'Tasks added, completed and deleted each day, for the last 30 days' })).toBeInTheDocument()
     await user.click(screen.getByRole('radio', { name: 'Last 14 days' }))
-    expect(screen.getByRole('list', { name: 'Added, completed and deleted tasks, for the last 14 days' })).toBeInTheDocument()
-    expect(groups()).toHaveLength(14)
+    expect(screen.getByRole('list', { name: 'Tasks added, completed and deleted each day, for the last 14 days' })).toBeInTheDocument()
+    expect(days()).toHaveLength(14)
     expect(screen.getByRole('radio', { name: 'Last 14 days' })).toHaveAttribute('aria-checked', 'true')
-    await user.click(screen.getByRole('radio', { name: 'Last month' }))
-    expect(screen.getByRole('list', { name: 'Added, completed and deleted tasks, for the last month' })).toBeInTheDocument()
-    expect(groups()).toHaveLength(6)
     await user.click(screen.getByRole('radio', { name: 'Last 7 days' }))
-    expect(screen.getByRole('radio', { name: 'Last 7 days' })).toHaveAttribute('aria-checked', 'true')
-    expect(groups()).toHaveLength(7)
+    expect(days()).toHaveLength(7)
+    await user.click(screen.getByRole('radio', { name: 'Last 30 days' }))
+    expect(days()).toHaveLength(30)
   })
 
-  it('writes the 7 days as single letters with today in bold, and says everything in full for a screen reader', async () => {
-    await open()
+  it('names the days under the lines, with today last and in bold, and says everything in full for a screen reader', async () => {
+    const { user } = await open()
     const card = screen.getByRole('region', { name: 'Tasks over time' })
-    const letters = [...card.querySelectorAll('ul[aria-hidden="true"] > li')].map((li) => li.textContent)
-    expect(letters).toHaveLength(7)
-    for (const l of letters) expect(l).toMatch(/^[SMTWF]$/)
-    expect(card.querySelectorAll('ul[aria-hidden="true"] > li.font-semibold')).toHaveLength(1) // today
-    expect(groups().at(-1)).toHaveAccessibleName(/^Today: \d+ added, \d+ completed, \d+ deleted$/)
+    const names = () => [...card.querySelectorAll('ul[aria-hidden="true"] > li')]
+    expect(names()).toHaveLength(30)
+    expect(names().filter((li) => li.textContent?.trim())).toHaveLength(10) // every third day, counted back from today
+    const last = names().at(-1)!
+    expect(last).toHaveClass('font-semibold') // today
+    expect(last.textContent).toMatch(/^\d{1,2}$/)
+    await user.click(screen.getByRole('radio', { name: 'Last 7 days' }))
+    expect(names().map((li) => li.textContent)).toHaveLength(7)
+    for (const li of names()) expect(li.textContent).toMatch(/^[SMTWF]$/) // a week: the first letter of each day
+    expect(today()).toHaveAccessibleName(TODAY)
   })
 
-  it('draws what was added, completed and deleted today, and shows the numbers on focus', async () => {
-    const { me, user } = await open(async (data, list) => {
+  it('opens a day\'s date and its three numbers above it, with a line down it and a dot on each line, on focus, a tap or the pointer', async () => {
+    const { user } = await open(async (data, list) => {
       const a = await data.createTask({ list_id: list, text: 'Mow' })
       await data.updateTask(a.id, { is_completed: true })
-      await data.createTask({ list_id: list, text: 'Rake' })
     })
-    act(() => { recordDeletions(me.id, [{ created_at: new Date().toISOString(), completed_at: null }]) }) // the page reads it as it changes
-    cleanup()
-    page()
-    await screen.findByRole('heading', { name: 'Task in the last' }, { timeout: 4000 })
-    await screen.findByLabelText(/^Today: 3 added, 1 completed, 1 deleted$/, {}, { timeout: 4000 }) // two tasks, and the one deleted counts as added too
-    const today = groups().at(-1)!
-    await user.click(today.querySelector('span.pointer-events-auto')!) // a tap on a point focuses its day: the numbers open above the lines
-    expect(today).toHaveFocus()
-    expect(within(today).getByText('3')).toBeInTheDocument()
-    expect(within(today).getByText(/^added$/)).toBeInTheDocument()
-    expect(within(today).getByText(/^deleted$/)).toBeInTheDocument()
+    const mine = await screen.findByLabelText('Today: 1 added, 1 completed, 0 deleted', {}, { timeout: 4000 })
+    expect(mine).toBe(today())
+    expect(mine).toHaveAttribute('tabindex', '0')
+    expect(mine.className).toContain('group')
+    const tip = [...mine.querySelectorAll('span[aria-hidden="true"]')].find((s) => s.className.includes('z-20'))!
+    expect(tip).toHaveTextContent('Today')
+    expect([...tip.querySelectorAll('.tnum')].map((s) => s.textContent)).toEqual(['1', '1', '0']) // added, completed, deleted
+    expect(tip.className).toContain('group-hover:opacity-100')
+    expect(tip.className).toContain('group-focus:opacity-100')
+    expect(tip).toHaveClass('pointer-events-none') // the words never catch the pointer
+    const guide = [...mine.querySelectorAll('span[aria-hidden="true"]')].find((s) => s.className.includes('w-px'))!
+    expect(guide.className).toContain('group-hover:opacity-100')
+    await user.click(mine)
+    expect(mine).toHaveFocus()
   })
 
-  it('answers only to the points on the lines: the empty space around them takes no pointer, and a point does', async () => {
-    await open(async (data, list) => { await data.createTask({ list_id: list, text: 'Rake' }) })
-    const today = groups().at(-1)!
-    expect(today).toHaveClass('pointer-events-none') // the column is not a target: empty space above or beside the lines does nothing
-    const points = [...today.querySelectorAll('span.pointer-events-auto')]
-    expect(points).toHaveLength(3) // Added, Completed, Deleted
-    for (const point of points) expect(point).toHaveClass('pointer-events-auto') // each point is
-    expect(today.querySelector('[aria-hidden="true"]')).toHaveClass('pointer-events-none') // and the line down from it, with its numbers, never catches it
-    expect(today.tabIndex).toBe(0) // the keyboard still reaches each day
-    expect(document.querySelector('svg.pointer-events-none')).not.toBeNull() // and the drawing of the lines itself takes no pointer either
-  })
-
-  it('draws a line with a soft fill under it for Added, Completed and Deleted, with no grid, and a point on each line for each day', async () => {
-    await open(async (data, list) => { await data.createTask({ list_id: list, text: 'Rake' }) })
-    const card = screen.getByRole('region', { name: 'Tasks over time' })
-    const svg = card.querySelector('svg')!
-    const lines = [...svg.querySelectorAll('path[fill="none"]')]
-    expect(lines.map((p) => p.getAttribute('stroke'))).toEqual(['#8fb2f5', '#5b57f5', '#ee8a8f']) // the colours of the legend, in its order
-    expect(svg.querySelectorAll('path[fill^="url(#"]')).toHaveLength(3) // each with a soft fill under it
-    expect(svg.querySelectorAll('linearGradient')).toHaveLength(3)
-    for (const l of lines) expect(l.getAttribute('d')!.split('L')).toHaveLength(7) // a point for each of the 7 days
-    // today is the last point: one task added, so Added is above the bottom of the chart (a quarter up the 0 to 4 scale), and the others are on the bottom
-    const last = (p: Element) => Number(p.getAttribute('d')!.split('L').at(-1)!.split(' ')[1])
-    expect(last(lines[0]!)).toBe(75)
-    expect(last(lines[1]!)).toBe(100)
-    expect(last(lines[2]!)).toBe(100)
-    expect(card.querySelectorAll('.border-dashed')).toHaveLength(0) // no grid lines
-    expect(card.querySelectorAll('svg')).toHaveLength(1)
-  })
-
-  it('has a line with as many points as the period has groups, whichever period is chosen', async () => {
-    const { user } = await open()
-    const points = () => document.querySelector('svg path[fill="none"]')!.getAttribute('d')!.split('L').length
-    expect(points()).toBe(7)
-    await user.click(screen.getByRole('radio', { name: 'Last 14 days' }))
-    expect(points()).toBe(14)
-    await user.click(screen.getByRole('radio', { name: 'Last month' }))
-    expect(points()).toBe(6)
-  })
-
-  it('shows a deleted task that was done too: it stays in Added and Completed, and is in Deleted', async () => {
+  it('still counts a task that was completed and deleted afterwards, on the day it was completed, and not one that was never done', async () => {
     const { me } = await open()
     const at = new Date().toISOString()
     act(() => {
       recordDeletions(me.id, [{ created_at: at, completed_at: null }, { created_at: at, completed_at: at }])
     })
-    await screen.findByLabelText(/^Today: 2 added, 1 completed, 2 deleted$/, {}, { timeout: 4000 })
+    expect(await screen.findByLabelText('Today: 2 added, 1 completed, 2 deleted', {}, { timeout: 4000 })).toBeInTheDocument() // only the one that was done is completed
   })
 
   it('shows the deletions made before, from this device\'s history, the first time it opens', async () => {
@@ -303,8 +365,9 @@ describe('the Progress page', () => {
     localStorage.removeItem(`taskflow.task-log.${me.id}`) // as it was before the counts were kept
     cleanup()
     page()
-    await screen.findByLabelText(/^Today: 0 added, 0 completed, 2 deleted$/, {}, { timeout: 4000 })
+    await screen.findByRole('heading', { name: 'Task in the last' }, { timeout: 4000 })
     expect(loadTaskLog(me.id).backfilled).toBe(true)
+    expect(loadTaskLog(me.id).deleted[dayKey(new Date())]).toBe(2)
   })
 
   it('counts a task deleted from My Tasks as deleted, and a completed one too', async () => {

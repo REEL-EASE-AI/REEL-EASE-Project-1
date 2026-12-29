@@ -82,7 +82,7 @@ describe('the dashboard on a desktop', () => {
     await backend.auth.login(DEMO_EMAIL, DEMO_PASSWORD)
     render(
       <MemoryRouter initialEntries={[path]}>
-        <AuthProvider><DataProvider><Routes><Route path="/app" element={<AppShell />}><Route index element={<p>home page</p>} /><Route path="tasks" element={<p>a page</p>} /></Route></Routes></DataProvider></AuthProvider>
+        <AuthProvider><DataProvider><Routes><Route path="/app" element={<AppShell />}><Route index element={<p>home page</p>} /><Route path="*" element={<p>a page</p>} /></Route></Routes></DataProvider></AuthProvider>
       </MemoryRouter>,
     )
     await screen.findAllByRole('button', { name: 'Your account' }) // the small header is built too (a stylesheet hides it on a desktop), so there are two
@@ -102,10 +102,18 @@ describe('the dashboard on a desktop', () => {
     expect(wall.nextElementSibling).not.toHaveClass('dark:lg:bg-card')
   })
 
-  it('keeps the other pages of a desktop on their own colours, without the picture', async () => {
-    await open('/app/tasks')
-    expect(screen.getByTestId('wallpaper')).toHaveClass('dark:lg:hidden')
-    expect(document.querySelector('main')).toHaveClass('dark:lg:bg-page')
+  it('gives every other page of a desktop the dashboard’s background in the dark theme: the same night picture, with the page see-through over it', async () => {
+    for (const path of ['/app/tasks', '/app/schedule', '/app/progress', '/app/settings']) {
+      cleanup()
+      await open(path)
+      const wall = screen.getByTestId('wallpaper')
+      expect(wall, path).toHaveClass('fixed', 'inset-0', '-z-10', 'hidden', 'dark:block', 'opacity-30')
+      expect(wall, path).not.toHaveClass('dark:lg:hidden') // it stays on a desktop, as on the dashboard
+      expect(document.querySelector('main'), path).toHaveClass('dark:bg-transparent')
+      expect(document.querySelector('main'), path).not.toHaveClass('dark:lg:bg-page')
+      expect(wall.nextElementSibling, path).toHaveClass('dark:bg-transparent')
+      expect(wall.nextElementSibling, path).not.toHaveClass('dark:lg:bg-card')
+    }
   })
 
   it('has pure glass for its pull-out sidebar, with no fill of its own whether it is shut or open, with the pixel icons in it', async () => {
@@ -118,8 +126,8 @@ describe('the dashboard on a desktop', () => {
     expect(glass).toHaveClass('glass', 'glass-side', 'flex', 'h-full', 'flex-col', 'overflow-hidden')
     expect(glass).not.toHaveClass('bg-card/70')
     for (const link of within(rail).getAllByRole('link')) { expect(link.querySelector('svg.pixel-icon')).not.toBeNull(); expect(link).toHaveClass('rail-row') } // pixel icons, in rows the dark theme paints
-    expect(css).toMatch(/\.dark \.rail-row svg \{ color: #fff; \}/) // white icons in the dark theme
-    expect(css).toMatch(/\.dark \.rail-row\[aria-current='page'\],\s*\.dark \.rail-row:hover \{ background-color: rgb\(200 222 255 \/ 0\.2\); \}/) // one light white-blue bar, 80% see-through, for the page and for the pointer
+    expect(css).toMatch(/\.dark \.rail-row, \.dark \.rail-row svg \{ color: #fff; \}/) // white words and white icons in the dark theme
+    expect(css).toMatch(/\.dark \.rail-row\[aria-current='page'\],\s*\.dark \.rail-row:hover \{ background-color: rgb\(200 222 255 \/ 0\.2\); color: #fff; \}/) // one light white-blue bar, 80% see-through, for the page and for the pointer
     await user.hover(rail)
     expect(rail).toHaveClass('w-[268px]', 'shadow-float')
     expect(glass.className).not.toMatch(/\bbg-|dark:bg-/) // nothing darkens it while it is open over the page
@@ -179,12 +187,15 @@ describe('the app’s header on a phone', () => {
     await screen.findByRole('button', { name: 'Your account' })
     const wall = screen.getByTestId('wallpaper')
     expect(wall).toHaveAttribute('aria-hidden', 'true')
-    expect(wall).toHaveClass('fixed', 'inset-0', '-z-10', 'hidden', 'dark:block', 'dark:lg:hidden') // only in the dark theme, and not on a desktop (Tailwind has no max-lg: here, the custom screens rule it out)
+    expect(wall).toHaveClass('fixed', 'inset-0', '-z-10', 'hidden', 'dark:block') // only in the dark theme, at every size
+    expect(wall).not.toHaveClass('dark:lg:hidden')
     expect(wall.style.backgroundImage).toMatch(/^url\(.*night.*\)$/)
     expect(wall).toHaveClass('pointer-events-none')
     expect(wall).toHaveClass('opacity-30') // 70% see-through: the picture only tints the page
-    expect(document.querySelector('main')).toHaveClass('dark:bg-transparent', 'dark:lg:bg-page') // so it shows through, and a desktop keeps its own page colour
-    expect(wall.nextElementSibling).toHaveClass('dark:bg-transparent', 'dark:lg:bg-card')
+    expect(document.querySelector('main')).toHaveClass('dark:bg-transparent') // so it shows through, on a desktop too
+    expect(document.querySelector('main')).not.toHaveClass('dark:lg:bg-page')
+    expect(wall.nextElementSibling).toHaveClass('dark:bg-transparent')
+    expect(wall.nextElementSibling).not.toHaveClass('dark:lg:bg-card')
   })
   it('is made of the same glass as the tab bar, held flat to the top of the page and its full width, not floating', async () => {
     await screen.findByRole('button', { name: 'Your account' })
@@ -204,7 +215,7 @@ describe('the app’s header on a phone', () => {
     const tabs = screen.getAllByRole('navigation', { name: 'Main' }).at(-1)!
     const links = tabs.querySelectorAll('a')
     expect(links).toHaveLength(4)
-    for (const a of Array.from(links)) expect(a).toHaveClass('short:h-10', 'short:flex-row')
+    for (const a of Array.from(links)) expect(a).toHaveClass('short:h-10') // lower still on its side
     expect(document.querySelector('main')).toHaveClass('short:pb-20')
   })
 })
@@ -286,16 +297,19 @@ describe('the tab bar on a phone while a page is scrolled', () => {
     expect(tabs()).toHaveClass('pointer-events-none') // the gap round the pane belongs to the page behind it
     expect(pane).toHaveClass('glass', 'pointer-events-auto', 'rounded-full') // a pill
     expect(pane).toHaveClass('glass-panel') // the same pill in the dark theme, with a firmer tint and less glass
+    expect(pane).toHaveClass('mx-auto', 'w-[calc(100%/1.32)]') // 1.2 times, and then 1.1 times, narrower than the screen (1.32), in the middle: the icons are that much closer
     expect(pane.className).not.toMatch(/dark:rounded/) // and its curves do not change with the theme
-    expect([...pane.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['Home', 'Tasks', 'Schedule', 'Progress'])
+    expect([...pane.querySelectorAll('a')].map((a) => a.getAttribute('aria-label'))).toEqual(['Home', 'Tasks', 'Schedule', 'Progress']) // the names are for screen readers only
+    expect([...pane.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['', '', '', '']) // no words under the icons
+    for (const a of pane.querySelectorAll('a')) expect(a).toHaveClass('h-[46.7px]') // 1.2 times lower than the 56px it was
   })
 
   it('has white icons in the dark theme, except the page you are on, which keeps the accent colour', async () => {
     await openAt('/app')
     await waitFor(() => expect(screen.getByText('the dashboard')).toBeInTheDocument())
     const links = [...(tabs().firstElementChild as HTMLElement).querySelectorAll('a')]
-    const icon = (name: string) => links.find((a) => a.textContent === name)!.querySelector('svg')!
-    expect(links.find((a) => a.textContent === 'Home')).toHaveClass('text-accent')
+    const icon = (name: string) => links.find((a) => a.getAttribute('aria-label') === name)!.querySelector('svg')!
+    expect(links.find((a) => a.getAttribute('aria-label') === 'Home')).toHaveClass('text-accent')
     expect(icon('Home')).not.toHaveClass('dark:text-white')
     for (const name of ['Tasks', 'Schedule', 'Progress']) expect(icon(name)).toHaveClass('dark:text-white')
   })

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useMatch } from 'react-router-dom'
 import { useStore } from '../../app/DataProvider'
+import { useVisitRecorder } from '../../features/productivity/useVisits'
 import { normalisePreferences } from '../../lib/preferences'
 import night from '../../assets/night.jpg'
 import { Logo } from '../ui/Logo'
@@ -39,6 +40,7 @@ function Body() {
   const scrolling = useScrolling(true)
   useReminderNotifier()
   usePushSync()
+  useVisitRecorder() // the day is kept as a check-in, for the Activity map on the profile
 
   // Every page opens at its top. The area that scrolls is the same element from one page to the next, so without this a page
   // would open at wherever the last one was scrolled to (ORA settings, opened from the bottom of Settings, started halfway down).
@@ -65,9 +67,9 @@ function Body() {
   return (
     <div className="min-h-app">
       {/* On a phone or a tablet in the dark theme the pages are on a night picture (a blue light on black, 70% see-through so it only tints the page) that stays put while the page scrolls under the glass bars. On a desktop the dashboard has the same picture. */}
-      <div aria-hidden="true" data-testid="wallpaper" className={cn('pointer-events-none fixed inset-0 -z-10 hidden bg-cover bg-top bg-no-repeat opacity-30 dark:block', !isDashboard && 'dark:lg:hidden')} style={{ backgroundImage: `url(${night})` }} />
+      <div aria-hidden="true" data-testid="wallpaper" className="pointer-events-none fixed inset-0 -z-10 hidden bg-cover bg-top bg-no-repeat opacity-30 dark:block" style={{ backgroundImage: `url(${night})` }} />
       {/* On a phone the page itself scrolls, so this must not be a scroll box (overflow-hidden would be one): the small header can only stay put at the top if it is not. */}
-      <div className={cn('flex min-h-app flex-col overflow-x-clip bg-card dark:bg-transparent lg:h-screen lg:overflow-hidden', !isDashboard && 'dark:lg:bg-card')}>
+      <div className="flex min-h-app flex-col overflow-x-clip bg-card dark:bg-transparent lg:h-screen lg:overflow-hidden">
         <AppHeader />
         <div className="flex min-h-0 flex-1">
         {/* Sidebar: the placeholder keeps the page beside the rail, the panel itself opens over the page. */}
@@ -116,7 +118,7 @@ function Body() {
 
           {isDashboard && <TopBar />}
 
-          <main ref={main} className={cn('rail-scroll relative min-h-0 flex-1 bg-page dark:bg-transparent', !isDashboard && 'dark:lg:bg-page', isDashboard ? 'lg:flex lg:flex-col lg:overflow-hidden' : 'overflow-y-auto px-4 pb-28 pt-6 short:pb-20 short:pt-4 sm:px-6 lg:px-8 lg:pb-10 lg:pt-8')}>
+          <main ref={main} className={cn('rail-scroll relative min-h-0 flex-1 bg-page dark:bg-transparent', isDashboard ? 'lg:flex lg:flex-col lg:overflow-hidden' : 'overflow-y-auto px-4 pb-28 pt-6 short:pb-20 short:pt-4 sm:px-6 lg:px-8 lg:pb-10 lg:pt-8')}>
             {content}
           </main>
         </div>
@@ -125,12 +127,13 @@ function Body() {
 
       {/* Mobile tab bar: a pane of glass floating above the page (the page behind it shows through and bends at its edges). In the dark theme it is the same pill, with a firmer tint and less glass. The space round it takes no touches. */}
       <nav aria-label="Main" data-away={scrolling || undefined} className={cn('pointer-events-none fixed inset-x-0 bottom-0 z-30 px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] transition-transform duration-200 ease-calm motion-reduce:transition-none lg:hidden', scrolling && 'translate-y-full')}>
-        <LiquidGlass gentle={resolved === 'dark'} className="glass-panel pointer-events-auto grid grid-cols-4 rounded-full px-1">
+        <LiquidGlass gentle={resolved === 'dark'} className="glass-panel pointer-events-auto mx-auto grid w-[calc(100%/1.32)] grid-cols-4 rounded-full px-1">
           {NAV.map((n) => (
             <NavLink key={n.to} to={n.to} end={n.end}
-              className={({ isActive }) => cn('flex h-14 flex-col items-center justify-center gap-1 text-[11px] leading-none transition-colors duration-150 ease-calm short:h-10 short:flex-row short:gap-2', isActive ? 'font-semibold text-accent' : 'text-ink2')}>
-              {/* In the dark theme the icons are white (the page you are on keeps the accent colour). */}
-              {({ isActive }) => (<><n.icon size={18} strokeWidth={1.75} aria-hidden="true" className={cn(!isActive && 'dark:text-white')} />{n.short}</>)}
+              aria-label={n.short}
+              className={({ isActive }) => cn('flex h-[46.7px] items-center justify-center transition-colors duration-150 ease-calm short:h-10', isActive ? 'text-accent' : 'text-ink2')}>
+              {/* Icons only, 1.2 times lower than the bar was with its names under them. In the dark theme the icons are white (the page you are on keeps the accent colour). */}
+              {({ isActive }) => <n.icon size={20} strokeWidth={1.75} aria-hidden="true" className={cn(!isActive && 'dark:text-white')} />}
             </NavLink>
           ))}
         </LiquidGlass>

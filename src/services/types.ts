@@ -95,6 +95,10 @@ export interface DataService {
    * ServiceError otherwise. In demo mode there is no server, so it is only kept in this browser.
    */
   sendFeedback(message: string, page: string): Promise<void>
+  /** Records that the person opened Taskflo on this day (YYYY-MM-DD, as their own calendar reads): adds one visit to it. */
+  checkIn(day: string): Promise<void>
+  /** The visits kept for each day from `since` (YYYY-MM-DD) on, by day. A day with none is not in it. */
+  loadCheckIns(since: string): Promise<Record<string, number>>
 }
 
 export interface AssistantReply {

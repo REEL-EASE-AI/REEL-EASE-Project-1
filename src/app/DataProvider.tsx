@@ -43,6 +43,10 @@ interface Store extends Snapshot {
   deleteActivity(olderThanDays?: number): Promise<number>
   /** Sends the team a message from the person. Resolves once it is stored. */
   sendFeedback(message: string, page: string): Promise<void>
+  /** Adds a visit to this day (YYYY-MM-DD) in the person's check-ins. */
+  checkIn(day: string): Promise<void>
+  /** The visits kept for each day from `since` (YYYY-MM-DD) on. */
+  loadCheckIns(since: string): Promise<Record<string, number>>
 }
 
 const Ctx = createContext<Store | null>(null)
@@ -187,6 +191,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
       setSnap((p) => ({ ...p, settings }))
     },
     sendFeedback: (message, page) => s().sendFeedback(message, page),
+    checkIn: (day) => s().checkIn(day),
+    loadCheckIns: (since) => s().loadCheckIns(since),
     async deleteActivity(olderThanDays) {
       const count = await s().deleteActivity(olderThanDays)
       const cutoff = olderThanDays ? Date.now() - olderThanDays * 86_400_000 : Infinity

@@ -99,6 +99,12 @@
 .rail-handle:hover::after { background: rgb(var(--ink) / 0.55); }
 .rail-held .rail-handle { cursor: grabbing; }
 .rail-held .rail-handle::after { background: rgb(var(--ink) / 0.7); }
+/* On every screen, phone or desktop, the bar is only there while the page is being scrolled (the script marks it rail-active, and takes
+   that away a moment after the last scroll), and its handle is the brand blue. A bar that is not showing cannot be grabbed either. */
+.rail { opacity: 0; transition: opacity 300ms ease; }
+.rail.rail-active, .rail.rail-held { opacity: 1; transition-duration: 120ms; }
+.rail:not(.rail-active):not(.rail-held) .rail-handle { pointer-events: none; }
+.rail .rail-handle::after, .rail .rail-handle:hover::after, .rail.rail-held .rail-handle::after { background: rgb(var(--accent)); }
 
 /*
   The scroll animation on the landing page (src/lib/scrollReveal.ts). A block marked data-reveal waits just off the edge it will come
@@ -134,6 +140,13 @@
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* The arrow on a call-to-action button (Get Started) moves a little to the right while the pointer is over the button, on a screen with a
+   pointer that can hover (not on a phone, where a touch would leave it moved), and not at all for people who asked for less motion. */
+.cta-arrow { transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1); }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .cta-arrow-link:hover .cta-arrow, .cta-arrow-link:focus-visible .cta-arrow { transform: translateX(5px); }
 }
 
 /* The X on every close, cancel and remove button: while the pointer (or the keyboard) is on its button it takes the brand blue and
@@ -301,8 +314,8 @@ button:enabled:hover .x-turn, button:enabled:focus-visible .x-turn { color: rgb(
     background-image: none;
     box-shadow: inset -1px 0 0 rgb(255 255 255 / 0.17), 1px 0 0 rgb(255 255 255 / 0.06);
   }
-  /* The rows of the sidebar in the dark theme: white icons, and one light white-blue bar (80% see-through) for the page you are on and for the row under the pointer. */
-  .dark .rail-row svg { color: #fff; }
+  /* The rows of the sidebar in the dark theme: white icons and white words (the page you are on too), and one light white-blue bar (80% see-through) for the page you are on and for the row under the pointer. */
+  .dark .rail-row, .dark .rail-row svg { color: #fff; }
   .dark .rail-row[aria-current='page'],
-  .dark .rail-row:hover { background-color: rgb(200 222 255 / 0.2); }
+  .dark .rail-row:hover { background-color: rgb(200 222 255 / 0.2); color: #fff; }
 }

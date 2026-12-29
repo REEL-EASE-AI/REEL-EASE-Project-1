@@ -21,7 +21,7 @@ export function SidePanel() {
   const [tab, setTab] = useState<Tab>('today')
   // On a phone the page ends with this panel, and the tab bar is fixed over the foot of the screen: the room under it (pb-24) is what lets the scroll reach the last card.
   return (
-    <aside aria-label="Day panel" className="flex min-h-0 flex-col border-t border-line bg-card pb-24 lg:w-[348px] lg:shrink-0 lg:border-l lg:border-t-0 lg:pb-0">
+    <aside aria-label="Day panel" className="flex min-h-0 flex-col border-t border-line bg-card pb-24 dark:bg-page lg:w-[348px] lg:shrink-0 lg:border-l lg:border-t-0 lg:pb-0">
       <div role="tablist" aria-label="Panel" className="flex shrink-0 border-b border-line px-4">
         {TABS.map(([id, label]) => (
           <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}

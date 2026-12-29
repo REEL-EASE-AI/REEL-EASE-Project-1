@@ -351,6 +351,15 @@ function dataFor(userId: string): DataService {
       const { error } = await db().from('feedback').insert({ message, page })
       if (error) fail(error, 'Your feedback could not be sent. Check your connection and try again')
     },
+    async checkIn(day) {
+      const { error } = await client().rpc('check_in', { p_day: day })
+      if (error) fail(error, 'Could not record the visit')
+    },
+    async loadCheckIns(since) {
+      const { data, error } = await db().from('check_ins').select('day,visits').gte('day', since)
+      if (error) fail(error, 'Could not load your check-ins')
+      return Object.fromEntries((data ?? []).map((r) => [r.day as string, r.visits as number]))
+    },
     async deleteActivity(olderThanDays) {
       let q = db().from('ai_actions').delete().neq('status', 'proposed')
       if (olderThanDays) q = q.lt('created_at', new Date(Date.now() - olderThanDays * 86_400_000).toISOString())

@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
+import { ArrowRight } from '../../components/ui/DotArrows'
 import { BookOpen, ShieldCheck, Sparkles, Undo2 } from '../../components/ui/PixelIcons'
 import { useAuth } from '../../app/AuthProvider'
 import { useTitle } from '../blog/useTitle'
@@ -30,11 +31,9 @@ export function AboutPage() {
       <main>
         <section aria-label="What Taskflo is about" className="mx-auto max-w-[1200px] px-5 pb-24 pt-10 sm:px-8 sm:pt-14 lg:pt-[4.5rem]">
           <div {...reveal(0)}><Heading level={1} first="What Taskflo is about" second="your day, in one place and in your hands" /></div>
-          <p {...reveal(1)} className="mt-8 text-justify text-[14.5px] leading-[25.5px] text-ink2 sm:text-[16px] sm:leading-7">
-            Taskflo is a notebook for your <strong className="font-medium text-ink">lists, tasks and schedule</strong>. Lists and tasks are <strong className="font-medium text-ink">saved online</strong>, so what you wrote on your laptop is there on your phone.
-            Put time blocks and events on a <strong className="font-medium text-ink">week calendar</strong>, set a <strong className="font-medium text-ink">reminder at a time you give</strong>, and see your week based on the tasks you have actually completed.
-            Tell Taskflo AI (ORA) what you need to do in plain words, typed or spoken, and it adds the tasks, the order and the time blocks.
-            Sign in with email and password, with a <span className="whitespace-nowrap">6-digit</span> code sent to your email, or with Google or Discord.
+          <p {...reveal(1)} className="mt-8 text-justify text-[16px] leading-7 text-ink2">
+            Taskflo is a notebook for your <strong className="font-medium text-ink">lists, tasks and schedule</strong>, <strong className="font-medium text-ink">saved online</strong>.
+            Tell Taskflo AI (ORA) what you need to do, and it adds the tasks and time blocks.
           </p>
           <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {POINTS.map(({ Icon, title, text }, i) => (
@@ -45,7 +44,7 @@ export function AboutPage() {
             ))}
           </div>
           <div {...reveal(0)} className="mt-10 flex flex-wrap gap-3">
-            <Link to={user ? '/app' : '/register'} className={`${MAIN} h-10 px-4 text-[14px]`}>{user ? 'Get Started' : 'Create your account'}</Link>
+            <Link to={user ? '/app' : '/register'} className={`${MAIN} ${user ? 'cta-arrow-link gap-2' : ''} h-10 px-4 text-[14px]`}>{user ? <>Get Started<ArrowRight size={16} className="cta-arrow" aria-hidden="true" /></> : 'Create your account'}</Link>
             <Link to="/blog" className={`${OUTLINE} h-10 px-4 text-[14px]`}>Read the blog</Link>
           </div>
         </section>

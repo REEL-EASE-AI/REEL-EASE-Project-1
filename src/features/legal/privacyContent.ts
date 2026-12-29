@@ -2,12 +2,12 @@ import type { DocumentContent } from './DocumentPage'
 
 /**
  * The Privacy Policy. Everything it says is something Taskflo really does: what is stored (supabase/migrations), what Taskflo AI (ORA) sends
- * to an AI provider (the same list the assistant's own Privacy & security page gives), and what stays in the browser. When one of those
+ * to an AI provider, and what stays in the browser. When one of those
  * changes, this changes with it.
  */
 export const PRIVACY: DocumentContent = {
   title: 'Privacy Policy',
-  updated: '23 December 2026',
+  updated: '29 December 2026',
   subject: 'Taskflo privacy question',
   intro:
     'This Privacy Policy explains what Taskflo keeps about you, why, who else handles it, and what you can do about it. Taskflo is an evaluation prototype built by the ReelEase team for the African Technology Forum (ATF) AI Challenge, so this page is short and specific: it says what the app does today, not what a larger service might promise.',
@@ -30,8 +30,9 @@ export const PRIVACY: DocumentContent = {
               ['Google or Discord sign-in', 'If you sign in with one of them, it tells us your email address and basic profile details such as your name and picture. We never receive your password for it.'],
               ['Lists and tasks', 'List names, the words of each task, its due date and priority, whether it is done, and when it was made or finished.'],
               ['Schedule and reminders', 'Events and time blocks with their times, and reminders with their titles and times and whether they have been sent.'],
-              ['Your settings', 'Your day hours, notification switches, other preferences and the settings for Taskflo AI (ORA), such as language, reply style, how long things are kept and the names you added under My words.'],
-              ['What Taskflo AI (ORA) keeps', 'Short notes it keeps when you tell it something lasting about yourself, which you can read, delete and switch off. Also a log of the changes it made for you: what changed, when, and whether it worked.'],
+              ['Your settings', 'Your day hours, notification switches, other preferences and the settings for Taskflo AI (ORA), such as language, reply style and the names you added under My words.'],
+              ['What Taskflo AI (ORA) keeps', 'Short notes it keeps when you tell it something lasting about yourself. You can ask it what it knows about you, and ask it to forget one note or all of them. Also a log of the changes it made for you: what changed, when, and whether it worked.'],
+              ['Check-ins', 'The days you opened Taskflo and how many times each day, for the Activity map on your profile. Only the date and the count are kept, not what you did.'],
               ['Notification details', 'For email reminders, your email address. For browser notifications, an address and keys your browser gave us, so that a reminder can reach that browser. They are removed when you switch browser notifications off or log out on that browser.'],
               ['Feedback', 'What you write in the Feedback box, the part of the app you were in (never the name of a list or a task) and the time. It is also emailed to the team’s support inbox, with the email address on your account so the team can reply. Only the ReelEase team can read it.'],
               ['Technical records', 'Our database and hosting providers keep ordinary server logs, such as your IP address, the time and the kind of browser, to run the service, keep it secure and find faults. Taskflo itself adds no advertising or analytics trackers.'],
@@ -49,7 +50,7 @@ export const PRIVACY: DocumentContent = {
           list: [
             'Your sign-in, so that you stay logged in, and your choice of light or dark theme.',
             'The device settings for Taskflo AI (ORA), such as whether the microphone is on for this computer.',
-            'Your conversations with Taskflo AI (ORA) and the list of earlier ones. By default they stay in the open browser tab and are gone when you close it. You can choose to keep them on this device instead, or not at all.',
+            'Your conversations with Taskflo AI (ORA) and the list of earlier ones. They stay in the open browser tab and are gone when you close it.',
             'A short list of the tasks you deleted, so that the task history can show them (up to 200, on this device only).',
             'Copies of Taskflo’s own pages and files, so that it opens quickly and can show its loading screen when you are offline. They hold no tasks or personal records.',
           ],
@@ -108,14 +109,15 @@ export const PRIVACY: DocumentContent = {
         {
           list: [
             'Your lists, tasks, schedule, reminders and settings stay until you delete them. Deleting a list deletes the tasks in it.',
-            'The notes Taskflo AI (ORA) keeps about you stay until you delete them. Clearing your conversations does not delete them.',
-            'Its activity log stays until you delete it, or for the number of days you choose in its settings.',
-            'Conversations are kept the way you chose: in the open tab (the default), on this device, or not at all.',
+            'The notes Taskflo AI (ORA) keeps about you stay until you ask it to forget them, or until you delete your account.',
+            'Its activity log stays until you delete your account.',
+            'Conversations stay in the open browser tab, and are gone when you close it.',
+            'Check-ins stay until your account is deleted.',
             'Feedback stays until your account is deleted. The copy emailed to the team stays in its inbox until the team deletes it.',
             'Text sent to an AI provider is kept by that provider under its own policy.',
           ],
         },
-        'If you delete your account, your lists, tasks, schedule, reminders, assistant activity, notes, settings, feedback and notification details are deleted with it. Copies in backups, server logs and our providers’ caches can last a little longer, until they clear on their own schedules.',
+        'If you delete your account, your lists, tasks, schedule, reminders, assistant activity, notes, settings, check-ins, feedback and notification details are deleted with it. Copies in backups, server logs and our providers’ caches can last a little longer, until they clear on their own schedules.',
       ],
     },
     {
@@ -125,8 +127,7 @@ export const PRIVACY: DocumentContent = {
         {
           list: [
             'See and change your details in Settings: name, username, email, phone, picture and password.',
-            'Download the settings of Taskflo AI (ORA), what it has learned about you and its activity log, under Privacy & security in its settings.',
-            'Delete conversations and notes, and switch learning off, under History in its settings.',
+            'Ask Taskflo AI (ORA) what it has learned about you, and ask it to forget one note or all of them.',
             'Switch the microphone off for this device, and voice activation off, under Voice & listening.',
             'Switch email, browser and task-reminder notifications off in Settings.',
             'Delete your account in Settings, which asks for your password first.',

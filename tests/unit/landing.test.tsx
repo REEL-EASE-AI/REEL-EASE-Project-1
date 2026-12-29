@@ -51,19 +51,25 @@ describe('landing page, introduction', () => {
     expect(intro.className).toMatch(/\btext-justify\b/)
   })
 
-  it('has room for the quote marks on a phone: the opening one hangs in the margin of the headline, clear of the screen edge and of the text, and the closing one is not against the full stop', async () => {
+  it('draws the quote marks the same on a phone as on a tablet: big (1.4em), the opening one against the first word and the closing one after the last, and only hung in the margin on a wide desktop', async () => {
     await show()
     const h1 = screen.getByRole('heading', { level: 1 })
-    expect(h1.closest('section')).toHaveClass('px-[30px]', 'sm:px-8') // the hero is inset 30px on a phone (a margin for the opening quote), 32px from a tablet up
+    expect(h1.closest('section')).toHaveClass('px-[30px]', 'sm:px-8') // the hero is inset 30px on a phone, 32px from a tablet up
     const [open, close] = [...h1.querySelectorAll('span[aria-hidden="true"]')] as HTMLElement[]
-    expect(open).toHaveClass('absolute', 'right-[calc(100%_+_2.6px)]', 'text-[1.08em]') // 1.2 times the old 0.9em, hung outside
-    expect(close).toHaveClass('ml-1', 'sm:ml-0', 'text-[1.08em]')
+    expect(open).toHaveClass('relative', 'text-[1.4em]', 'xl:absolute', 'xl:right-full') // in the line on a phone and a tablet, hung only from the widest screens
+    expect(open.className).not.toMatch(/(^| )absolute( |$)/)
+    expect(open.className).not.toMatch(/right-\[calc|text-\[1\.08em\]|sm:/)
+    expect(close).toHaveClass('relative', 'text-[1.4em]')
+    expect(close.className).not.toMatch(/ml-1|text-\[1\.08em\]|sm:/)
   })
 
-  it('is a size smaller on a phone (15px) than from a tablet up (16px)', async () => {
+  it('keeps its size (16px) and is a tenth shorter (224 characters, from 247)', async () => {
     await show()
     const intro = screen.getByText(/Taskflo is a notebook for your lists, tasks and schedule\. Tell/)
-    expect(intro).toHaveClass('text-[15px]', 'leading-[22px]', 'sm:text-[16px]', 'sm:leading-6')
+    expect(intro).toHaveClass('text-[16px]', 'leading-6')
+    expect((intro.textContent ?? '').replace(/\s+/g, ' ').trim().length).toBeLessThanOrEqual(224) // 247 / 1.1
+    expect(intro).not.toHaveTextContent('in plain words')
+    expect(intro).toHaveTextContent(/say “undo” within 30 seconds/)
   })
 })
 
@@ -121,7 +127,13 @@ describe('landing page, signed in', () => {
   it('has one way into the app up front, and no invitation to sign up', async () => {
     await show({ signedIn: true })
     expect(screen.getAllByRole('link', { name: 'Get Started' })).toHaveLength(1)
-    expect(screen.getByRole('link', { name: 'Get Started' })).toHaveAttribute('href', '/app')
+    const start = screen.getByRole('link', { name: 'Get Started' })
+    expect(start).toHaveAttribute('href', '/app')
+    const arrow = start.querySelector('svg.cta-arrow')! // a dotted arrow after the words, hidden from screen readers, which the style sheet moves on hover
+    expect(arrow).not.toBeNull()
+    expect(arrow).toHaveAttribute('aria-hidden', 'true')
+    expect(arrow).toHaveClass('dot-icon')
+    expect(start).toHaveClass('cta-arrow-link', 'gap-2')
     expect(screen.queryByRole('link', { name: 'Create your account' })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Log in' })).not.toBeInTheDocument()
     expect(within(screen.getByRole('region', { name: 'Ask Taskflo AI (ORA)' })).getByRole('link', { name: 'Open your dashboard' })).toHaveAttribute('href', '/app')
@@ -209,9 +221,11 @@ describe('landing page', () => {
     const row = within(screen.getByRole('region', { name: 'What is in it' }))
     for (const title of ['My Tasks', 'My Schedule', 'Reminders', 'Productivity']) expect(row.getByRole('heading', { name: title })).toBeInTheDocument()
     const control = within(screen.getByRole('region', { name: 'You stay in control' }))
-    for (const title of ['Sign in your way', 'You can take it back', 'Say ORA', 'Your conversations', 'Your data']) {
+    for (const title of ['Sign in your way', 'You can take it back', 'Say ORA']) {
       expect(control.getByRole('heading', { name: title })).toBeInTheDocument()
     }
+    expect(control.queryByRole('heading', { name: 'Your conversations' })).toBeNull() // those two cards described controls the assistant no longer has
+    expect(control.queryByRole('heading', { name: 'Your data' })).toBeNull()
     expect(control.getAllByText('Done')).toHaveLength(3) // three changes, each already made
     expect(control.getByText(/Say “undo” within 30 seconds/)).toBeInTheDocument()
     expect(control.queryByText(/approve/i)).not.toBeInTheDocument()
@@ -282,17 +296,32 @@ describe('landing page', () => {
       expect(row().getByRole('button', { name: 'Call Sandra, reminder at 15:30, unread' })).toBeInTheDocument()
     })
 
-    it('Productivity: the day the pointer is on, or that was picked, shows its count, and only one day at a time', async () => {
-      const user = userEvent.setup()
+    it('Productivity: is the bars of the Productivity page (a thin blue bar for each of fourteen days), not squares, lines or a row of fat bars', async () => {
       await show()
-      expect(row().getByRole('button', { name: 'Thu: 8 tasks completed' })).toHaveAttribute('aria-pressed', 'true')
-      expect(row().getByText('8 tasks')).toBeInTheDocument()
-      await user.hover(row().getByRole('button', { name: 'Mon: 3 tasks completed' }))
-      expect(row().getByText('3 tasks')).toBeInTheDocument()
-      expect(row().queryByText('8 tasks')).not.toBeInTheDocument()
-      await user.click(row().getByRole('button', { name: 'Sat: 2 tasks completed' }))
-      expect(row().getByText('2 tasks')).toBeInTheDocument()
-      expect(row().getAllByRole('button').filter((b) => b.getAttribute('aria-pressed') === 'true' && /completed$/.test(b.getAttribute('aria-label')!))).toHaveLength(1)
+      const picture = row().getByRole('group', { name: 'Sample of tasks completed each day' })
+      expect(picture.querySelectorAll('svg')).toHaveLength(0) // no lines
+      expect(picture.querySelectorAll('li[class*="aspect-square"]')).toHaveLength(0) // no squares
+      const days = within(picture).getAllByRole('listitem').filter((li) => li.hasAttribute('tabindex'))
+      expect(days).toHaveLength(14)
+      for (const d of days) expect(d.getAttribute('aria-label')).toMatch(/: \d+ tasks? completed$/)
+      expect(days.at(-1)!.getAttribute('aria-label')).toMatch(/^Today: /) // it ends on today
+      const tall = [...picture.querySelectorAll('span[style*="linear-gradient"]')] as HTMLElement[]
+      expect(tall.length).toBeGreaterThanOrEqual(5) // the busy days
+      for (const t of tall) expect(t.style.background).toContain('var(--accent)') // in the brand blue
+      expect(Math.max(...tall.map((t) => parseFloat(t.style.height)))).toBe(100) // the busiest is the tallest
+    })
+
+    it('Productivity: each bar can be pointed at, tapped or reached by keyboard, and opens its date and number', async () => {
+      await show()
+      const picture = row().getByRole('group', { name: 'Sample of tasks completed each day' })
+      const days = within(picture).getAllByRole('listitem').filter((li) => li.hasAttribute('tabindex'))
+      for (const d of [days[0]!, days[7]!, days.at(-1)!]) {
+        expect(d).toHaveAttribute('tabindex', '0')
+        expect(d.className).toContain('group')
+        const tip = [...d.querySelectorAll('span[aria-hidden="true"]')].find((s) => s.className.includes('group-hover:opacity-100'))!
+        expect(tip.className).toContain('group-focus:opacity-100')
+        expect(tip).toHaveTextContent(/\d+ completed$/)
+      }
     })
   })
 

@@ -2,6 +2,10 @@ import { AlarmClock, Check, ShieldCheck } from '../../components/ui/PixelIcons'
 import { useState, type ReactNode } from 'react'
 import { DiscordIcon, GoogleIcon } from '../../components/ui/BrandIcons'
 import { cn } from '../../lib/cn'
+import { addDays, startOfWeek } from '../../lib/dates'
+import { BarChart } from '../productivity/BarChart'
+import { buildBars, type Day } from '../productivity/series'
+import { dayKey } from '../tasks/taskLog'
 import { LIGHT_BLUE_BLOCK, glow } from './styles'
 
 // The four in "What is in it" can be played with (tick a task, pick a block, read a reminder, look at a day), with sample data that goes
@@ -118,25 +122,36 @@ export function RemindersArt() {
 
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** Productivity: a week of bars, tasks done each day. The day the pointer is on, or that was picked, is in the brand blue, with its count over it. */
+/** A steady, made-up number from 0 to 1 for each day, so the sample is the same every time it is drawn. */
+function noise(i: number): number {
+  let x = Math.imul(i + 7, 0x9e3779b1) >>> 0
+  x = Math.imul(x ^ (x >>> 15), 0x85ebca6b) >>> 0
+  return ((x ^ (x >>> 13)) >>> 0) / 4294967296
+}
+
+/** Sixteen weeks of sample days, ending today: some days busy, some quiet, weekends lighter. */
+export function sampleDays(now = new Date(), weeks = 16): Day[] {
+  const first = addDays(startOfWeek(now), -(weeks - 1) * 7)
+  const out: Day[] = []
+  for (let i = 0; addDays(first, i).getTime() <= now.getTime(); i++) {
+    const date = addDays(first, i)
+    const weekend = i % 7 >= 5
+    const done = Math.floor(noise(i) ** 1.4 * 6 * (weekend ? 0.45 : 1))
+    out.push({ date, key: dayKey(date), completed: done, added: done + Math.floor(noise(i + 500) * 3), deleted: noise(i + 900) > 0.85 ? 1 : 0, visits: 0 })
+  }
+  return out
+}
+
+/**
+ * Productivity: the bars of the Productivity page, with sample days. A thin bar for each of fourteen days, as tall as the tasks completed that day,
+ * in a blue that fades towards the foot. Pointing at a bar (or tapping it, or the keyboard) opens its date and number above it, as on the page.
+ */
 export function ProductivityArt() {
-  const week: Array<[string, number]> = [['Mon', 3], ['Tue', 5], ['Wed', 4], ['Thu', 8], ['Fri', 6], ['Sat', 2], ['Sun', 4]]
-  const [day, setDay] = useState('Thu')
+  const bars = buildBars(sampleDays().slice(-14))
   return (
-    <Stage label="Sample week of completed tasks">
-      <div className="absolute inset-x-6 bottom-7 flex items-end gap-2.5">
-        {week.map(([name, n]) => {
-          const on = name === day
-          return (
-            <button key={name} type="button" aria-pressed={on} aria-label={`${name}: ${n} ${n === 1 ? 'task' : 'tasks'} completed`} onClick={() => setDay(name)} onMouseEnter={() => setDay(name)} onFocus={() => setDay(name)}
-              className="flex flex-1 cursor-pointer flex-col items-center gap-2">
-              <span className={cn('relative block w-full rounded-t-lg transition-[background-color,box-shadow] duration-200', on ? 'bg-accent shadow-glow' : 'bg-accent/30')} style={{ height: n * 12 }}>
-                {on && <span className="absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md border border-ink/[0.12] bg-card px-2 py-1 text-[11px] font-medium text-ink shadow-float">{n} {n === 1 ? 'task' : 'tasks'}</span>}
-              </span>
-              <span className={cn('text-[10px] transition-colors', on ? 'text-ink' : 'text-ink3')}>{name}</span>
-            </button>
-          )
-        })}
+    <Stage label="Sample of tasks completed each day">
+      <div className="absolute inset-x-6 bottom-8">
+        <BarChart bars={bars} label="Tasks completed each day, for sample days" height={96} maxBar={14} />
       </div>
     </Stage>
   )

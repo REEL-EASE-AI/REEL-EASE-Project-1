@@ -1,4 +1,4 @@
-import { AlarmClock, CalendarDays, ChartNoAxesColumn, Check, CheckCheck, Download, ListChecks, LogIn, Mail, MessageSquare, Mic } from '../../components/ui/PixelIcons'
+import { AlarmClock, CalendarDays, ChartNoAxesColumn, Check, CheckCheck, ListChecks, LogIn, Mail, Mic } from '../../components/ui/PixelIcons'
 import type { LucideIcon } from 'lucide-react'
 import { ArrowUpRight } from '../../components/ui/DotArrows'
 import { useId, useRef, useState, type KeyboardEvent } from 'react'
@@ -47,7 +47,7 @@ export function ProductRow() {
 
         <article id="productivity" {...reveal(3)} className={`${CARD} min-h-[400px]`}>
           <h2 className="flex items-center gap-2.5 text-[17px] font-medium"><ChartNoAxesColumn size={16} strokeWidth={1.5} className="text-ink2" aria-hidden="true" />Productivity</h2>
-          <p className="mt-4 text-[14px] leading-[22px] text-ink2">Your week, <strong className="font-medium text-ink">based on the tasks you have actually completed</strong>.</p>
+          <p className="mt-4 text-[14px] leading-[22px] text-ink2">Your weeks, <strong className="font-medium text-ink">based on the tasks you have actually completed</strong>.</p>
           <ProductivityArt />
         </article>
       </div>
@@ -129,8 +129,6 @@ export function AskOra() {
 
 const SMALL: Array<{ id: string; Icon: LucideIcon; title: string; text: string }> = [
   { id: 'say-ora', Icon: Mic, title: 'Say ORA', text: 'Call it by name once you turn that on, or dictate in the chat. Audio is never recorded.' },
-  { id: 'conversations', Icon: MessageSquare, title: 'Your conversations', text: 'Every conversation is listed by title. Open one, or delete one or all of them.' },
-  { id: 'your-data', Icon: Download, title: 'Your data', text: 'Download your Taskflo AI (ORA) settings and activity log as a file.' },
 ]
 
 /** How the person stays in charge: how they sign in, what ORA may do, and what they can stop or take away. */
@@ -155,9 +153,9 @@ export function InControl() {
         </article>
       </div>
 
-      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {SMALL.map(({ id, Icon, title, text }, i) => (
-          <article key={id} id={id} {...reveal(i % 3)} className={CARD}>
+      <div className="mt-4 grid gap-4">
+        {SMALL.map(({ id, Icon, title, text }) => (
+          <article key={id} id={id} {...reveal(0)} className={CARD}>
             <h3 className="flex items-center gap-2.5 text-[15px] font-medium"><Icon size={16} strokeWidth={1.5} className="text-ink2" aria-hidden="true" />{title}</h3>
             <p className="mt-3 text-[14px] leading-[22px] text-ink2">{text}</p>
           </article>
