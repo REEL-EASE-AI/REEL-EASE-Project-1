@@ -1,10 +1,10 @@
 import { useId } from 'react'
 import { cn } from '../../lib/cn'
 import { dateText, sameDay } from '../../lib/dates'
-import { longOf, type Day, type Measure } from './series'
+import { longOf, type Count, type Day } from './series'
 
 /** In the order they are drawn and listed: purple for what was added, the brand blue for what was done, and red for what was deleted. */
-export const LINES: ReadonlyArray<{ id: Measure; name: string; color: string; glow: string }> = [
+export const LINES: ReadonlyArray<{ id: Count; name: string; color: string; glow: string }> = [
   { id: 'added', name: 'Added', color: '#b14bf4', glow: 'rgb(177 75 244 / 0.5)' },
   { id: 'completed', name: 'Completed', color: 'rgb(var(--accent))', glow: 'rgb(var(--accent) / 0.6)' },
   { id: 'deleted', name: 'Deleted', color: '#e5484d', glow: 'rgb(229 72 77 / 0.5)' },
@@ -77,8 +77,8 @@ export function LineChart({ days, label, height = 180, now = new Date(), tour, c
   const most = Math.max(1, ...days.flatMap((d) => [d.added, d.completed, d.deleted]))
   // A day sits in the middle of its column, over its name.
   const at = (i: number) => ((i + 0.5) / n) * 100
-  const line = (id: Measure) => smooth(days.map((d, i) => [at(i), level(d[id], most)] as const))
-  const area = (id: Measure) => `${line(id)} L${at(n - 1).toFixed(2)} 100 L${at(0).toFixed(2)} 100 Z`
+  const line = (id: Count) => smooth(days.map((d, i) => [at(i), level(d[id], most)] as const))
+  const area = (id: Count) => `${line(id)} L${at(n - 1).toFixed(2)} 100 L${at(0).toFixed(2)} 100 Z`
   // About ten names under the plot at most, counted back from today so that today is always named.
   const every = n <= 7 ? 1 : n <= 14 ? 2 : 3
   const week = n <= 7

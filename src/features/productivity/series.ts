@@ -21,10 +21,13 @@ export function daysInLastMonths(months: number, now = new Date()): number {
   return Math.round((startOfDay(now).getTime() - first.getTime()) / 86_400_000) + 1
 }
 
-/** What a day counts: the tasks added, completed and deleted on it, and the times Taskflo was opened on it (a check-in). */
-export type Measure = 'added' | 'completed' | 'deleted' | 'visits'
+/** What a day counts: the tasks added, completed and deleted on it. */
+export type Count = 'added' | 'completed' | 'deleted'
 
-/** One day: the tasks added, completed and deleted on it, and the visits kept for it (the days `buildDays` makes have none: see `buildVisitDays`). */
+/** What a grid shades: one of those counts, or how much the whole day was used (`gradeOf`). */
+export type Measure = Count | 'activity'
+
+/** One day: the tasks added, completed and deleted on it, and the times Taskflo was opened on it, kept as a check-in (the days `buildDays` makes have none). */
 export interface Day {
   date: Date
   key: string
@@ -40,6 +43,8 @@ export interface Cell {
   /** In the tooltip and for a screen reader: "Today", or "Wednesday 23 Dec". */
   long: string
   value: number
+  /** What the day says of itself when it is shaded by its grade (`noteOf`): "Opened, 2 added, 1 completed". */
+  note?: string
 }
 
 export interface Grid {
@@ -75,14 +80,26 @@ export function buildDays(length: number, tasks: ReadonlyArray<{ created_at: str
   })
 }
 
-/** The last `length` days, ending today, each with the visits kept for it: what the activity map draws. */
-export function buildVisitDays(length: number, visits: Readonly<Record<string, number>>, now = new Date()): Day[] {
-  const first = addDays(startOfDay(now), -(length - 1))
-  return Array.from({ length }, (_, i) => {
-    const date = addDays(first, i)
-    const key = dayKey(date)
-    return { date, key, added: 0, completed: 0, deleted: 0, visits: visits[key] ?? 0 }
-  })
+/** The last `length` days, ending today, each with its tasks added, completed and deleted and the visits kept for it: what the activity map draws. */
+export function buildActivityDays(length: number, tasks: ReadonlyArray<{ created_at: string; completed_at: string | null }>, log: TaskLog, visits: Readonly<Record<string, number>>, now = new Date()): Day[] {
+  return buildDays(length, tasks, log, now).map((d) => ({ ...d, visits: visits[d.key] ?? 0 }))
+}
+
+/**
+ * How much a day was used, from 0 to 4. 0: Taskflo was not opened. 1: it was only opened, however many times. Then one more for each of adding,
+ * completing and deleting tasks that was done on it, however many tasks: so opened, then added, then completed, and the darkest is all of it.
+ * Touching a task is opening Taskflo, so a day with tasks and no visit kept (before visits were kept, or on another device) is not empty.
+ */
+export function gradeOf(d: Day): 0 | 1 | 2 | 3 | 4 {
+  const steps = (d.added > 0 ? 1 : 0) + (d.completed > 0 ? 1 : 0) + (d.deleted > 0 ? 1 : 0)
+  if (d.visits <= 0 && steps === 0) return 0
+  return (1 + steps) as 1 | 2 | 3 | 4
+}
+
+/** What a day's tooltip says, and its name for a screen reader: "Opened, 2 added, 1 completed", or "No activity". */
+export function noteOf(d: Day): string {
+  if (gradeOf(d) === 0) return 'No activity'
+  return ['Opened', d.added > 0 && `${d.added} added`, d.completed > 0 && `${d.completed} completed`, d.deleted > 0 && `${d.deleted} deleted`].filter((x): x is string => !!x).join(', ')
 }
 
 /** The name of a day in a tooltip and for a screen reader: "Today", or "Wednesday 23 Dec". */
@@ -100,7 +117,9 @@ export function buildGrid(days: ReadonlyArray<Day>, measure: Measure, now = new 
     weeks.push(Array.from({ length: 7 }, (_, j) => {
       const day = byKey.get(dayKey(addDays(monday, j)))
       if (!day) return null
-      return { key: day.key, long: longOf(day.date, now), value: day[measure] }
+      return measure === 'activity'
+        ? { key: day.key, long: longOf(day.date, now), value: gradeOf(day), note: noteOf(day) }
+        : { key: day.key, long: longOf(day.date, now), value: day[measure] }
     }))
   }
   // A month is named over the first column that has one of its days, unless the name would sit on the one before it.

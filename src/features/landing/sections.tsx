@@ -147,7 +147,7 @@ export function InControl() {
         </article>
 
         <article id="undo" {...reveal(1)} className={CARD}>
-          <h3 className="flex items-center gap-2.5 text-[15px] font-medium"><CheckCheck size={16} strokeWidth={1.5} className="text-ink2" aria-hidden="true" />You can take it back</h3>
+          <h3 className="flex items-center gap-2.5 text-[15px] font-medium"><CheckCheck size={16} strokeWidth={1.5} className="tick-draw text-ink2" aria-hidden="true" />You can take it back</h3>
           <p className="mt-3 text-[14px] leading-[22px] text-ink2">Taskflo AI (ORA) makes a change as soon as you ask, a deletion included. <strong className="font-medium text-ink">Say “undo” within 30 seconds</strong> and it puts everything back. After that it cannot be undone from the chat.</p>
           <UndoArt />
         </article>

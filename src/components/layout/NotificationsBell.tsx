@@ -136,7 +136,7 @@ export function NotificationsBell({ noFill = false }: { noFill?: boolean }) {
               // A double tick, not words: its name is for a screen reader and for the tooltip.
               <button type="button" onClick={() => markRead(items.map((i) => i.key))} aria-label="Mark all as read" title="Mark all as read"
                 className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-accent transition-colors duration-150 ease-calm hover:bg-accent/10 focus-visible:bg-accent/10">
-                <CheckCheck size={18} strokeWidth={1.75} aria-hidden="true" />
+                <CheckCheck size={18} strokeWidth={1.75} className="tick-draw" aria-hidden="true" />
               </button>
             )}
           </div>

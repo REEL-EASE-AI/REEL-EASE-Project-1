@@ -465,6 +465,19 @@ const GLYPHS = {
     '#...###...#',
     '###########',
   ],
+  Share: [
+    '.....#.....',
+    '....###....',
+    '...#.#.#...',
+    '..#..#..#..',
+    '.....#.....',
+    '#....#....#',
+    '#....#....#',
+    '#.........#',
+    '#.........#',
+    '#.........#',
+    '###########',
+  ],
   Undo2: [
     '...#.......',
     '..#........',
@@ -568,3 +581,4 @@ export const MapPin = pixelIcon('MapPin', GLYPHS.MapPin)
 export const AtSign = pixelIcon('AtSign', GLYPHS.AtSign)
 export const Camera = pixelIcon('Camera', GLYPHS.Camera)
 export const Undo2 = pixelIcon('Undo2', GLYPHS.Undo2)
+export const Share = pixelIcon('Share', GLYPHS.Share)

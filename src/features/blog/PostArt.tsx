@@ -36,7 +36,7 @@ function PlanArt() {
         <ul className="ruled mt-2 text-[13px]">
           {tasks.map(([what, done]) => (
             <li key={what} className="flex h-9 items-center gap-3">
-              <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-[6px] border ${done ? 'border-accent bg-accent' : 'border-ink/30'}`}>{done && <Check size={13} strokeWidth={2.5} color="#fff" />}</span>
+              <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-[6px] border ${done ? 'border-accent bg-accent' : 'border-ink/30'}`}>{done && <Check size={13} strokeWidth={2.5} color="#fff" className="tick-draw" />}</span>
               <span className={`truncate ${done ? 'text-ink3 line-through' : ''}`}>{what}</span>
             </li>
           ))}

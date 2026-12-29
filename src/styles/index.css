@@ -138,6 +138,15 @@
   .shield-tick { animation: shield-tick 3.6s step-end infinite both; animation-delay: calc(var(--i) * 110ms); }
 }
 
+/* The plain ticks (a tick with no circle round it: the chosen row of a list, "Mark all as read", a ticked box in a picture) are drawn when they appear, one
+   column of pixels after another from the left (13 steps: the width of the picture of a pixel icon). On the landing page a tick inside a block that has
+   not scrolled into view yet waits for it. Declared only for no-preference: with less motion a tick is simply there. Give any new plain tick the class "tick-draw". */
+@keyframes tick-draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@media (prefers-reduced-motion: no-preference) {
+  .tick-draw { animation: tick-draw 0.55s steps(13, end) both; }
+  [data-reveal='out'] .tick-draw { animation: none; clip-path: inset(0 100% 0 0); }
+}
+
 /* The pen stroke that draws when a task is checked. One short, explanatory motion. */
 .check-stroke {
   stroke-dasharray: 20;
@@ -292,9 +301,9 @@ button:enabled:hover .x-turn, button:enabled:focus-visible .x-turn { color: rgb(
   .dark .glass {
     background-color: rgb(var(--card) / 0.1);
     background-image: none;
-    /* A thin light outline, 90% see-through (10% white), feathered (blurred 2.78px) so it melts into the glass instead of being a hard line, and the soft shadow under it. */
+    /* A thin light outline, 90% see-through (10% white), feathered (blurred 2.53px) so it melts into the glass instead of being a hard line, and the soft shadow under it. */
     box-shadow:
-      inset 0 0 2.78px 1px rgb(255 255 255 / 0.1),
+      inset 0 0 2.53px 1px rgb(255 255 255 / 0.1),
       0 12px 30px -8px rgb(0 0 0 / 0.65);
   }
   /* The phone's tab bar in the dark theme: the same pill as in the light theme (the shape is set where it is used), with a firmer tint

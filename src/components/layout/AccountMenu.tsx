@@ -221,7 +221,7 @@ function TimezoneRow() {
                     <span className="block truncate">{z.title}</span>
                     {z.sub && <span className="block truncate text-[12px] text-ink3">{z.sub}</span>}
                   </span>
-                  {on && <Check size={14} strokeWidth={2} className="shrink-0 text-ink" aria-hidden="true" />}
+                  {on && <Check size={14} strokeWidth={2} className="tick-draw shrink-0 text-ink" aria-hidden="true" />}
                 </li>
               )
             })}

@@ -59,6 +59,7 @@ describe('landing page, introduction', () => {
     const [open, close] = [...h1.querySelectorAll('span[aria-hidden="true"]')] as HTMLElement[]
     expect(open).toHaveClass('absolute', 'right-[calc(100%_+_2.6px)]', 'text-[1.08em]') // 1.2 times the old 0.9em, hung outside the text, never in the line
     expect(close).toHaveClass('ml-1', 'sm:ml-0', 'text-[1.08em]')
+    expect(h1).toHaveClass('pl-[0.7em]', 'sm:pl-0') // on a phone the whole headline is moved right by the width of the opening quote, so the quote starts where the button under it starts
   })
 
   it('keeps its size (16px) and is a tenth shorter (224 characters, from 247)', async () => {
@@ -335,6 +336,18 @@ describe('landing page', () => {
     const icon = new Set<string>()
     for (const m of glyphPath(glyphOf('ShieldCheck')).matchAll(/M(\d+) (\d+)h(\d+)/g)) for (let i = 0; i < Number(m[3]); i++) icon.add(`${Number(m[1]) + i},${m[2]}`)
     expect([...drawn].sort()).toEqual([...icon].sort())
+    const tile = svg.closest('span')!
+    expect(tile).toHaveClass('rounded-full', 'h-14', 'w-[72px]') // an ellipse, wider than it is high, not a rounded square
+    expect(tile.className).not.toMatch(/rounded-2xl/)
+  })
+
+  it('draws the plain ticks of the pictures when they appear, and not the ones in a circle', async () => {
+    await show()
+    const row = within(screen.getByRole('heading', { name: 'Lists that stay put' }).closest('article')!).getByText('Finish the pricing page copy').closest('li')!
+    expect(row.querySelector('svg.pixel-check')).toHaveClass('tick-draw') // a ticked box
+    const done = within(screen.getByRole('heading', { name: 'An assistant that just does it' }).closest('article')!).getByText('Done').closest('div.flex')!
+    expect(done.querySelector('svg.pixel-check')).not.toHaveClass('tick-draw') // a tick in a circle
+    expect(screen.getByRole('heading', { name: 'You can take it back' }).querySelector('svg')).toHaveClass('pixel-check-check', 'tick-draw')
   })
 
   it('has a picture under each of the three cards below the headline, skipped by screen readers', async () => {

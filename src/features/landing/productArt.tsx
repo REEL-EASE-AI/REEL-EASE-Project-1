@@ -50,7 +50,7 @@ export function TasksArt() {
             <li key={what}>
               <button type="button" role="checkbox" aria-checked={on} onClick={() => setDone((d) => ({ ...d, [what]: !d[what] }))} className="group flex h-12 w-full cursor-pointer items-center gap-3 text-left">
                 <span className={cn('grid h-5 w-5 shrink-0 place-items-center rounded-[6px] border transition-colors duration-200 group-hover:border-accent', on ? 'border-accent bg-accent' : 'border-ink/30')}>
-                  <Check size={13} strokeWidth={2.5} color="#fff" className={cn('transition-opacity duration-200', on ? 'opacity-100' : 'opacity-0')} />
+                  <Check key={String(on)} size={13} strokeWidth={2.5} color="#fff" className={cn('tick-draw transition-opacity duration-200', on ? 'opacity-100' : 'opacity-0')} />
                 </span>
                 <span className={cn('truncate transition-colors duration-200', on && 'text-ink3 line-through')}>{what}</span>
               </button>
@@ -171,7 +171,7 @@ export function BriefingArt() {
           {rows.map(([at, what, done]) => (
             <li key={what} className="flex h-11 items-center gap-4">
               <span className={cn('grid h-5 w-5 shrink-0 place-items-center rounded-[6px] border', done ? 'border-accent bg-accent' : 'border-ink/30')}>
-                {done && <Check size={13} strokeWidth={2.5} color="#fff" />}
+                {done && <Check size={13} strokeWidth={2.5} color="#fff" className="tick-draw" />}
               </span>
               <span className="meta w-10 shrink-0">{at}</span>
               <span className={cn('truncate', done && 'text-ink3 line-through')}>{what}</span>
@@ -219,7 +219,7 @@ function ShieldTick({ size }: { size: number }) {
   )
 }
 
-/** Only yours: a shield at the middle of two rings. */
+/** Only yours: a shield in an ellipse at the middle of two rings. */
 export function OnlyYoursArt() {
   return (
     <Stage grow>
@@ -228,7 +228,7 @@ export function OnlyYoursArt() {
           <span className="absolute inset-0 rounded-full border border-ink/[0.09]" />
           <span className="absolute inset-8 rounded-full border border-ink/[0.12]" />
           <span className="absolute inset-[60px] rounded-full bg-accent-soft transition-transform duration-500 ease-calm motion-safe:group-hover/card:scale-125" />
-          <span className="relative grid h-14 w-14 place-items-center rounded-2xl bg-accent shadow-glow transition-transform duration-300 ease-calm motion-safe:group-hover/card:scale-110"><ShieldTick size={26} /></span>
+          <span className="relative grid h-14 w-[72px] place-items-center rounded-full bg-accent shadow-glow transition-transform duration-300 ease-calm motion-safe:group-hover/card:scale-110"><ShieldTick size={26} /></span>
         </div>
       </div>
     </Stage>

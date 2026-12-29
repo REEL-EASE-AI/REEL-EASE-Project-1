@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
-import { AtSign, CalendarDays, Camera, LoaderCircle, Mail, Pencil, Phone } from '../../components/ui/PixelIcons'
+import { AtSign, CalendarDays, Camera, LoaderCircle, Mail, Pencil, Phone, Share } from '../../components/ui/PixelIcons'
 import { useAuth } from '../../app/AuthProvider'
 import { useStore } from '../../app/DataProvider'
 import { Avatar } from '../../components/ui/Avatar'
@@ -23,6 +23,8 @@ const NAME_MAX = 80
 const AVATAR = 96
 const AVATAR_DESKTOP = 141
 const PROVIDER_NAMES: Record<string, string> = { google: 'Google', discord: 'Discord' }
+/** The two round buttons on the cover. */
+const COVER_BUTTON = 'grid h-8 w-8 place-items-center rounded-full bg-white/85 text-slate-800 shadow-sm backdrop-blur transition-colors duration-150 ease-calm hover:bg-white dark:bg-black/45 dark:text-white dark:hover:bg-black/60'
 
 /** The two parts of a saved phone number as the edit form shows them: the country, and the rest. A number saved before country codes is shown whole. */
 function phoneParts(saved: string | null | undefined): { country: Country; number: string } {
@@ -65,20 +67,35 @@ export function ProfileHeader() {
   const savedPhoto = settings.avatar_url ?? null
   const closeEditing = useCallback(() => setEditing(false), [])
 
-  const [photoNote, setPhotoNote] = useState<string | null>(null)
+  const [flash, setFlash] = useState<string | null>(null)
   useEffect(() => {
-    if (!photoNote) return
-    const t = setTimeout(() => setPhotoNote(null), 4000)
+    if (!flash) return
+    const t = setTimeout(() => setFlash(null), 4000)
     return () => clearTimeout(t)
-  }, [photoNote])
+  }, [flash])
+
+  // Sharing: the browser's own share sheet (so the person picks WhatsApp, a message, an email, any app), or, where there is none, the text is copied.
+  // There is no public page for a profile, so what goes out is the name, the username and the bio, with the link to Taskflo; never the email or the phone.
+  const share = async () => {
+    const handle = settings.username ? ` (@${settings.username})` : ''
+    const data = { title: `${shownName} on Taskflo`, text: `${shownName}${handle} on Taskflo${settings.bio ? `\n${settings.bio}` : ''}`, url: `${window.location.origin}/` }
+    setFlash(null)
+    if (typeof navigator.share === 'function') {
+      try { await navigator.share(data); return } catch (e) { if ((e as Error).name === 'AbortError') return } // closing the sheet is not a failure
+    }
+    try {
+      await navigator.clipboard.writeText(`${data.text}\n${data.url}`)
+      setFlash('Profile copied. Paste it anywhere to share it.')
+    } catch { setFlash('This browser could not share or copy the profile') }
+  }
 
   const onPick = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     e.target.value = '' // lets the same file be chosen again later
     if (!file) return
-    setPhotoNote(null)
+    setFlash(null)
     const ok = await photo.run(async () => { await saveSettings({ avatar_url: await fileToAvatar(file) }); return true })
-    if (ok) setPhotoNote('Profile picture updated')
+    if (ok) setFlash('Profile picture updated')
   }
 
   const since = user?.created_at ? new Date(user.created_at).toLocaleDateString([], { month: 'long', year: 'numeric' }) : null
@@ -114,11 +131,15 @@ export function ProfileHeader() {
           </svg>
           <div className="absolute inset-0 hidden bg-card dark:block" style={{ opacity: cover.darkDim }} />
         </div>
-        {/* Only the pencil: its name is for a screen reader and the tooltip. */}
-        <button type="button" onClick={() => setChoosingCover(true)} aria-label="Change cover" title="Change cover"
-          className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full bg-white/85 text-slate-800 shadow-sm backdrop-blur transition-colors duration-150 ease-calm hover:bg-white dark:bg-black/45 dark:text-white dark:hover:bg-black/60 sm:right-4 sm:top-4">
-          <Pencil size={15} strokeWidth={1.75} aria-hidden="true" />
-        </button>
+        {/* Only icons: their names are for a screen reader and the tooltip. */}
+        <div className="absolute right-3 top-3 flex gap-2 sm:right-4 sm:top-4">
+          <button type="button" onClick={() => void share()} aria-label="Share profile" title="Share profile" className={COVER_BUTTON}>
+            <Share size={15} strokeWidth={1.75} aria-hidden="true" />
+          </button>
+          <button type="button" onClick={() => setChoosingCover(true)} aria-label="Change cover" title="Change cover" className={COVER_BUTTON}>
+            <Pencil size={15} strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        </div>
       </div>
 
       <div className="px-5 pb-5 sm:px-7">
@@ -152,7 +173,7 @@ export function ProfileHeader() {
         </div>
         <input ref={picker} type="file" accept={AVATAR_ACCEPT} onChange={(e) => void onPick(e)} className="hidden" aria-label="Choose a profile picture" tabIndex={-1} />
         {photo.error && <div className="mt-3"><Notice tone="error">{photo.error}</Notice></div>}
-        {photoNote && <p role="status" className="mt-3 text-[13px] text-accent">{photoNote}</p>}
+        {flash && <p role="status" className="mt-3 text-[13px] text-accent">{flash}</p>}
         {emailNote && <p role="status" className="mt-3 text-[13px] text-accent">{emailNote}</p>}
         {phoneNote && <p role="status" className="mt-3 text-[13px] text-accent">{phoneNote}</p>}
       </div>

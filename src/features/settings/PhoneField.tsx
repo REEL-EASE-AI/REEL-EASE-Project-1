@@ -111,7 +111,7 @@ function CodePicker({ country, onPick }: { country: Country; onPick: (country: C
                   onClick={() => choose(dial)} onMouseMove={() => active !== i && setActive(i)}
                   className={cn('flex cursor-pointer items-center justify-between gap-2 rounded-control px-2.5 py-1.5 text-[14px] leading-5', i === active ? 'bg-raised text-ink' : 'text-ink2', on && 'font-medium text-ink')}>
                   <span>+{dial}</span>
-                  {on && <Check size={14} strokeWidth={2} className="shrink-0 text-ink" aria-hidden="true" />}
+                  {on && <Check size={14} strokeWidth={2} className="tick-draw shrink-0 text-ink" aria-hidden="true" />}
                 </li>
               )
             })}

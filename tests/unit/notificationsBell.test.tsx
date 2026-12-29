@@ -127,7 +127,7 @@ describe('reading notifications', () => {
     const tick = within(dialog).getByRole('button', { name: 'Mark all as read' })
     expect(tick).toHaveTextContent('') // no words on it
     expect(tick).toHaveAttribute('title', 'Mark all as read') // the words are for a screen reader and the tooltip
-    expect(tick.querySelector('svg')).toHaveClass('pixel-check-check') // two ticks
+    expect(tick.querySelector('svg')).toHaveClass('pixel-check-check', 'tick-draw') // two ticks, drawn when they appear
     expect(tick.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
     // in the header row, on the right, after the title
     const header = within(dialog).getByRole('heading', { name: 'Notifications' }).closest('div')!.parentElement!

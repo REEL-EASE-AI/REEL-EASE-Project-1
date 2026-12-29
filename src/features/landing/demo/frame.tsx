@@ -175,7 +175,7 @@ export function Labelled({ label, tag, focus, className, children }: { label: st
 export function Box({ done, ...rest }: { done?: boolean; 'data-t'?: string }) {
   return (
     <span {...rest} className={cn('grid h-5 w-5 shrink-0 place-items-center rounded-[6px] border transition-colors duration-300', done ? 'border-accent bg-accent' : 'border-ink/30')}>
-      {done && <Check size={13} strokeWidth={2.75} color="#fff" />}
+      {done && <Check size={13} strokeWidth={2.75} color="#fff" className="tick-draw" />}
     </span>
   )
 }

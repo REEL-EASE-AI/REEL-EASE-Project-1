@@ -1,15 +1,16 @@
 import { memo, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { cn } from '../../lib/cn'
-import { levelOf, type Cell, type Grid, type Measure } from './series'
+import { levelOf, type Cell, type Count, type Grid, type Measure } from './series'
 
 /** How dark each step is: none, then the brand blue in four strengths. */
 const LEVEL = ['bg-ink/[0.07]', 'bg-accent/[0.28]', 'bg-accent/[0.5]', 'bg-accent/[0.75]', 'bg-accent'] as const
 
 /** What a day's number is of, for one and for more: "3 tasks completed" when read out, "3 completed" in the tooltip. */
-const NOUN: Record<Measure, readonly [one: string, many: string]> = { added: ['task', 'tasks'], completed: ['task', 'tasks'], deleted: ['task', 'tasks'], visits: ['visit', 'visits'] }
-const VERB: Record<Measure, string> = { added: 'added', completed: 'completed', deleted: 'deleted', visits: '' }
-const said = (m: Measure, n: number) => [NOUN[m][n === 1 ? 0 : 1], VERB[m]].filter(Boolean).join(' ')
-const tipped = (m: Measure, n: number) => VERB[m] || NOUN[m][n === 1 ? 0 : 1]
+const NOUN: Record<Count, readonly [one: string, many: string]> = { added: ['task', 'tasks'], completed: ['task', 'tasks'], deleted: ['task', 'tasks'] }
+const VERB: Record<Count, string> = { added: 'added', completed: 'completed', deleted: 'deleted' }
+const said = (m: Count, n: number) => [NOUN[m][n === 1 ? 0 : 1], VERB[m]].join(' ')
+/** What a day is called for a screen reader: its note when the grid is shaded by the grade of each day, else its number. */
+const spoken = (c: Cell, m: Measure) => (m === 'activity' ? (c.note ?? '') : `${c.value} ${said(m, c.value)}`)
 
 /** The days of the week named down the left, every other row, as a calendar does (the grid starts on a Monday). */
 const WEEKDAYS = ['Mon', '', 'Wed', '', 'Fri', '', ''] as const
@@ -46,25 +47,32 @@ interface SquareProps {
   show: (key: string | null) => void
 }
 
+/** The same square again: its cell is a new object each time the grid is built, so it is compared by what is in it, and a year of days is not drawn again for nothing. */
+const sameSquare = (a: SquareProps, b: SquareProps) =>
+  a.cell.key === b.cell.key && a.cell.long === b.cell.long && a.cell.value === b.cell.value && a.cell.note === b.cell.note
+  && a.level === b.level && a.measure === b.measure && a.side === b.side && a.shown === b.shown && a.show === b.show
+
 /** One day. Its words are only there while it is pointed at, tapped or focused, so a year of days stays light. */
 const Square = memo(function Square({ cell, level, measure, side, shown, show }: SquareProps) {
   return (
-    <li tabIndex={0} aria-label={`${cell.long}: ${cell.value} ${said(measure, cell.value)}`}
+    <li tabIndex={0} aria-label={`${cell.long}: ${spoken(cell, measure)}`}
       onMouseEnter={() => show(cell.key)} onMouseLeave={() => show(null)} onFocus={() => show(cell.key)} onBlur={() => show(null)}
       className={cn('relative aspect-square cursor-default rounded-[3px] outline-none transition-shadow duration-150 hover:ring-1 hover:ring-ink/40 focus:ring-2 focus:ring-accent', LEVEL[level])}>
       {shown && (
         <span aria-hidden="true" className={cn('pointer-events-none absolute bottom-full z-20 mb-2 whitespace-nowrap rounded-xl bg-raised px-3 py-2 text-[12px] leading-none text-ink shadow-small', side)}>
           <span className="block text-ink2">{cell.long}</span>
-          <span className="mt-1.5 block"><span className="tnum text-[14px] font-medium">{cell.value}</span> {tipped(measure, cell.value)}</span>
+          {measure === 'activity'
+            ? <span className="mt-1.5 block font-medium">{cell.note}</span>
+            : <span className="mt-1.5 block"><span className="tnum text-[14px] font-medium">{cell.value}</span> {VERB[measure]}</span>}
         </span>
       )}
     </li>
   )
-})
+}, sameSquare)
 
 /**
  * The activity grid: a square for every day, a column for every week (Monday at the top), the months named along the top and Mon, Wed and Fri down
- * the side, and the brand blue darker for the days with more. Pointing at a day, tapping it, or the keyboard opens its date and number above it.
+ * the side, and the brand blue darker for the days with more (for the activity map, the days where more was done). Pointing at a day, tapping it, or the keyboard opens its date and what it says above it.
  */
 export const HeatGrid = memo(function HeatGrid({ grid, measure, label, gap = 3, maxCell = MAX_CELL, footer, className }: Props) {
   const n = grid.weeks.length
@@ -87,7 +95,9 @@ export const HeatGrid = memo(function HeatGrid({ grid, measure, label, gap = 3, 
           {grid.weeks.flatMap((week, col) => week.map((c, row) => {
             if (!c) return <li key={`${col}-${row}`} aria-hidden="true" className="aspect-square" />
             const side = col < n / 4 ? 'left-0' : col >= (n * 3) / 4 ? 'right-0' : 'left-1/2 -translate-x-1/2'
-            return <Square key={c.key} cell={c} level={levelOf(c.value, grid.max)} measure={measure} side={side} shown={open === c.key} show={show} />
+            // The grade of a day is its shade; a count is shaded against the most of any day.
+            const level = measure === 'activity' ? (c.value as 0 | 1 | 2 | 3 | 4) : levelOf(c.value, grid.max)
+            return <Square key={c.key} cell={c} level={level} measure={measure} side={side} shown={open === c.key} show={show} />
           }))}
         </ul>
       </div>

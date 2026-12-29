@@ -379,6 +379,83 @@ describe('Personal information', () => {
     expect(button.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
   })
 
+  it('draws the tick beside the country code in use when the list opens, like every plain tick', async () => {
+    const user = userEvent.setup()
+    await open()
+    await user.click(screen.getByRole('button', { name: 'Edit profile' }))
+    await user.click(codeButton(screen.getByRole('dialog', { name: 'Edit profile' })))
+    const chosen = (await screen.findAllByRole('option', { selected: true }))[0]!
+    expect(chosen.querySelector('svg')).toHaveClass('pixel-check', 'tick-draw')
+  })
+
+  describe('sharing the profile', () => {
+    const setNav = (key: 'share' | 'clipboard', value: unknown) => Object.defineProperty(navigator, key, { value, configurable: true })
+    afterEach(() => { delete (navigator as unknown as Record<string, unknown>).share; delete (navigator as unknown as Record<string, unknown>).clipboard })
+    /** The page for a person with a username, a bio and a phone number, which must never go out. */
+    async function openSandra() {
+      const me = await open()
+      await backend.data(me.id).saveSettings({ username: 'sandra', bio: 'I plan my week on Sunday.', phone: '+2348035550123' })
+      cleanup()
+      render(<MemoryRouter><AuthProvider><DataProvider><Ready /><SettingsPage /></DataProvider></AuthProvider></MemoryRouter>)
+      await screen.findByText('sandra')
+    }
+
+    it('is a round icon beside the pencil on the cover, with its name for a screen reader and the tooltip', async () => {
+      await open()
+      const share = screen.getByRole('button', { name: 'Share profile' })
+      expect(share).toHaveTextContent('') // no words
+      expect(share).toHaveAttribute('title', 'Share profile')
+      expect(share.querySelector('svg')).toHaveClass('pixel-share')
+      expect(share.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+      expect(share.nextElementSibling).toBe(screen.getByRole('button', { name: 'Change cover' }))
+    })
+
+    it('opens the share sheet of the browser with the name, username, bio and the link to Taskflo, and never the email address or the phone number', async () => {
+      const user = userEvent.setup()
+      const share = vi.fn(async (_data: ShareData) => undefined)
+      await openSandra()
+      setNav('share', share)
+      await user.click(screen.getByRole('button', { name: 'Share profile' }))
+      expect(share).toHaveBeenCalledTimes(1)
+      const data = share.mock.calls[0]![0]
+      expect(data.title).toBe('Demo user on Taskflo')
+      expect(data.text).toBe('Demo user (@sandra) on Taskflo\nI plan my week on Sunday.')
+      expect(data.url).toBe(`${window.location.origin}/`)
+      expect(JSON.stringify(data)).not.toContain(DEMO_EMAIL)
+      expect(JSON.stringify(data)).not.toContain('803')
+      expect(screen.queryByRole('status')).not.toBeInTheDocument() // the sheet is its own answer
+    })
+
+    it('says nothing when the sheet is closed without choosing an app', async () => {
+      const user = userEvent.setup()
+      const writeText = vi.fn(async (_text: string) => undefined)
+      await open()
+      setNav('share', vi.fn(async () => { throw new DOMException('closed', 'AbortError') }))
+      setNav('clipboard', { writeText })
+      await user.click(screen.getByRole('button', { name: 'Share profile' }))
+      expect(writeText).not.toHaveBeenCalled()
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    })
+
+    it('copies the profile, and says so, in a browser that has no share sheet', async () => {
+      const user = userEvent.setup()
+      await openSandra()
+      const writeText = vi.fn(async (_text: string) => undefined)
+      setNav('clipboard', { writeText })
+      await user.click(screen.getByRole('button', { name: 'Share profile' }))
+      expect(writeText).toHaveBeenCalledWith(`Demo user (@sandra) on Taskflo\nI plan my week on Sunday.\n${window.location.origin}/`)
+      expect(await screen.findByRole('status')).toHaveTextContent('Profile copied. Paste it anywhere to share it.')
+    })
+
+    it('says so, and does not pretend, when the browser can neither share nor copy', async () => {
+      const user = userEvent.setup()
+      await open()
+      setNav('clipboard', { writeText: vi.fn(async () => { throw new Error('denied') }) })
+      await user.click(screen.getByRole('button', { name: 'Share profile' }))
+      expect(await screen.findByRole('status')).toHaveTextContent('This browser could not share or copy the profile')
+    })
+  })
+
   it('lets the user choose one of eight gradient covers, with no solid colours, and keeps the choice', async () => {
     const user = userEvent.setup()
     const me = await open()
