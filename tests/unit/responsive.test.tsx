@@ -297,7 +297,7 @@ describe('the tab bar on a phone while a page is scrolled', () => {
     expect(tabs()).toHaveClass('pointer-events-none') // the gap round the pane belongs to the page behind it
     expect(pane).toHaveClass('glass', 'pointer-events-auto', 'rounded-full') // a pill
     expect(pane).toHaveClass('glass-panel') // the same pill in the dark theme, with a firmer tint and less glass
-    expect(pane).toHaveClass('mx-auto', 'w-[calc(100%/1.32)]') // 1.2 times, and then 1.1 times, narrower than the screen (1.32), in the middle: the icons are that much closer
+    expect(pane).toHaveClass('mx-auto', 'w-[calc(100%/1.584)]') // 1.2, then 1.1, then 1.2 times narrower than the screen (1.584), in the middle: the icons are that much closer
     expect(pane.className).not.toMatch(/dark:rounded/) // and its curves do not change with the theme
     expect([...pane.querySelectorAll('a')].map((a) => a.getAttribute('aria-label'))).toEqual(['Home', 'Tasks', 'Schedule', 'Progress']) // the names are for screen readers only
     expect([...pane.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['', '', '', '']) // no words under the icons

@@ -127,7 +127,7 @@ function Body() {
 
       {/* Mobile tab bar: a pane of glass floating above the page (the page behind it shows through and bends at its edges). In the dark theme it is the same pill, with a firmer tint and less glass. The space round it takes no touches. */}
       <nav aria-label="Main" data-away={scrolling || undefined} className={cn('pointer-events-none fixed inset-x-0 bottom-0 z-30 px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] transition-transform duration-200 ease-calm motion-reduce:transition-none lg:hidden', scrolling && 'translate-y-full')}>
-        <LiquidGlass gentle={resolved === 'dark'} className="glass-panel pointer-events-auto mx-auto grid w-[calc(100%/1.32)] grid-cols-4 rounded-full px-1">
+        <LiquidGlass gentle={resolved === 'dark'} className="glass-panel pointer-events-auto mx-auto grid w-[calc(100%/1.584)] grid-cols-4 rounded-full px-1">
           {NAV.map((n) => (
             <NavLink key={n.to} to={n.to} end={n.end}
               aria-label={n.short}

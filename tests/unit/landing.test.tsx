@@ -51,16 +51,13 @@ describe('landing page, introduction', () => {
     expect(intro.className).toMatch(/\btext-justify\b/)
   })
 
-  it('draws the quote marks the same on a phone as on a tablet: big (1.4em), the opening one against the first word and the closing one after the last, and only hung in the margin on a wide desktop', async () => {
+  it('has room for the quote marks on a phone: the opening one hangs in the margin of the headline, clear of the screen edge and of the text, and the closing one is not against the full stop', async () => {
     await show()
     const h1 = screen.getByRole('heading', { level: 1 })
-    expect(h1.closest('section')).toHaveClass('px-[30px]', 'sm:px-8') // the hero is inset 30px on a phone, 32px from a tablet up
+    expect(h1.closest('section')).toHaveClass('px-[30px]', 'sm:px-8') // the hero is inset 30px on a phone (a margin for the opening quote), 32px from a tablet up
     const [open, close] = [...h1.querySelectorAll('span[aria-hidden="true"]')] as HTMLElement[]
-    expect(open).toHaveClass('relative', 'text-[1.4em]', 'xl:absolute', 'xl:right-full') // in the line on a phone and a tablet, hung only from the widest screens
-    expect(open.className).not.toMatch(/(^| )absolute( |$)/)
-    expect(open.className).not.toMatch(/right-\[calc|text-\[1\.08em\]|sm:/)
-    expect(close).toHaveClass('relative', 'text-[1.4em]')
-    expect(close.className).not.toMatch(/ml-1|text-\[1\.08em\]|sm:/)
+    expect(open).toHaveClass('absolute', 'right-[calc(100%_+_2.6px)]', 'text-[1.08em]') // 1.2 times the old 0.9em, hung outside the text, never in the line
+    expect(close).toHaveClass('ml-1', 'sm:ml-0', 'text-[1.08em]')
   })
 
   it('keeps its size (16px) and is a tenth shorter (224 characters, from 247)', async () => {

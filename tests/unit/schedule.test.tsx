@@ -5,7 +5,7 @@ import { AuthProvider } from '../../src/app/AuthProvider'
 import { DataProvider } from '../../src/app/DataProvider'
 import { SchedulePage } from '../../src/features/schedule/SchedulePage'
 import { setClock } from './dateTimeHelpers'
-import { monthName, monthOf, yearOf } from '../../src/lib/dates'
+import { formatTime, monthName, monthOf, yearOf } from '../../src/lib/dates'
 import { backend } from '../../src/services'
 import { DEMO_EMAIL, DEMO_PASSWORD } from '../../src/services/demoService'
 
@@ -66,10 +66,11 @@ describe('ending an event', () => {
     expect(within(row).getByRole('button', { name: 'Remove Dentist' })).toBeInTheDocument()
     await user.click(within(row).getByRole('button', { name: 'End Dentist now' }))
     await waitFor(() => expect(within(screen.getByText('Dentist').closest('li')!).queryByRole('button', { name: 'End Dentist now' })).not.toBeInTheDocument())
-    expect(screen.getByText('Dentist').closest('li')!.textContent).toContain('13:00–13:30') // it ended at 13:30, not at 14:00
     const saved = (await backend.data(me.id).load()).schedule.find((s) => s.title === 'Dentist')!
     expect(saved).toBeDefined() // not deleted
-    expect(new Date(saved.ends_at!).getHours() * 60 + new Date(saved.ends_at!).getMinutes()).toBe(13 * 60 + 30)
+    expect(new Date(saved.ends_at!).getHours() * 60 + new Date(saved.ends_at!).getMinutes()).toBe(13 * 60 + 30) // it ended at 13:30, not at 14:00
+    // The times are written the way the computer's own language writes them (13:00 here, 1:00 PM on another), so the row is checked against the same writing.
+    expect(screen.getByText('Dentist').closest('li')!.textContent).toContain(`${formatTime(saved.starts_at)}–${formatTime(saved.ends_at!)}`)
   })
 
   it('does not offer End on an event that has not started, or one that is over', async () => {
