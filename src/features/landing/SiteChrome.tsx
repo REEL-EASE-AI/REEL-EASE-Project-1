@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../app/AuthProvider'
 import { AccountMenu } from '../../components/layout/AccountMenu'
@@ -5,6 +6,7 @@ import { LiquidGlass } from '../../components/ui/LiquidGlass'
 import { Logo } from '../../components/ui/Logo'
 import { ThemeToggle } from '../../components/ui/ThemeToggle'
 import { MobileMenu, SiteNav } from './Nav'
+import { BackToTop } from './BackToTop'
 import { PixelEdge } from './PixelEdge'
 import { OUTLINE } from './styles'
 
@@ -50,10 +52,12 @@ export function SiteFooter() {
     { title: 'Product', place: 'col-start-1 row-start-2', links: [['Dashboard', '/app'], ['My Tasks', '/app/tasks'], ['My Schedule', '/app/schedule'], ['Productivity', '/app/productivity'], ['User guide', '/guide']] },
     { title: 'Company', place: 'col-start-2 row-start-2', links: [['About us', '/about'], ['Our team', '/team'], ['Blog', '/blog'], ['Terms of Service', '/terms'], ['Privacy Policy', '/privacy'], ['Security Policy', '/security']] },
   ]
+  const foot = useRef<HTMLElement>(null)
   return (
-    <footer>
+    <footer ref={foot}>
       <PixelEdge />
-      <div className="bg-[#2c64f2] text-white">
+      <div className="relative bg-[#2c64f2] text-white">
+      <BackToTop foot={foot} />
       <div className="mx-auto grid max-w-[1200px] grid-cols-2 gap-x-6 gap-y-10 px-5 py-12 sm:px-8 lg:grid-cols-[2fr_1fr_1fr_1fr] lg:gap-10">
         <div className="col-span-2 lg:col-span-1">
           <Logo size={22} white />

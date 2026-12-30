@@ -1,3 +1,4 @@
+import { DotWave } from '../../components/ui/DotWave'
 import { supportEmail, supportLink } from '../../lib/support'
 import { useTitle } from '../blog/useTitle'
 import { SiteFooter, SiteHeader } from '../landing/SiteChrome'
@@ -23,7 +24,8 @@ export function DocumentPage({ id, doc }: { id: string; doc: DocumentContent }) 
   useTitle(doc.title)
   const to = supportEmail()
   return (
-    <div className="min-h-app bg-page text-ink">
+    <div className="isolate min-h-app bg-page text-ink">
+      <DotWave />
       <SiteHeader />
       <main className="mx-auto w-full max-w-[720px] px-5 pb-24 pt-10 sm:px-8 sm:pt-14">
         <h1 className="text-[34px] font-semibold leading-[1.15]">{doc.title}</h1>

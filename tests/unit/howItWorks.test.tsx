@@ -151,10 +151,13 @@ describe('the phone’s picture', () => {
     const bar = picture().querySelector('.glass.grid-cols-4') as HTMLElement
     expect(bar).not.toBeNull()
     expect(bar.closest('.glass')).not.toBeNull()
-    const places = [...bar.children] as HTMLElement[]
+    const thumbs = bar.querySelectorAll('[data-tab-thumb]')
+    expect(thumbs).toHaveLength(1) // one round container for the whole bar, behind the page that is open
+    expect(thumbs[0]).toHaveAttribute('data-tab-thumb', '1')
+    expect(thumbs[0]).toHaveClass('rounded-full', 'bg-[rgb(var(--accent)/0.1)]', 'dark:bg-[rgb(255_255_255/0.1)]')
+    const places = [...bar.children].filter((c) => !c.hasAttribute('data-tab-thumb')) as HTMLElement[]
     expect(places).toHaveLength(4)
     expect(places.every((p) => p.querySelector('svg') && !p.textContent)).toBe(true)
-    for (const p of places) expect(p.firstElementChild).toHaveClass('rounded-full', 'bg-[rgb(var(--accent)/0.3)]', 'dark:bg-[rgb(255_255_255/0.3)]') // each icon in its round container, as on the phone itself
     expect(places[1]).toHaveClass('text-accent') // the page that is open
     expect(places[2]).toHaveClass('text-ink2')
     expect(pic.queryByText('Feedback')).not.toBeInTheDocument() // the desktop bar is not on a phone

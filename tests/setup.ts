@@ -18,3 +18,6 @@ beforeEach(() => {
   Object.defineProperty(globalThis, 'sessionStorage', { value: new MemoryStorage(), configurable: true })
 })
 afterEach(() => cleanup())
+
+// jsdom has no canvas: without this every page that draws on one prints "Not implemented: HTMLCanvasElement.prototype.getContext". A test that needs a drawing surface stubs its own.
+if (typeof HTMLCanvasElement !== 'undefined') HTMLCanvasElement.prototype.getContext = (() => null) as unknown as HTMLCanvasElement['getContext']

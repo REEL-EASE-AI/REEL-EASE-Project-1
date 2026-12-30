@@ -2,6 +2,7 @@ import { Bell, Check, CircleHelp, Search } from '../../../components/ui/PixelIco
 import { useRef, type ReactNode, type RefObject } from 'react'
 import { Logo } from '../../../components/ui/Logo'
 import { LiquidGlass } from '../../../components/ui/LiquidGlass'
+import { TabThumb } from '../../../components/ui/TabThumb'
 import { DashboardIcon, ProgressIcon, ScheduleIcon, SettingsIcon, TasksIcon, type NavIcon } from '../../../components/ui/NavIcons'
 import { cn } from '../../../lib/cn'
 import { Pointer, useWidth, type PointerState } from './engine'
@@ -116,12 +117,11 @@ export function Shell({ place, list, compact, ora, children }: { place: Place; l
 
       {compact && (
         <div className="absolute inset-x-3 bottom-3 z-20">
-          <LiquidGlass className="mx-auto grid w-[calc(100%/1.584)] grid-cols-4 rounded-full px-1">
+          <LiquidGlass className="mx-auto grid w-[calc(100%/1.584)] grid-cols-4 rounded-full p-[var(--gap)] [--gap:4px]">
+            <TabThumb index={PLACES.findIndex((p) => p.id === place)} count={PLACES.length} />
             {PLACES.map((p) => (
-              <span key={p.id} className={cn('flex h-[41.7px] items-center justify-center', p.id === place ? 'text-accent' : 'text-ink2')}>
-                <span className="grid h-8 w-8 place-items-center rounded-full bg-[rgb(var(--accent)/0.3)] dark:bg-[rgb(255_255_255/0.3)]">
-                  <p.icon size={18} strokeWidth={1.75} className={cn(p.id !== place && 'dark:text-white')} />
-                </span>
+              <span key={p.id} className={cn('relative z-10 flex h-[33.7px] items-center justify-center transition-colors duration-150', p.id === place ? 'text-accent' : 'text-ink2')}>
+                <p.icon size={18} strokeWidth={1.75} className={cn(p.id !== place && 'dark:text-white')} />
               </span>
             ))}
           </LiquidGlass>

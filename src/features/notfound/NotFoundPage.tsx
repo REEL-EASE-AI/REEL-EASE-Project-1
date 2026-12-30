@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { DotWave } from '../../components/ui/DotWave'
 import { Button } from '../../components/ui/Button'
 import { NotFoundArt } from '../../components/ui/NotFoundArt'
 import { MAIN } from '../landing/styles'
@@ -7,7 +8,8 @@ import { SiteHeader } from '../landing/SiteChrome'
 /** An address that is not a page of Taskflo: the whole page, under the same header as the public pages. */
 export function NotFoundPage() {
   return (
-    <div className="min-h-app bg-page text-ink">
+    <div className="isolate min-h-app bg-page text-ink">
+      <DotWave />
       <SiteHeader />
       <main className="mx-auto grid min-h-[calc(100dvh-49px)] max-w-[1200px] content-center justify-items-center gap-10 px-5 py-10 text-center">
         <h1 className="sr-only">Page not found</h1>

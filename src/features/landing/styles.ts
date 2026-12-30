@@ -27,11 +27,3 @@ export const DOTS: CSSProperties = {
 export const CARD = 'group/card flex scroll-mt-16 flex-col overflow-hidden rounded-2xl border border-ink/[0.12] bg-card p-6'
 export const INSET = 'rounded-xl border border-ink/[0.12] bg-page'
 
-/** The faint grid of dots behind the first screen of the home page, fading out toward its foot. Use it on a layer of its own behind the words. */
-const GRID_FADE = 'linear-gradient(to bottom, #000 55%, transparent)'
-export const GRID_DOTS: CSSProperties = {
-  backgroundImage: 'radial-gradient(rgb(var(--ink) / 0.14) 1px, transparent 1.4px)',
-  backgroundSize: '26px 26px',
-  maskImage: GRID_FADE,
-  WebkitMaskImage: GRID_FADE,
-}

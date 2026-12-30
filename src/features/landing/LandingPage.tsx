@@ -10,7 +10,8 @@ import { PixelCorner } from './PixelCorner'
 import { SiteFooter, SiteHeader } from './SiteChrome'
 import { AskOra, Contact, InControl, ProductRow } from './sections'
 import { installScrollReveal } from '../../lib/scrollReveal'
-import { CARD, GRID_DOTS, MAIN, OUTLINE, reveal } from './styles'
+import { CARD, MAIN, OUTLINE, reveal } from './styles'
+import { DotWave } from '../../components/ui/DotWave'
 
 /**
  * A quote mark that takes no room in the line, so the words are centred without it: the opening one hangs to the left of the first word, the closing
@@ -36,14 +37,14 @@ export function LandingPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []) // when the page opens only
   return (
-    <div className="min-h-app bg-page text-ink">
+    <div className="isolate min-h-app bg-page text-ink">
+      <DotWave />
       <SiteHeader />
 
       <main>
-        {/* The first screen, a container of its own: the headline, the sentence and the way in, in the middle of the screen under the bar (the bar is 3rem), over a faint grid of dots and
-            between two pixel pictures in the bottom corners. Everything else starts below it. The pictures and the dots are decoration, on layers behind the words (-z-10 inside this section, which isolates them). */}
+        {/* The first screen, a container of its own: the headline, the sentence and the way in, in the middle of the screen under the bar (the bar is 3rem), between two pixel pictures in the
+            bottom corners (and over the faint live dots, which are behind the whole page). Everything else starts below it. The pictures are decoration, on a layer behind the words (-z-10 inside this section, which isolates them). */}
         <section className="relative isolate mb-16 flex min-h-[calc(100dvh_-_3rem_-_max(0px,(100dvh_-_329px)/7))] flex-col items-center justify-center overflow-hidden pb-[calc(4rem_+_max(0px,(100dvh_-_418px)/4)_-_max(0px,(100dvh_-_329px)/7))] pt-8 text-center sm:min-h-[calc(100dvh-3rem)] sm:pb-16">
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10" style={GRID_DOTS} />
           <PixelCorner side="left" />
           <PixelCorner side="right" />
           <div className="mx-auto flex max-w-[1200px] flex-col items-center px-[30px] sm:px-8">

@@ -1,3 +1,4 @@
+import { DotWave } from '../../components/ui/DotWave'
 import { useTitle } from '../blog/useTitle'
 import { SiteFooter, SiteHeader } from '../landing/SiteChrome'
 import { HangingCards } from './HangingCards'
@@ -9,7 +10,8 @@ import { HangingCards } from './HangingCards'
 export function TeamPage() {
   useTitle('Our team')
   return (
-    <div className="min-h-app bg-page text-ink">
+    <div className="isolate min-h-app bg-page text-ink">
+      <DotWave />
       <SiteHeader />
       <main>
         <section aria-label="Our team" className="relative overflow-hidden" style={{ backgroundImage: 'linear-gradient(to bottom, transparent 55%, rgb(var(--accent) / 0.07))' }}>

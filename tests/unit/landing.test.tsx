@@ -63,6 +63,19 @@ describe('landing page, footer in the brand blue', () => {
     const logo = within(foot).getByRole('img', { name: 'Taskflo' })
     expect(logo.querySelector('img')).toHaveClass('brightness-0', 'invert')
   })
+
+  it('has the arrow back to the top at the middle of the top of its blue block, hidden until the foot of the page is reached', async () => {
+    await show()
+    const foot = screen.getByRole('contentinfo')
+    const block = foot.querySelector('div.bg-\\[\\#2c64f2\\]') as HTMLElement
+    expect(block).toHaveClass('relative') // the arrow is placed against this block
+    const arrow = block.querySelector('button[aria-label="Back to top"]') as HTMLElement
+    expect(arrow).toBeTruthy()
+    expect(block.firstElementChild).toBe(arrow)
+    expect(arrow).toHaveClass('absolute', 'left-1/2', 'top-[10.91px]')
+    expect(arrow).toHaveAttribute('aria-hidden', 'true') // nothing has been scrolled in the test: it is not showing
+    expect(arrow).not.toHaveAttribute('data-shown')
+  })
 })
 
 describe('landing page, introduction', () => {
@@ -139,16 +152,19 @@ describe('landing page, introduction', () => {
     expect(fs.readFileSync(`${here}/../../src/styles/index.css`, 'utf8')).not.toMatch(/hand-left|hand-right|hands-glow/)
   })
 
-  it('puts a faint grid of dots behind the first screen, on a layer of its own, and a pixel picture in each bottom corner, all hidden from a screen reader and behind the words', async () => {
+  it('puts a faint live grid of dots (the wave, in the page’s own ink, the same as on every other page) behind the whole page, the first screen and every section under it, and a pixel picture in each bottom corner of the first screen, all hidden from a screen reader and behind the words', async () => {
     await show()
     const first = screen.getByRole('heading', { level: 1 }).closest('section')!
-    const grid = [...first.children].find((el) => el.getAttribute('style')?.includes('radial-gradient')) as HTMLElement
-    expect(grid).toBeTruthy()
+    const grids = document.querySelectorAll('canvas[data-dotwave]')
+    expect(grids).toHaveLength(1)
+    const grid = grids[0] as HTMLElement
     expect(grid).toHaveAttribute('aria-hidden', 'true')
-    expect(grid).toHaveClass('absolute', 'inset-0', '-z-10', 'pointer-events-none')
-    expect(grid.getAttribute('style')).toMatch(/background-size: 26px 26px/)
-    // The mask that fades the dots is on this layer, not on the words.
-    expect(first.getAttribute('style') ?? '').not.toMatch(/mask/)
+    expect(grid).toHaveClass('fixed', 'inset-0', '-z-10', 'pointer-events-none') // the whole window, not the first screen only
+    expect(grid).not.toHaveAttribute('data-contained')
+    expect(first.contains(grid)).toBe(false)
+    // It is the first thing in the page's own wrapper, which is isolated so that the dots sit above the page colour and below everything else.
+    expect(grid.parentElement).toHaveClass('isolate', 'bg-page')
+    expect(grid.parentElement!.contains(first)).toBe(true)
     const left = first.querySelector('svg[data-corner="left"]') as SVGElement
     const right = first.querySelector('svg[data-corner="right"]') as SVGElement
     for (const art of [left, right]) {

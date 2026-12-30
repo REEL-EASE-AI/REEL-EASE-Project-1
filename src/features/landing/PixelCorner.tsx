@@ -76,6 +76,47 @@ export function cornerCells(seed: number, reach = 1, rise = 1): Cell[] {
   return cells
 }
 
+/** How many squares the foot of a corner runs on past the picture, towards the middle of the screen (far enough for the widest screens: each side only draws up to the middle line). */
+export const TAIL = 72
+/** The strip along the foot is this many rows high at its lowest and this many at its highest. */
+export const TAIL_LOW = 2
+export const TAIL_HIGH = 5
+/** The foot has this many times fewer squares than it would have at those heights (thinned 1.1 times, and then 1.2 times more): each column is this much lower on average (a column's height is rounded up or down by chance, so that the average is exact). */
+export const TAIL_THIN = 1.1 * 1.2
+
+/**
+ * The foot of one corner, carried on along the bottom of the screen towards the middle, so that the pixels cover the whole width of the foot of the first screen and not only the two
+ * corners. It is a ragged strip, `TAIL_LOW` to `TAIL_HIGH` squares high (it rises and falls a row at a time as it goes), a few holes in it, the lighter tones at the bottom and the deeper at
+ * the ragged top, on the same grid as the corner (so it starts a few squares inside the picture, and where a square is already the corner's, the corner's stays).
+ */
+export function tailCells(seed: number, taken: ReadonlySet<string>, thin = TAIL_THIN): Cell[] {
+  const rand = seeded(seed)
+  const cells: Cell[] = []
+  let height = 3
+  for (let c = COLS - 4; c < COLS + TAIL; c++) {
+    const step = rand()
+    height = Math.min(TAIL_HIGH, Math.max(TAIL_LOW, height + (step < 0.25 ? -1 : step > 0.75 ? 1 : 0)))
+    const rows = Math.max(1, Math.floor(height / thin + rand())) // the bottom row is always there, so the foot runs on without a break
+    for (let r = 0; r < TAIL_HIGH; r++) { // every column draws for all of the rows it could have, so a thinner foot is the same picture with squares taken off the top
+      const hole = rand()
+      const pick = rand()
+      if (r >= rows) continue
+      if (taken.has(`${c}-${r}`)) continue
+      if (r > 0 && hole < 0.08) continue
+      const tone = r === 0 ? (pick < 0.3 ? 1 : 2) : r === rows - 1 ? (pick < 0.45 ? 4 : 3) : pick < 0.4 ? 2 : 3
+      cells.push({ c, r, tone })
+    }
+  }
+  return cells
+}
+
+/** Every square of one side's picture: the corner, and its foot carried on along the bottom. */
+export function pictureCells(left: boolean): Cell[] {
+  const corner = left ? cornerCells(7) : cornerCells(23)
+  const taken = new Set(corner.map(({ c, r }) => `${c}-${r}`))
+  return [...corner, ...tailCells(left ? 311 : 523, taken)]
+}
+
 /**
  * A pixel picture of squares in one bottom corner of the first screen (the right one is the left one's style turned round, from another seed so that it is not a copy), thickest
  * in the corner and thinning out toward the middle of the screen, in the blues of the app. It is only decoration, hidden from screen readers, and sits behind the words (the first screen is its own stacking context).
@@ -85,7 +126,7 @@ export function cornerCells(seed: number, reach = 1, rise = 1): Cell[] {
  */
 export function PixelCorner({ side }: { side: 'left' | 'right' }) {
   const left = side === 'left'
-  const cells = useMemo(() => (left ? cornerCells(7) : cornerCells(23)), [left])
+  const cells = useMemo(() => pictureCells(left), [left])
   const svg = useRef<SVGSVGElement>(null)
   const glow = useRef<SVGGElement>(null)
   // For every square, its own twinkle (how long it takes, and where in it the square starts) and its own nudge of colour; the same on every visit.
@@ -103,7 +144,7 @@ export function PixelCorner({ side }: { side: 'left' | 'right' }) {
     return () => query.removeEventListener?.('change', sync)
   }, [])
   useEffect(() => {
-    const host = svg.current?.parentElement
+    const host = svg.current?.closest('section') ?? svg.current?.parentElement
     if (!desktop || !host) return
     let frame = 0
     const set = (at: { x: number; y: number } | null) => {
@@ -131,8 +172,10 @@ export function PixelCorner({ side }: { side: 'left' | 'right' }) {
     return () => { host.removeEventListener('pointermove', move); host.removeEventListener('pointerleave', leave); leave() }
   }, [desktop, cells, own, left])
   return (
+    // Each side has the half of the screen next to its own edge, and nothing it draws goes past the middle line: the foot of the picture runs on along the bottom to there, outside the picture's own box.
+    <div aria-hidden="true" data-half={side} className={cn('pointer-events-none absolute inset-y-0 w-1/2 overflow-hidden', left ? 'left-0' : 'right-0')}>
     <svg ref={svg} aria-hidden="true" data-corner={side} viewBox={`0 0 ${COLS} ${ROWS}`} shapeRendering="crispEdges"
-      className={cn('pointer-events-none absolute bottom-0 -z-10 h-auto select-none', left ? 'left-0' : 'right-0', 'w-[50vw] sm:w-[min(46vw,560px)] lg:w-[min(41.8vw,509px)]')}>
+      className={cn('pointer-events-none absolute bottom-0 -z-10 h-auto select-none overflow-visible', left ? 'left-0' : 'right-0', 'w-[50vw] sm:w-[min(46vw,560px)] lg:w-[min(41.8vw,509px)]')}>
       {cells.map(({ c, r, tone }) => <rect key={`${c}-${r}`} x={left ? c : COLS - 1 - c} y={ROWS - 1 - r} width={1} height={1} className={TONES[tone]} />)}
       {desktop && (
         <g ref={glow} data-glow data-on="0">
@@ -143,5 +186,6 @@ export function PixelCorner({ side }: { side: 'left' | 'right' }) {
         </g>
       )}
     </svg>
+    </div>
   )
 }

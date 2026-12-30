@@ -215,7 +215,7 @@ describe('the app’s header on a phone', () => {
     const tabs = screen.getAllByRole('navigation', { name: 'Main' }).at(-1)!
     const links = tabs.querySelectorAll('a')
     expect(links).toHaveLength(4)
-    for (const a of Array.from(links)) expect(a).toHaveClass('short:h-10') // lower still on its side
+    for (const a of Array.from(links)) expect(a).toHaveClass('short:h-8') // lower still on its side: 32px of icon row and 4px of padding each side make the 40px the bar was
     expect(document.querySelector('main')).toHaveClass('short:pb-20')
   })
 })
@@ -301,21 +301,39 @@ describe('the tab bar on a phone while a page is scrolled', () => {
     expect(pane.className).not.toMatch(/dark:rounded/) // and its curves do not change with the theme
     expect([...pane.querySelectorAll('a')].map((a) => a.getAttribute('aria-label'))).toEqual(['Home', 'Tasks', 'Schedule', 'Progress']) // the names are for screen readers only
     expect([...pane.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['', '', '', '']) // no words under the icons
-    for (const a of pane.querySelectorAll('a')) expect(a).toHaveClass('h-[46.7px]') // 1.2 times lower than the 56px it was
+    for (const a of pane.querySelectorAll('a')) expect(a).toHaveClass('h-[36.7px]') // 36.7px of icon row and 5px of padding above and below it make the 46.7px the bar was (1.2 times lower than the 56px before that)
+    expect(pane).toHaveClass('p-[var(--gap)]', '[--gap:5px]') // the same gap all the way round, which the sliding container keeps to
   })
 
-  it('puts each icon in a round container, white in the dark theme and the brand blue in the light one, both 70% see-through', async () => {
+  it('has one round container, behind the icon of the page you are on, white in the dark theme and the brand blue in the light one, both 90% see-through', async () => {
     await openAt('/app')
     await waitFor(() => expect(screen.getByText('the dashboard')).toBeInTheDocument())
-    const links = [...(tabs().firstElementChild as HTMLElement).querySelectorAll('a')]
-    expect(links).toHaveLength(4)
-    for (const a of links) {
-      const box = a.firstElementChild as HTMLElement
-      expect(box).toHaveClass('rounded-full', 'h-9', 'w-9')
-      expect(box).toHaveClass('bg-[rgb(var(--accent)/0.3)]') // the brand blue at 30%: 70% see-through
-      expect(box).toHaveClass('dark:bg-[rgb(255_255_255/0.3)]') // white at 30%: 70% see-through
-      expect(box.querySelector('svg')).not.toBeNull()
-    }
+    const pane = tabs().firstElementChild as HTMLElement
+    const things = pane.querySelectorAll('[data-tab-thumb]')
+    expect(things).toHaveLength(1) // one for the whole bar, not one for each icon
+    const thumb = things[0] as HTMLElement
+    expect(thumb).toHaveAttribute('data-tab-thumb', '0') // on Home
+    expect(thumb).toHaveClass('rounded-full', 'bg-[rgb(var(--accent)/0.1)]') // the brand blue at 10%: 90% see-through
+    expect(thumb).toHaveClass('dark:bg-[rgb(255_255_255/0.1)]') // white at 10%: 90% see-through
+    expect(thumb).toHaveClass('z-0') // behind the icons
+    for (const a of pane.querySelectorAll('a')) expect(a).toHaveClass('relative', 'z-10') // which are above it
+    expect(pane.firstElementChild).toBe(thumb)
+  })
+
+  it('slides the container to the icon that is chosen, and keeps it where it was on a page the bar does not have', async () => {
+    const user = userEvent.setup()
+    await openAt('/app')
+    await waitFor(() => expect(screen.getByText('the dashboard')).toBeInTheDocument())
+    const pane = tabs().firstElementChild as HTMLElement
+    const thumb = () => pane.querySelector('[data-tab-thumb]') as HTMLElement
+    expect(thumb()).toHaveAttribute('data-tab-thumb', '0')
+    await user.click(within(pane).getByRole('link', { name: 'Tasks' }))
+    await waitFor(() => expect(thumb()).toHaveAttribute('data-tab-thumb', '1'))
+    expect(thumb()).toHaveAttribute('data-way', 'right')
+    expect(thumb()).toHaveAttribute('data-shown')
+    await user.click(within(pane).getByRole('link', { name: 'Home' }))
+    await waitFor(() => expect(thumb()).toHaveAttribute('data-tab-thumb', '0'))
+    expect(thumb()).toHaveAttribute('data-way', 'left')
   })
 
   it('has white icons in the dark theme, except the page you are on, which keeps the accent colour', async () => {

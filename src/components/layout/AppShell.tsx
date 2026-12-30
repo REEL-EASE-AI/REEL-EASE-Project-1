@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { NavLink, Outlet, useLocation, useMatch } from 'react-router-dom'
+import { NavLink, Outlet, matchPath, useLocation, useMatch } from 'react-router-dom'
 import { useStore } from '../../app/DataProvider'
 import { useVisitRecorder } from '../../features/productivity/useVisits'
 import { normalisePreferences } from '../../lib/preferences'
@@ -7,6 +7,7 @@ import night from '../../assets/night.jpg'
 import { Logo } from '../ui/Logo'
 import { DashboardIcon, ProgressIcon, ScheduleIcon, SettingsIcon, TasksIcon } from '../ui/NavIcons'
 import { LiquidGlass } from '../ui/LiquidGlass'
+import { TabThumb } from '../ui/TabThumb'
 import { AccountMenu } from './AccountMenu'
 import { PageUnavailable } from '../../features/notfound/NotFoundPage'
 import { AppHeader, MobileBell, TopBar } from './TopBar'
@@ -43,6 +44,7 @@ function Body() {
   // Every page opens at its top. The area that scrolls is the same element from one page to the next, so without this a page
   // would open at wherever the last one was scrolled to (ORA settings, opened from the bottom of Settings, started halfway down).
   const { pathname } = useLocation()
+  const tab = NAV.findIndex((n) => matchPath({ path: n.to, end: n.end ?? false }, pathname)) // the page of the phone's tab bar that is open (none on Settings)
   const main = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
     if (main.current) main.current.scrollTop = 0
@@ -123,19 +125,16 @@ function Body() {
         </div>
       </div>
 
-      {/* Mobile tab bar: the same glass as the sidebar, as a pill floating above the page (the page behind it shows through and bends at its edges like water), with each icon in a round container: white in the dark theme and the brand blue in the light one, both 70% see-through. The space round it takes no touches. */}
+      {/* Mobile tab bar: the same glass as the sidebar, as a pill floating above the page (the page behind it shows through and bends at its edges like water). One round container, white in the dark theme and the brand blue in the light one (90% see-through), sits behind the icon of the page you are on and slides to the next one, stretching like liquid on the way. The space round it takes no touches. */}
       <nav aria-label="Main" data-away={scrolling || undefined} className={cn('pointer-events-none fixed inset-x-0 bottom-0 z-30 px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] transition-transform duration-200 ease-calm motion-reduce:transition-none lg:hidden', scrolling && 'translate-y-full')}>
-        <LiquidGlass className="pointer-events-auto mx-auto grid w-[calc(100%/1.584)] grid-cols-4 rounded-full px-1">
+        <LiquidGlass className="pointer-events-auto mx-auto grid w-[calc(100%/1.584)] grid-cols-4 rounded-full p-[var(--gap)] [--gap:5px] short:[--gap:4px]">
+          <TabThumb index={tab} count={NAV.length} />
           {NAV.map((n) => (
             <NavLink key={n.to} to={n.to} end={n.end}
               aria-label={n.short}
-              className={({ isActive }) => cn('flex h-[46.7px] items-center justify-center transition-colors duration-150 ease-calm short:h-10', isActive ? 'text-accent' : 'text-ink2')}>
-              {/* Icons only, 1.2 times lower than the bar was with its names under them, each in a round container (70% see-through: 30% of the colour). In the dark theme the icons are white (the page you are on keeps the accent colour). */}
-              {({ isActive }) => (
-                <span className="grid h-9 w-9 place-items-center rounded-full bg-[rgb(var(--accent)/0.3)] dark:bg-[rgb(255_255_255/0.3)] short:h-8 short:w-8">
-                  <n.icon size={20} strokeWidth={1.75} aria-hidden="true" className={cn(!isActive && 'dark:text-white')} />
-                </span>
-              )}
+              className={({ isActive }) => cn('relative z-10 flex h-[36.7px] items-center justify-center transition-colors duration-150 ease-calm short:h-8', isActive ? 'text-accent' : 'text-ink2')}>
+              {/* Icons only, 1.2 times lower than the bar was with its names under them. In the dark theme the icons are white (the page you are on keeps the accent colour). */}
+              {({ isActive }) => <n.icon size={20} strokeWidth={1.75} aria-hidden="true" className={cn(!isActive && 'dark:text-white')} />}
             </NavLink>
           ))}
         </LiquidGlass>

@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { DotWave } from '../../components/ui/DotWave'
 import { Link } from 'react-router-dom'
 import { ArrowRight } from '../../components/ui/DotArrows'
 import { BookOpen, ShieldCheck, Sparkles, Undo2 } from '../../components/ui/PixelIcons'
@@ -26,7 +27,8 @@ export function AboutPage() {
   useTitle('About us')
   useEffect(() => installScrollReveal(), []) // blocks ease in as they scroll into view, as on the home page
   return (
-    <div className="min-h-app bg-page text-ink">
+    <div className="isolate min-h-app bg-page text-ink">
+      <DotWave />
       <SiteHeader />
       <main>
         <section aria-label="What Taskflo is about" className="mx-auto max-w-[1200px] px-5 pb-24 pt-10 sm:px-8 sm:pt-14 lg:pt-[4.5rem]">

@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { DotWave } from '../../components/ui/DotWave'
 import { Logo } from '../../components/ui/Logo'
 import hero from '../../assets/auth-hero.png'
 
 export function AuthLayout({ title, sub, children, footer }: { title: string; sub: string; children: ReactNode; footer: ReactNode }) {
   return (
-    <div className="grid min-h-app lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+    <div className="isolate grid min-h-app lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <DotWave />
       {/* Beside the picture the form side is exactly the height of the window and draws no scroll bar: on a short window its spacing
           tightens until the whole form fits. Only a window too short even for that lets it scroll, and then with no bar drawn.
           On a phone there is one column and the page scrolls. */}

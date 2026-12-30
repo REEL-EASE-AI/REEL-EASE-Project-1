@@ -1,6 +1,6 @@
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { COLS, GLOW_QUERY, GLOW_RADIUS, PixelCorner, ROWS, cornerCells, glitterAt, glowCentre, seeded } from '../../src/features/landing/PixelCorner'
+import { COLS, GLOW_QUERY, GLOW_RADIUS, PixelCorner, ROWS, TAIL, TAIL_HIGH, TAIL_LOW, TAIL_THIN, cornerCells, glitterAt, glowCentre, pictureCells, seeded, tailCells } from '../../src/features/landing/PixelCorner'
 
 const original = window.matchMedia
 function stubScreen(desktop: boolean) {
@@ -53,12 +53,12 @@ describe('the pixel pictures in the corners of the home page', () => {
     const left = l.querySelector('svg')!
     expect(left).toHaveAttribute('aria-hidden', 'true')
     expect(left).toHaveAttribute('viewBox', `0 0 ${COLS} ${ROWS}`)
-    expect(left.querySelectorAll('rect').length).toBe(cornerCells(7).length)
+    expect(left.querySelectorAll('rect').length).toBe(pictureCells(true).length)
     expect(left.querySelector('circle')).toBeNull()
     const { container: r } = render(<PixelCorner side="right" />)
     const right = r.querySelector('svg')!
     expect(right).toHaveAttribute('aria-hidden', 'true')
-    expect(right.querySelectorAll('rect').length).toBe(cornerCells(23).length)
+    expect(right.querySelectorAll('rect').length).toBe(pictureCells(false).length)
     expect(right.querySelector('circle')).toBeNull()
     // On a desktop (from 1024px) both pictures are 1.1 times smaller than on a tablet (46vw, at most 560px): 41.8vw, at most 509px. Under that they are as they were.
     for (const svg of [left, right]) {
@@ -69,7 +69,62 @@ describe('the pixel pictures in the corners of the home page', () => {
     // A square against the left edge in the bottom row is in the corner; on the right the picture is turned round, so it starts at the right edge.
     expect(left.querySelector('rect[x="0"][y="' + (ROWS - 1) + '"]')).toBeTruthy()
     expect(right.querySelector(`rect[x="${COLS - 1}"][y="${ROWS - 1}"]`)).toBeTruthy()
-    expect(right.querySelector('rect[x="0"][y="' + (ROWS - 1) + '"]')).toBeNull() // the far edge of the right picture is not the screen's edge
+    // The foot runs on past the far edge of the picture's own box (to the left of it on the right side, to the right of it on the left side), clipped at the middle of the screen.
+    expect([...left.querySelectorAll('rect')].some((x) => Number(x.getAttribute('x')) >= COLS)).toBe(true)
+    expect([...right.querySelectorAll('rect')].some((x) => Number(x.getAttribute('x')) < 0)).toBe(true)
+  })
+
+  it('carries the foot of each corner on along the bottom toward the middle, 2 to 5 squares high, on the same grid, never on a square the corner already has', () => {
+    const corner = cornerCells(7)
+    const taken = new Set(corner.map(({ c, r }) => `${c}-${r}`))
+    const tail = tailCells(311, taken)
+    expect(tailCells(311, taken)).toEqual(tail) // the same every visit
+    expect(tailCells(523, taken)).not.toEqual(tail)
+    const seen = new Set<string>()
+    for (const { c, r, tone } of tail) {
+      expect(c).toBeGreaterThanOrEqual(COLS - 4); expect(c).toBeLessThan(COLS + TAIL)
+      expect(r).toBeGreaterThanOrEqual(0); expect(r).toBeLessThan(TAIL_HIGH)
+      expect([0, 1, 2, 3, 4]).toContain(tone)
+      expect(taken.has(`${c}-${r}`)).toBe(false)
+      seen.add(`${c}-${r}`)
+    }
+    expect(seen.size).toBe(tail.length)
+    const all = pictureCells(true)
+    expect(new Set(all.map(({ c, r }) => `${c}-${r}`)).size).toBe(all.length) // corner and foot together: each square once
+    // Every column of the foot has its bottom row, and a column is at least TAIL_LOW high where nothing is left out: the bottom runs on without a break to the far end.
+    for (let c = COLS; c < COLS + TAIL; c++) expect(all.some((x) => x.c === c && x.r === 0)).toBe(true)
+    const high = (c: number) => Math.max(...all.filter((x) => x.c === c).map((x) => x.r)) + 1
+    for (let c = COLS + 2; c < COLS + TAIL; c++) { expect(high(c)).toBeGreaterThanOrEqual(TAIL_LOW - 1); expect(high(c)).toBeLessThanOrEqual(TAIL_HIGH) }
+    // The lightest tones are at the bottom, the deeper at the ragged top.
+    const mean = (rows: number[]) => { const t = tail.filter((x) => rows.includes(x.r)); return t.reduce((n, x) => n + x.tone, 0) / t.length }
+    expect(mean([0])).toBeLessThan(mean([2, 3, 4]))
+  })
+
+  it('has 1.32 times (1.1, and then 1.2 more) fewer squares in the foot than it would have at the full heights, taken off the top, with the bottom row kept', () => {
+    expect(TAIL_THIN).toBeCloseTo(1.1 * 1.2, 9)
+    for (const [seed, corner] of [[311, 7], [523, 23]] as const) {
+      const taken = new Set(cornerCells(corner).map(({ c, r }) => `${c}-${r}`))
+      const full = tailCells(seed, taken, 1)
+      const thin = tailCells(seed, taken)
+      expect(full.length / thin.length).toBeGreaterThan(TAIL_THIN - 0.06)
+      expect(full.length / thin.length).toBeLessThan(TAIL_THIN + 0.06)
+      const key = ({ c, r }: { c: number; r: number }) => `${c}-${r}`
+      const fullKeys = new Set(full.map(key))
+      for (const cell of thin) expect(fullKeys.has(key(cell))).toBe(true) // the same picture, with squares taken off the top
+      for (let c = COLS; c < COLS + TAIL; c++) expect(thin.some((x) => x.c === c && x.r === 0)).toBe(true)
+    }
+  })
+
+  it('keeps each half to its own side: a clipping box over the half of the screen next to its edge, so nothing passes the middle line', () => {
+    for (const side of ['left', 'right'] as const) {
+      const { container } = render(<PixelCorner side={side} />)
+      const half = container.querySelector(`[data-half="${side}"]`)!
+      expect(half).toHaveAttribute('aria-hidden', 'true')
+      expect(half).toHaveClass('pointer-events-none', 'absolute', 'inset-y-0', 'w-1/2', 'overflow-hidden', side === 'left' ? 'left-0' : 'right-0')
+      const svg = half.querySelector('svg')!
+      expect(svg).toHaveClass('overflow-visible', 'absolute', 'bottom-0', '-z-10')
+      cleanup()
+    }
   })
 
   it('uses the app blue (#598bfc) among its tones, with a light and a dark theme form for the pale ones', () => {
@@ -96,7 +151,7 @@ describe('the glitter that follows the pointer over the corner pictures', () => 
     svg.getBoundingClientRect = () => ({ ...BOX, right: 620, bottom: 560, x: 100, y: 200, toJSON: () => ({}) })
     return { host: container.querySelector('section')!, svg, glow: svg.querySelector('g[data-glow]') as SVGGElement }
   }
-  const cells = cornerCells(7)
+  const cells = pictureCells(true)
   const centre = (c: number, r: number) => ({ x: c + 0.5, y: ROWS - 1 - r + 0.5 }) // the left picture: a square's middle, in squares
   const at = (p: { x: number; y: number }) => [BOX.left + (p.x / COLS) * BOX.width, BOX.top + (p.y / ROWS) * BOX.height] as const
   const lit = (glow: SVGGElement) => [...glow.children].map((r, i) => [i, Number((r as SVGElement).style.fillOpacity)] as const).filter(([, o]) => o > 0)
