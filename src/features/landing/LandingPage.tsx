@@ -51,7 +51,7 @@ export function LandingPage() {
               <span className="block"><Quote side="open" />Write<PixelSlash />Say it.</span>{' '}
               <span className="block text-accent">Let ORA sort the day.<Quote side="close" /></span>
             </h1>
-            <p {...reveal(1)} className="mt-6 max-w-[28rem] text-justify text-[16px] leading-6 text-ink2 [text-align-last:center] lg:max-w-[25.67rem] lg:text-[14.67px] lg:leading-[22px]">
+            <p {...reveal(1)} className="mt-6 max-w-[25.67rem] text-justify text-[14.67px] leading-[22px] text-ink2 [text-align-last:center]">
               Taskflo is a notebook for your lists, tasks and schedule. Tell Taskflo AI (ORA) what to do and it adds the tasks and time blocks.
             </p>
             <div {...reveal(2)} className="mt-8 flex flex-wrap justify-center gap-3">

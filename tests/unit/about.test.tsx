@@ -52,7 +52,7 @@ describe('About us', () => {
 
   it('is a page of its own under the same top bar and footer, with its own title, and the link to it says where you are', async () => {
     await show()
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('What Taskflo is about your day, in one place and in your hands')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('What Taskflo is about your day, in one place')
     expect(document.title).toBe('About us · Taskflo')
     const nav = within(screen.getByRole('navigation', { name: 'Main' }))
     expect(nav.getByRole('link', { name: 'About us' })).toHaveAttribute('aria-current', 'page')

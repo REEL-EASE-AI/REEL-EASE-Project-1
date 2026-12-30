@@ -30,7 +30,7 @@ export function AboutPage() {
       <SiteHeader />
       <main>
         <section aria-label="What Taskflo is about" className="mx-auto max-w-[1200px] px-5 pb-24 pt-10 sm:px-8 sm:pt-14 lg:pt-[4.5rem]">
-          <div {...reveal(0)}><Heading level={1} first="What Taskflo is about" second="your day, in one place and in your hands" /></div>
+          <div {...reveal(0)}><Heading level={1} first="What Taskflo is about" second="your day, in one place" /></div>
           <p {...reveal(1)} className="mt-8 text-justify text-[16px] leading-7 text-ink2">
             Taskflo is a notebook for your <strong className="font-medium text-ink">lists, tasks and schedule</strong>, <strong className="font-medium text-ink">saved online</strong>.
             Tell Taskflo AI (ORA) what you need to do, and it adds the tasks and time blocks.

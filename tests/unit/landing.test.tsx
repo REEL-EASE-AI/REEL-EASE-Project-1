@@ -178,13 +178,11 @@ describe('landing page, introduction', () => {
     expect(config).toMatch(/xs: '340px'/)
   })
 
-  it('is 16px, 1.2 times smaller from the large width and then 1.1 times bigger again, and is short enough for three lines in its 28rem column (under 180 characters, from 247)', async () => {
+  it('is the same size on a phone as on the web: 14.67px (16px over 1.2 times 1.1) in a 25.67rem column, and short enough for a few lines (130 characters or fewer)', async () => {
     await show()
     const intro = screen.getByText(/Taskflo is a notebook for your lists, tasks and schedule\. Tell/)
-    expect(intro).toHaveClass('text-[16px]', 'leading-6') // 16px on a phone and a tablet
-    expect(intro).toHaveClass('lg:text-[14.67px]', 'lg:leading-[22px]') // from the large width 16 over 1.2 times 1.1, the line height with it (24px over 1.2 times 1.1 is 22px)
-    expect(intro).toHaveClass('lg:max-w-[25.67rem]') // and the column with it (28rem over 1.2 times 1.1), so the lines break where they did
-    expect(intro.className).not.toMatch(/lg:text-\[17\.6px\]/) // the further 1.2 times was undone
+    expect(intro).toHaveClass('text-[14.67px]', 'leading-[22px]', 'max-w-[25.67rem]') // one size at every width: the line height with it (24px over 1.2 times 1.1 is 22px)
+    expect(intro.className).not.toMatch(/(^|\s)(sm:|md:|lg:|xl:|xs:)?text-\[16px\]|leading-6|lg:text-|lg:leading|lg:max-w/) // no bigger size on a phone or a tablet, and nothing left to change at the large width
     expect(28 / 1.2 * 1.1).toBeCloseTo(25.67, 2)
     expect(16 / 1.2 * 1.1).toBeCloseTo(14.67, 2)
     expect(24 / 1.2 * 1.1).toBe(22)
