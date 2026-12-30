@@ -2,6 +2,7 @@ import { KeyRound, ListChecks, MessageSquare, Mail, Mic, Sparkles, X } from '../
 import type { LucideIcon } from 'lucide-react'
 import { ChevronDown, ChevronLeft, ChevronRight } from '../../components/ui/DotArrows'
 import { useEffect, useRef, useState, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../app/AuthProvider'
 import { cn } from '../../lib/cn'
@@ -19,6 +20,8 @@ const ROW = 'flex w-full items-center gap-4 px-5 py-5 text-left transition-color
 /**
  * The Help & Support panel, down the right side under the top bar. Four topics of problems people run into, each with the
  * fix, and a way to ask ORA. It is not a dialog that traps the page: Escape, the X, a click elsewhere or the help button close it.
+ * It is drawn on the page itself (a portal), not where its button is: that button is in the top bar's glass, and anything fixed to the screen
+ * inside glass is fixed to the bar instead (a backdrop filter makes the bar its frame), which left the panel 0 high and the button doing nothing.
  */
 export function HelpPanel({ onClose, opener }: { onClose: (restoreFocus: boolean) => void; opener: RefObject<HTMLElement | null> }) {
   const { mode } = useAuth()
@@ -46,7 +49,7 @@ export function HelpPanel({ onClose, opener }: { onClose: (restoreFocus: boolean
 
   const issues = topic?.issues.filter((i) => !i.only || (i.only === 'demo') === (mode === 'demo')) ?? []
 
-  return (
+  return createPortal(
     <aside ref={panel} role="dialog" aria-label="Help & Support" className="fixed bottom-0 right-0 top-14 z-40 flex w-full max-w-[400px] flex-col border-l border-line bg-card shadow-float">
       <div className="rail-scroll flex min-h-0 flex-1 flex-col overflow-y-auto">
       <div className="flex items-center justify-between gap-3 px-5 py-4">
@@ -88,8 +91,7 @@ export function HelpPanel({ onClose, opener }: { onClose: (restoreFocus: boolean
           </ul>
 
           <div className="border-t border-line p-5">
-            <h3 className="text-[15px] font-medium">Still stuck?</h3>
-            <div className="mt-3 flex flex-col items-start gap-2">
+            <div className="flex flex-col items-start gap-2">
               {/* Always there. Until a support address is set it is greyed out and says so, so it is never a button that does nothing. */}
               {support ? (
                 <a {...supportLink(support)} className={cn(BUTTON, BAR)}><Mail size={14} strokeWidth={1.5} className="mr-1.5" aria-hidden="true" />Email support</a>
@@ -132,6 +134,7 @@ export function HelpPanel({ onClose, opener }: { onClose: (restoreFocus: boolean
         </>
       )}
       </div>
-    </aside>
+    </aside>,
+    document.body,
   )
 }

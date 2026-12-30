@@ -267,3 +267,28 @@ describe('the top bar on a phone or tablet', () => {
     expect(screen.queryByRole('button', { name: /^Notifications/ })).not.toBeInTheDocument()
   })
 })
+
+describe('what the buttons in the glass top bar open', () => {
+  /** Fixed to the screen from inside glass is fixed to the glass instead (its backdrop filter becomes the frame), so the panel is left with the bar's height. */
+  const fixedInsideGlass = (el: Element) => {
+    let fixed = false
+    for (let p: Element | null = el; p; p = p.parentElement) {
+      if (p.classList.contains('glass')) return fixed
+      if (p.classList.contains('fixed')) fixed = true
+    }
+    return false
+  }
+
+  it('is never fixed to the screen from inside the glass: Feedback, Help, the bell and the account each show up, and none of them is left with no height', async () => {
+    const user = userEvent.setup()
+    await show()
+    const bar = document.querySelector('header')!
+    for (const name of ['Feedback', 'Help', /^Notifications/, 'Your account'] as const) {
+      await user.click(within(bar).getByRole('button', { name }))
+      const opened = [...document.querySelectorAll('[role="dialog"], [role="menu"]')]
+      expect(opened.length, String(name)).toBeGreaterThan(0)
+      for (const el of opened) expect(fixedInsideGlass(el), `${String(name)}: ${el.getAttribute('aria-label')}`).toBe(false)
+      await user.keyboard('{Escape}')
+    }
+  })
+})

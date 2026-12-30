@@ -25,7 +25,7 @@ export function BlogPage() {
       <SiteHeader />
       <main>
         <section className="mx-auto max-w-[1200px] px-5 pb-12 pt-10 sm:px-8 sm:pt-14 lg:pt-[4.5rem]">
-          <h1 {...reveal(0)} className="text-[36px] font-medium leading-[1.1] tracking-[-0.02em] sm:text-[43.2px] lg:text-[48.6px]">
+          <h1 {...reveal(0)} className="font-brand text-[36px] font-normal leading-[1.1] tracking-normal sm:text-[43.2px] lg:text-[48.6px]">
             <span className="block">The Taskflo blog.</span>{' '}
             <span className="block text-accent">Ways to sort the day.</span>
           </h1>
@@ -36,7 +36,7 @@ export function BlogPage() {
             <article {...reveal(0)} className="relative grid gap-8 overflow-hidden rounded-2xl border border-ink/[0.12] bg-card p-6 transition-colors hover:bg-raised lg:grid-cols-2 lg:items-center lg:p-10">
               <div>
                 <p className="meta">{first.category}</p>
-                <h2 className="mt-4 text-[28px] font-medium leading-[1.15] tracking-[-0.01em] sm:text-[32px]">
+                <h2 className="font-brand mt-4 text-[22px] font-normal leading-[1.2] tracking-normal sm:text-[26px]">
                   <Link to={`/blog/${first.slug}`} className={STRETCH}>{first.title}</Link>
                 </h2>
                 <p className="mt-4 max-w-[28rem] text-[15px] leading-6 text-ink2">{first.excerpt}</p>
@@ -50,7 +50,7 @@ export function BlogPage() {
             {rest.map((post, i) => (
               <li key={post.slug} {...reveal(i % 3)} className="relative flex min-h-[260px] flex-col overflow-hidden rounded-2xl border border-ink/[0.12] bg-card p-6 transition-colors hover:bg-raised">
                 <p className="meta flex items-center gap-2"><post.Icon size={14} strokeWidth={1.5} className="text-ink2" aria-hidden="true" />{post.category}</p>
-                <h2 className="mt-4 text-[20px] font-medium leading-[1.25]">
+                <h2 className="font-brand mt-4 text-[16px] font-normal leading-[1.3] tracking-normal">
                   <Link to={`/blog/${post.slug}`} className={STRETCH}>{post.title}</Link>
                 </h2>
                 <p className="mt-3 text-[14px] leading-[22px] text-ink2">{post.excerpt}</p>

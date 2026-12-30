@@ -68,8 +68,8 @@ describe('LiquidGlass', () => {
     const { LiquidGlass } = await load(CHROME)
     const normal = render(<LiquidGlass className="a"><button>Home</button></LiquidGlass>)
     const normalPane = normal.container.firstElementChild as HTMLElement
-    expect(normalPane.querySelector('feDisplacementMap')!.getAttribute('scale')).toBe('28')
-    expect(normalPane.style.backdropFilter).toContain('blur(3px) saturate(1.7)')
+    expect(normalPane.querySelector('feDisplacementMap')!.getAttribute('scale')).toBe('56') // water-like: the picture moves up to 28px at the rim
+    expect(normalPane.style.backdropFilter).toContain('blur(1px) saturate(1.7)') // clear, not frosted
     normal.unmount()
     const soft = render(<LiquidGlass className="a" gentle><button>Home</button></LiquidGlass>)
     const softPane = soft.container.firstElementChild as HTMLElement
@@ -148,11 +148,24 @@ describe('the map the glass bends by', () => {
     expect(lensMap(200, 60, 30)).toBe('data:image/png;base64,MAP')
     const [leftR, leftG] = at(pic, 0, 30)
     expect(leftR).toBeGreaterThan(240) // the left rim: the picture comes from the right (red up)
-    expect(Math.abs(leftG - 128)).toBeLessThan(5) // and not from up or down
+    expect(Math.abs(leftG - 128)).toBeLessThan(12) // and not from up or down (but for the little the ripple carries it along the edge)
     expect(at(pic, 199, 30)[0]).toBeLessThan(15) // the right rim: from the left (red down)
     expect(at(pic, 100, 0)[1]).toBeGreaterThan(240) // the top: from below (green up)
     expect(at(pic, 100, 59)[1]).toBeLessThan(15) // the bottom: from above (green down)
     expect(at(pic, 100, 30)).toEqual([128, 128]) // the middle: not moved
+  })
+
+  it('ripples along the rim like water: some places along the edge are bent more than others, and the picture is carried a little up and down the edge', async () => {
+    const pic = stubCanvas()
+    const { lensMap } = await load(CHROME)
+    lensMap(60, 400, 0) // a tall pane with a straight left edge
+    const rim = Array.from({ length: 360 }, (_, i) => at(pic, 0, 20 + i))
+    const reds = rim.map(([r]) => r)
+    expect(Math.max(...reds) - Math.min(...reds)).toBeGreaterThan(25) // it swells and eases
+    expect(Math.min(...reds)).toBeGreaterThan(128 + 127 * 0.4) // and is never flat: still bent at its lowest
+    const greens = rim.map(([, g]) => g)
+    expect(Math.max(...greens)).toBeGreaterThan(138)
+    expect(Math.min(...greens)).toBeLessThan(118)
   })
 
   it('weakens the bend gently from the rim inwards, and stops at the bezel', async () => {

@@ -52,7 +52,7 @@ export function SiteNav() {
   }, [open])
 
   return (
-    <nav ref={root} aria-label="Main" className="ml-6 hidden items-center gap-1 md:flex"
+    <nav ref={root} aria-label="Main" className="ml-6 hidden items-center gap-1 md:flex lg:absolute lg:left-1/2 lg:ml-0 lg:-translate-x-1/2"
       onPointerEnter={stayOpen}
       onPointerLeave={(e) => { if (hovering(e) && !pinned) leaving.current = window.setTimeout(close, LEAVE_MS) }}>
       {MENUS.map((m) => (

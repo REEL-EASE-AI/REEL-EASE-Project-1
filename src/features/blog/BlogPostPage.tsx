@@ -7,7 +7,7 @@ import { useTitle } from './useTitle'
 
 function BlockView({ block }: { block: Block }) {
   if (typeof block === 'string') return <p>{block}</p>
-  if ('h' in block) return <h2 className="!mt-10 text-[20px] font-semibold leading-7 text-ink">{block.h}</h2>
+  if ('h' in block) return <h2 className="font-brand !mt-10 text-[18px] font-normal leading-7 tracking-normal text-ink">{block.h}</h2>
   return <ul className="list-disc space-y-2 pl-5">{block.list.map((item) => <li key={item}>{item}</li>)}</ul>
 }
 
@@ -28,7 +28,7 @@ export function BlogPostPage() {
             {post.category}<span aria-hidden="true">·</span>
             <time dateTime={post.date}>{formatDay(post.date)}</time><span aria-hidden="true">·</span>{post.minutes} min read
           </p>
-          <h1 className="mt-4 text-[34px] font-medium leading-[1.15] tracking-[-0.02em] sm:text-[44px]">{post.title}</h1>
+          <h1 className="font-brand mt-4 text-[26px] font-normal leading-[1.2] tracking-normal sm:text-[34px]">{post.title}</h1>
           <div className="mt-10 space-y-5 text-[16px] leading-7 text-ink2">
             {post.body.map((b, i) => (
               <Fragment key={i}>

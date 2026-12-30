@@ -24,7 +24,7 @@ export function daysInLastMonths(months: number, now = new Date()): number {
 /** What a day counts: the tasks added, completed and deleted on it. */
 export type Count = 'added' | 'completed' | 'deleted'
 
-/** What a grid shades: one of those counts, or how much the whole day was used (`gradeOf`). */
+/** What a grid shades: one of those counts, or how brightly the day is lit by the tasks completed on it (`gradeOf`). */
 export type Measure = Count | 'activity'
 
 /** One day: the tasks added, completed and deleted on it, and the times Taskflo was opened on it, kept as a check-in (the days `buildDays` makes have none). */
@@ -85,20 +85,22 @@ export function buildActivityDays(length: number, tasks: ReadonlyArray<{ created
   return buildDays(length, tasks, log, now).map((d) => ({ ...d, visits: visits[d.key] ?? 0 }))
 }
 
+/** The tasks completed in a day that make it the brightest blue on the activity map, and any more are the same. */
+export const BRIGHTEST_AT = 10
+
 /**
- * How much a day was used, from 0 to 4. 0: Taskflo was not opened. 1: it was only opened, however many times. Then one more for each of adding,
- * completing and deleting tasks that was done on it, however many tasks: so opened, then added, then completed, and the darkest is all of it.
- * Touching a task is opening Taskflo, so a day with tasks and no visit kept (before visits were kept, or on another device) is not empty.
+ * How brightly a day is lit, from 0 to 4, by the tasks completed on it. 0: none, plain. Then four steps up to `BRIGHTEST_AT`:
+ * 1 to 3 tasks is the first blue, 4 to 6 the second, 7 to 9 the third, and 10 or more the brightest. Opening, adding and deleting tasks do not count.
  */
 export function gradeOf(d: Day): 0 | 1 | 2 | 3 | 4 {
-  const steps = (d.added > 0 ? 1 : 0) + (d.completed > 0 ? 1 : 0) + (d.deleted > 0 ? 1 : 0)
-  if (d.visits <= 0 && steps === 0) return 0
-  return (1 + steps) as 1 | 2 | 3 | 4
+  if (d.completed <= 0) return 0
+  const done = Math.min(d.completed, BRIGHTEST_AT)
+  return Math.min(4, 1 + Math.floor((done * 3) / BRIGHTEST_AT)) as 1 | 2 | 3 | 4
 }
 
-/** What a day's tooltip says, and its name for a screen reader: "Opened, 2 added, 1 completed", or "No activity". */
+/** What a day's tooltip says, and its name for a screen reader: "Opened, 2 added, 1 completed", or "No activity". Touching a task is opening Taskflo, so a day with tasks and no visit kept is not empty. */
 export function noteOf(d: Day): string {
-  if (gradeOf(d) === 0) return 'No activity'
+  if (d.visits <= 0 && d.added <= 0 && d.completed <= 0 && d.deleted <= 0) return 'No activity'
   return ['Opened', d.added > 0 && `${d.added} added`, d.completed > 0 && `${d.completed} completed`, d.deleted > 0 && `${d.deleted} deleted`].filter((x): x is string => !!x).join(', ')
 }
 

@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthProvider } from '../../src/app/AuthProvider'
 import { DataProvider } from '../../src/app/DataProvider'
-import { buildActivityDays, buildGrid, daysInLastMonths, gradeOf, noteOf, type Day } from '../../src/features/productivity/series'
+import { BRIGHTEST_AT, buildActivityDays, buildGrid, daysInLastMonths, gradeOf, noteOf, type Day } from '../../src/features/productivity/series'
 import { CHECKED_IN } from '../../src/features/productivity/useVisits'
 import { SettingsPage } from '../../src/features/settings/SettingsPage'
 import { dayKey, recordDeletions } from '../../src/features/tasks/taskLog'
@@ -35,16 +35,15 @@ const visit = async (data: ReturnType<typeof backend.data>, day: string, times: 
 describe('what the activity map counts', () => {
   const day = (visits: number, added = 0, completed = 0, deleted = 0): Day => ({ date: new Date('2026-12-29T12:00:00Z'), key: '2026-12-29', added, completed, deleted, visits })
 
-  it('grades a day: not opened is empty, only opened is the first shade, and adding, completing and deleting tasks each make it one darker', () => {
+  it('grades a day by the tasks completed on it: none is plain, and from ten a day is the brightest', () => {
+    expect(BRIGHTEST_AT).toBe(10)
     expect(gradeOf(day(0))).toBe(0)
-    expect(gradeOf(day(1))).toBe(1)
-    expect(gradeOf(day(9))).toBe(1) // opened nine times and did nothing: still the first
-    expect(gradeOf(day(1, 4))).toBe(2) // added, however many
-    expect(gradeOf(day(1, 0, 3))).toBe(2) // or completed
-    expect(gradeOf(day(1, 2, 3))).toBe(3) // added and completed
-    expect(gradeOf(day(1, 2, 3, 1))).toBe(4) // and deleted: all of it
-    expect(gradeOf(day(1, 0, 0, 1))).toBe(2)
-    expect(gradeOf(day(0, 1))).toBe(2) // a task was touched, so Taskflo was opened, even with no visit kept
+    expect(gradeOf(day(9, 5, 0, 4))).toBe(0) // opened, added and deleted tasks, but none completed: plain
+    expect([1, 2, 3].map((n) => gradeOf(day(1, 0, n)))).toEqual([1, 1, 1])
+    expect([4, 5, 6].map((n) => gradeOf(day(1, 0, n)))).toEqual([2, 2, 2])
+    expect([7, 8, 9].map((n) => gradeOf(day(1, 0, n)))).toEqual([3, 3, 3])
+    expect([10, 11, 40].map((n) => gradeOf(day(1, 0, n)))).toEqual([4, 4, 4]) // ten or more a day: the brightest, and no brighter
+    expect(gradeOf(day(0, 2, 10, 2))).toBe(4) // with no visit kept, as with one
   })
 
   it('says what a day was, in its own words', () => {
@@ -62,7 +61,7 @@ describe('what the activity map counts', () => {
     expect(days).toHaveLength(7)
     expect(days.map((d) => d.visits)).toEqual([0, 0, 0, 0, 1, 0, 3]) // 23 to 29 December
     const grid = buildGrid(days, 'activity', now)
-    expect(grid.weeks.flat().filter(Boolean).map((c) => c!.value)).toEqual([0, 0, 0, 2, 2, 0, 3]) // 26: added (deleted since), 27: opened and deleted one, 29: opened, added, completed
+    expect(grid.weeks.flat().filter(Boolean).map((c) => c!.value)).toEqual([0, 0, 0, 0, 0, 0, 1]) // only 29 has a task completed (one): the other days were opened, or had a task added or deleted
     expect(grid.weeks.flat().filter(Boolean).at(-1)!.note).toBe('Opened, 1 added, 1 completed')
   })
 
@@ -127,25 +126,26 @@ describe('the activity map on the profile page', () => {
     expect(list.compareDocumentPosition(legend) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy() // under the grid
   })
 
-  it('shades a day only opened as the first blue, and darker the more of adding, completing and deleting tasks was done on it', async () => {
+  it('shades a day by the tasks completed on it, from none (plain) to ten or more (the brightest), and not by opening, adding or deleting', async () => {
     await open(async (data, id) => {
-      await visit(data, ago(2), 5) // only opened, five times
-      await visit(data, ago(4), 1); recordDeletions(id, [{ created_at: iso(4), completed_at: null }], new Date(iso(1))) // opened, added
-      await visit(data, ago(6), 1); recordDeletions(id, [{ created_at: iso(6), completed_at: iso(6) }], new Date(iso(1))) // opened, added and completed
-      await visit(data, ago(8), 1); recordDeletions(id, [{ created_at: iso(8), completed_at: iso(8) }], new Date(iso(8))) // all three
+      const finished = (n: number, back: number) => recordDeletions(id, Array.from({ length: n }, () => ({ created_at: iso(back), completed_at: iso(back) })), new Date(iso(30)))
+      finished(1, 2); finished(4, 3); finished(7, 4); finished(10, 5); finished(25, 6)
+      await visit(data, ago(8), 5) // only opened, five times
+      recordDeletions(id, [{ created_at: iso(9), completed_at: null }], new Date(iso(30))) // only added
     })
     await screen.findByLabelText(/: Opened$/, {}, { timeout: 12000 }) // the visits are read after the page is drawn; the tasks are there at once
     const sq = squares()
-    expect(sq.at(-3)).toHaveAccessibleName(/: Opened$/)
-    expect(sq.at(-3)!.className).toMatch(/bg-accent\/\[0\.28\]/) // the first
-    expect(sq.at(-5)).toHaveAccessibleName(/: Opened, 1 added$/)
-    expect(sq.at(-5)!.className).toMatch(/bg-accent\/\[0\.5\]/)
-    expect(sq.at(-7)).toHaveAccessibleName(/: Opened, 1 added, 1 completed$/)
-    expect(sq.at(-7)!.className).toMatch(/bg-accent\/\[0\.75\]/)
-    expect(sq.at(-9)).toHaveAccessibleName(/: Opened, 1 added, 1 completed, 1 deleted$/)
-    expect(sq.at(-9)!.className).toMatch(/(^| )bg-accent( |$)/) // the darkest
-    expect(sq.at(-2)!.className).toMatch(/bg-accent\/\[0\.5\]/) // yesterday: the task deleted then, with a visit
-    expect(sq.at(-10)!.className).toMatch(/bg-ink\/\[0\.07\]/) // not opened: plain
+    const on = (back: number) => sq.at(-(back + 1))!
+    expect(on(2)).toHaveAccessibleName(/: Opened, 1 added, 1 completed$/)
+    expect(on(2).className).toMatch(/bg-accent\/\[0\.28\]/) // 1 task: the first blue
+    expect(on(3).className).toMatch(/bg-accent\/\[0\.5\]/) // 4
+    expect(on(4).className).toMatch(/bg-accent\/\[0\.75\]/) // 7
+    expect(on(5).className).toMatch(/(^| )bg-accent( |$)/) // 10: the brightest
+    expect(on(6).className).toMatch(/(^| )bg-accent( |$)/) // 25: no brighter than 10
+    expect(on(8)).toHaveAccessibleName(/: Opened$/)
+    expect(on(8).className).toMatch(/bg-ink\/\[0\.07\]/) // only opened: plain
+    expect(on(9).className).toMatch(/bg-ink\/\[0\.07\]/) // only added: plain
+    expect(on(30).className).toMatch(/bg-ink\/\[0\.07\]/) // the day all of them were deleted: plain
   })
 
   it('counts the tasks of today as they are added, completed and deleted', async () => {
@@ -157,7 +157,7 @@ describe('the activity map on the profile page', () => {
       recordDeletions(id, [{ created_at: iso(0), completed_at: null }], new Date())
     })
     const today = await screen.findByLabelText('Today: Opened, 3 added, 1 completed, 1 deleted', {}, { timeout: 12000 }) // the deleted one was added today too
-    expect(today.className).toMatch(/(^| )bg-accent( |$)/)
+    expect(today.className).toMatch(/bg-accent\/\[0\.28\]/) // one task completed: the first blue
   })
 
   it('is the last six calendar months on a phone, the first of the oldest month to today, and still a year anywhere wider', async () => {

@@ -34,6 +34,7 @@ describe('the blog', () => {
   it('lists every article as a link to its own page, the newest first, under the same top bar and footer as the home page', async () => {
     await show()
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('The Taskflo blog. Ways to sort the day.')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveClass('font-brand', 'font-normal', 'tracking-normal') // in the brand font (Gerdox), as the home page's headline is
     const articles = within(screen.getByRole('region', { name: 'Articles' }))
     const links = articles.getAllByRole('link')
     expect(links.map((a) => a.textContent)).toEqual(POSTS.map((p) => p.title))
@@ -70,6 +71,23 @@ describe('the blog', () => {
       expect(day.parentElement).toHaveTextContent(`${p.minutes} min read`)
     }
     expect(formatDay('2026-12-19')).toBe('19 December 2026') // the day as written, whatever the visitor's time zone
+  })
+
+  it('sets every heading of the blog in the brand font (Gerdox): the page title, the card titles, the article title and the headings inside an article', async () => {
+    await show()
+    const main = within(screen.getByRole('main'))
+    const list = main.getAllByRole('heading')
+    expect(list.length).toBe(1 + POSTS.length) // the title and one for each article
+    for (const h of list) expect(h).toHaveClass('font-brand', 'font-normal', 'tracking-normal')
+    cleanup()
+    await show('/blog/act-first-undo-after')
+    const post = within(screen.getByRole('main'))
+    const inside = post.getAllByRole('heading')
+    expect(inside.length).toBeGreaterThan(3) // the title and the headings in the article
+    for (const h of inside) expect(h).toHaveClass('font-brand', 'font-normal', 'tracking-normal')
+    expect(post.getByRole('heading', { level: 1 })).toHaveTextContent('Why Taskflo AI (ORA) acts first, and lets you undo')
+    // The footer's own headings (Product, Company) are not part of the blog and keep the site font.
+    for (const h of within(screen.getByRole('contentinfo')).getAllByRole('heading')) expect(h).not.toHaveClass('font-brand')
   })
 
   it('opens an article from its card, and goes back to the blog from Back', async () => {

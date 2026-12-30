@@ -28,7 +28,7 @@ describe('landing page, footer layout', () => {
   it('puts the two link groups side by side on a phone (Product, Company) and in a row from the large width', async () => {
     await show()
     const foot = screen.getByRole('contentinfo')
-    const grid = foot.firstElementChild as HTMLElement
+    const grid = foot.querySelector('.grid') as HTMLElement // the outer grid comes first in the document
     expect(grid.className).toMatch(/\bgrid-cols-2\b/)
     expect(grid.className).toMatch(/\blg:grid-cols-\[2fr_1fr_1fr_1fr\]/)
     const place = (name: string) => within(foot).getByRole('navigation', { name }).className
@@ -44,6 +44,27 @@ describe('landing page, footer layout', () => {
   })
 })
 
+describe('landing page, footer in the brand blue', () => {
+  it('is a solid block of the brand blue under a ragged edge of squares, with white words, and the edge is decoration only', async () => {
+    await show()
+    const foot = screen.getByRole('contentinfo')
+    expect(foot).not.toHaveClass('border-t') // the line that was along its top is gone: the edge is the top now
+    const edge = foot.querySelector('svg[data-edge="footer"]') as SVGElement
+    expect(edge).toHaveAttribute('aria-hidden', 'true')
+    expect(edge).toHaveClass('w-full', 'fill-[#2c64f2]', '-mb-px') // as wide as the page, the footer's blue, one pixel over the block so no line shows between
+    expect(edge.querySelectorAll('rect').length).toBeGreaterThan(40)
+    const block = foot.querySelector('div.bg-\\[\\#2c64f2\\]') as HTMLElement
+    expect(block).toBeTruthy()
+    expect(block).toHaveClass('text-white')
+    expect(edge.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy() // the edge sits on top of the block
+    expect(block.contains(foot.querySelector('.grid'))).toBe(true)
+    for (const name of ['Dashboard', 'About us', 'Security Policy']) expect(within(foot).getByRole('link', { name })).toHaveClass('text-white')
+    // The logo is plain white on the blue, and still named for a screen reader.
+    const logo = within(foot).getByRole('img', { name: 'Taskflo' })
+    expect(logo.querySelector('img')).toHaveClass('brightness-0', 'invert')
+  })
+})
+
 describe('landing page, introduction', () => {
   it('is justified, like the text on the About page', async () => {
     await show()
@@ -52,23 +73,125 @@ describe('landing page, introduction', () => {
     expect(intro.className).toMatch(/\btext-justify\b/)
   })
 
-  it('has room for the quote marks on a phone: the opening one hangs in the margin of the headline, clear of the screen edge and of the text, and the closing one is not against the full stop', async () => {
+  it('is centred, headline, sentence and buttons, with the quote marks hung outside the words so that they take no room in the line', async () => {
     await show()
     const h1 = screen.getByRole('heading', { level: 1 })
-    expect(h1.closest('section')).toHaveClass('px-[30px]', 'sm:px-8') // the hero is inset 30px on a phone (a margin for the opening quote), 32px from a tablet up
+    const hero = h1.closest('section')!
+    expect(hero).toHaveClass('flex', 'flex-col', 'items-center', 'text-center')
+    const intro = screen.getByText(/Taskflo is a notebook for your lists, tasks and schedule\. Tell/)
+    expect(intro.className).toContain('[text-align-last:center]') // justified, and the last line is in the middle, like the lines above it
+    const buttons = screen.getAllByRole('link', { name: 'Create your account' })[0]!.parentElement!
+    expect(buttons).toHaveClass('justify-center')
     const [open, close] = [...h1.querySelectorAll('span[aria-hidden="true"]')] as HTMLElement[]
-    expect(open).toHaveClass('absolute', 'right-[calc(100%_+_2.6px)]', 'text-[1.08em]') // 1.2 times the old 0.9em, hung outside the text, never in the line
-    expect(close).toHaveClass('ml-1', 'sm:ml-0', 'text-[1.08em]')
-    expect(h1).toHaveClass('pl-[0.73em]', 'sm:pl-0') // on a phone the whole headline is moved right by the width of the opening quote, so the quote starts where the button under it starts
+    expect(open).toHaveClass('inline-flex', 'w-0', 'justify-end') // as wide as nothing, and ending where the first word starts
+    expect(close).toHaveClass('inline-block', 'w-0', 'whitespace-nowrap') // as wide as nothing, and starting where the last word ends
+    expect(h1).not.toHaveClass('pl-[0.73em]') // no indent to make room for the quote any more: the words are in the middle
   })
 
-  it('keeps its size (16px) and is a tenth shorter (224 characters, from 247)', async () => {
+  it('puts the menus in the middle of the bar from the large width, with the logo at one end and Log in and Create account at the other', async () => {
+    await show()
+    const header = within(screen.getByRole('banner'))
+    expect(header.getByRole('navigation', { name: 'Main' })).toHaveClass('lg:absolute', 'lg:left-1/2', 'lg:-translate-x-1/2', 'lg:ml-0')
+    expect(header.getByRole('navigation', { name: 'Account' })).toHaveClass('ml-auto')
+    expect(header.getByRole('link', { name: 'Log in' })).toHaveClass('xs:inline')
+    expect(header.getByRole('link', { name: 'Create account' })).toBeInTheDocument()
+  })
+
+  it('has the three cards under the buttons in a row of equal width, the assistant in the middle', async () => {
+    await show()
+    const cards = ['Lists that stay put', 'An assistant that just does it', 'Only yours'].map((name) => screen.getByRole('heading', { name }).closest('article')!)
+    const row = cards[0]!.parentElement!
+    expect(row).toHaveClass('lg:grid-cols-3')
+    expect([...row.children]).toEqual(cards) // left, middle, right
+  })
+
+  it('has the first screen as a container of its own, from under the bar to the foot of the screen: the headline, the sentence and the buttons straight under it, over a faint grid of dots and between two pixel pictures; the cards start below it', async () => {
+    await show()
+    const h1 = screen.getByRole('heading', { level: 1 })
+    const first = h1.closest('section')!
+    expect(first).toHaveClass('sm:min-h-[calc(100dvh-3rem)]', 'flex', 'flex-col', 'items-center', 'justify-center') // 3rem is the bar; the content is in the middle of what is left
+    expect(first).toHaveClass('min-h-[calc(100dvh_-_3rem_-_max(0px,(100dvh_-_329px)/7))]') // on a phone the screen is shorter by a little, so the space under the buttons is 1.3 times smaller
+    expect(first).toHaveClass('relative', 'isolate', 'overflow-hidden') // the pictures sit behind the words and are cut at the edges of the screen
+    expect(first).toHaveClass('pt-8', 'sm:pb-16', 'mb-16') // 64px under the buttons from a tablet up, and the cards start 64px below the foot of the screen
+    expect(first).toHaveClass('pb-[calc(4rem_+_max(0px,(100dvh_-_418px)/4)_-_max(0px,(100dvh_-_329px)/7))]') // on a phone the words sit higher (the space above them is about 1.2 and then 1.1 times smaller) and the screen is shorter by what it gave up under them
+    const intro = screen.getByText(/Taskflo is a notebook for your lists/)
+    const buttons = screen.getAllByRole('link', { name: 'Create your account' })[0]!
+    for (const inside of [h1, intro, buttons]) expect(first.contains(inside)).toBe(true)
+    // Order: the headline, the sentence, the buttons (straight under the sentence, as in the reference), then the cards.
+    const after = (x: Element, y: Element) => !!(x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING)
+    const firstCard = screen.getByRole('heading', { name: 'Lists that stay put' })
+    expect(after(h1, intro)).toBe(true)
+    expect(after(intro, buttons)).toBe(true)
+    expect(intro.nextElementSibling!.contains(buttons)).toBe(true)
+    expect(after(buttons, firstCard)).toBe(true)
+    expect(first.contains(firstCard)).toBe(false)
+    expect(first.nextElementSibling!.contains(firstCard)).toBe(true) // the next block is the row of cards
+    expect(first.parentElement!.tagName).toBe('MAIN')
+  })
+
+  it('has no hands any more: no picture of them, no animation of them', async () => {
+    await show()
+    expect(document.querySelector('[data-hand]')).toBeNull()
+    expect(screen.getByRole('heading', { level: 1 }).closest('section')!.querySelector('img')).toBeNull()
+    const fs = await import(/* @vite-ignore */ 'node:' + 'fs')
+    const here = (import.meta as unknown as { dirname: string }).dirname
+    expect(fs.existsSync(`${here}/../../src/assets/hands.webp`)).toBe(false)
+    expect(fs.readFileSync(`${here}/../../src/styles/index.css`, 'utf8')).not.toMatch(/hand-left|hand-right|hands-glow/)
+  })
+
+  it('puts a faint grid of dots behind the first screen, on a layer of its own, and a pixel picture in each bottom corner, all hidden from a screen reader and behind the words', async () => {
+    await show()
+    const first = screen.getByRole('heading', { level: 1 }).closest('section')!
+    const grid = [...first.children].find((el) => el.getAttribute('style')?.includes('radial-gradient')) as HTMLElement
+    expect(grid).toBeTruthy()
+    expect(grid).toHaveAttribute('aria-hidden', 'true')
+    expect(grid).toHaveClass('absolute', 'inset-0', '-z-10', 'pointer-events-none')
+    expect(grid.getAttribute('style')).toMatch(/background-size: 26px 26px/)
+    // The mask that fades the dots is on this layer, not on the words.
+    expect(first.getAttribute('style') ?? '').not.toMatch(/mask/)
+    const left = first.querySelector('svg[data-corner="left"]') as SVGElement
+    const right = first.querySelector('svg[data-corner="right"]') as SVGElement
+    for (const art of [left, right]) {
+      expect(art).toHaveAttribute('aria-hidden', 'true')
+      expect(art.getAttribute('class')).toMatch(/absolute bottom-0 -z-10/)
+    }
+    expect(left.getAttribute('class')).toMatch(/\bleft-0\b/)
+    expect(right.getAttribute('class')).toMatch(/\bright-0\b/)
+    for (const art of [left, right]) { // squares on both sides, in the same style
+      expect(art.querySelector('rect')).toBeTruthy()
+      expect(art.querySelector('circle')).toBeNull()
+    }
+  })
+
+  it('has the headline 1.1 times bigger from the large width (48 to 52.8px), the slash and the quote marks with it, and the sizes below that as they were', async () => {
+    await show()
+    const h1 = screen.getByRole('heading', { level: 1 })
+    expect(h1).toHaveClass('text-[36px]', 'sm:text-[42px]', 'lg:text-[52.8px]')
+    expect(48 * 1.1).toBeCloseTo(52.8, 5)
+    expect(h1.className).not.toMatch(/lg:text-\[(48|63\.36)px\]/) // not the 48 it was, and the further 1.2 times was undone
+  })
+
+  it('names the Fold cover width (xs, 340px), because min-[340px]: makes nothing here', async () => {
+    const fs = await import(/* @vite-ignore */ 'node:' + 'fs')
+    const here = (import.meta as unknown as { dirname: string }).dirname
+    const config = (fs.readFileSync(`${here}/../../tailwind.config.js`, 'utf8') as string)
+    expect(config).toMatch(/xs: '340px'/)
+  })
+
+  it('is 16px, 1.2 times smaller from the large width and then 1.1 times bigger again, and is short enough for three lines in its 28rem column (under 180 characters, from 247)', async () => {
     await show()
     const intro = screen.getByText(/Taskflo is a notebook for your lists, tasks and schedule\. Tell/)
-    expect(intro).toHaveClass('text-[16px]', 'leading-6')
-    expect((intro.textContent ?? '').replace(/\s+/g, ' ').trim().length).toBeLessThanOrEqual(224) // 247 / 1.1
+    expect(intro).toHaveClass('text-[16px]', 'leading-6') // 16px on a phone and a tablet
+    expect(intro).toHaveClass('lg:text-[14.67px]', 'lg:leading-[22px]') // from the large width 16 over 1.2 times 1.1, the line height with it (24px over 1.2 times 1.1 is 22px)
+    expect(intro).toHaveClass('lg:max-w-[25.67rem]') // and the column with it (28rem over 1.2 times 1.1), so the lines break where they did
+    expect(intro.className).not.toMatch(/lg:text-\[17\.6px\]/) // the further 1.2 times was undone
+    expect(28 / 1.2 * 1.1).toBeCloseTo(25.67, 2)
+    expect(16 / 1.2 * 1.1).toBeCloseTo(14.67, 2)
+    expect(24 / 1.2 * 1.1).toBe(22)
+    expect((intro.textContent ?? '').replace(/\s+/g, ' ').trim().length).toBeLessThanOrEqual(130) // two short lines at 28rem
     expect(intro).not.toHaveTextContent('in plain words')
-    expect(intro).toHaveTextContent(/say “undo” within 30 seconds/)
+    expect(intro).not.toHaveTextContent(/undo|30 seconds/) // the way back is told further down, not under the headline
+    expect(intro).toHaveTextContent(/it adds the tasks and time blocks/)
   })
 })
 
@@ -210,7 +333,7 @@ describe('landing page', () => {
     expect(marks.map((m) => m.textContent)).toEqual(['“', '”'])
     expect(h1.textContent?.startsWith('“')).toBe(true)
     expect(h1.textContent?.endsWith('”')).toBe(true)
-    expect(marks.every((m) => m.className.includes('font-extrabold') && m.className.includes('text-[1.4em]'))).toBe(true)
+    expect(marks.every((m) => m.firstElementChild!.className.includes('font-extrabold') && m.firstElementChild!.className.includes('sm:text-[1.4em]'))).toBe(true)
     expect(screen.getByRole('heading', { level: 1, name: 'Write / Say it. Let ORA sort the day.' })).toBeInTheDocument()
   })
 
@@ -220,9 +343,12 @@ describe('landing page', () => {
     const row = within(screen.getByRole('region', { name: 'What is in it' }))
     for (const title of ['My Tasks', 'My Schedule', 'Reminders', 'Productivity']) expect(row.getByRole('heading', { name: title })).toBeInTheDocument()
     const control = within(screen.getByRole('region', { name: 'You stay in control' }))
-    for (const title of ['Sign in your way', 'You can take it back', 'Say ORA']) {
+    for (const title of ['Sign in your way', 'You can take it back']) {
       expect(control.getByRole('heading', { name: title })).toBeInTheDocument()
     }
+    expect(control.queryByRole('heading', { name: 'Say ORA' })).toBeNull() // the card about saying its name is gone
+    expect(control.queryByText(/Call it by name once you turn that on/)).toBeNull()
+    expect(control.getAllByRole('article')).toHaveLength(2) // two cards side by side, nothing under them
     expect(control.queryByRole('heading', { name: 'Your conversations' })).toBeNull() // those two cards described controls the assistant no longer has
     expect(control.queryByRole('heading', { name: 'Your data' })).toBeNull()
     expect(control.getAllByText('Done')).toHaveLength(3) // three changes, each already made
@@ -230,6 +356,17 @@ describe('landing page', () => {
     expect(control.queryByText(/approve/i)).not.toBeInTheDocument()
     expect(control.queryByText(/Level \d/)).not.toBeInTheDocument()
     expect(control.queryByRole('link', { name: 'Terms of Service' })).not.toBeInTheDocument() // no link beside the heading: the Terms are in the footer
+  })
+
+  it('sets the headings of the sections, Contact included, in the brand font (Gerdox), all in two lines with the first quiet', async () => {
+    await show()
+    for (const name of [/^Ask Taskflo AI \(ORA\) to/, /^One dashboard for the day/, /^You stay in control/, /^A question, or an idea\?/]) {
+      const h = screen.getByRole('heading', { name })
+      expect(h.querySelectorAll('span.block')).toHaveLength(2)
+      expect(h.firstElementChild).toHaveClass('text-ink2') // the first line quiet
+      expect(h).toHaveClass('font-brand', 'font-normal', 'tracking-normal', 'text-[24px]', 'sm:text-[28px]')
+      expect(h).not.toHaveClass('font-medium')
+    }
   })
 
   it('puts How it works after the Ask ORA tabs and before the cards about staying in control', async () => {
@@ -337,8 +474,8 @@ describe('landing page', () => {
     for (const m of glyphPath(glyphOf('ShieldCheck')).matchAll(/M(\d+) (\d+)h(\d+)/g)) for (let i = 0; i < Number(m[3]); i++) icon.add(`${Number(m[1]) + i},${m[2]}`)
     expect([...drawn].sort()).toEqual([...icon].sort())
     const tile = svg.closest('span')!
-    expect(tile).toHaveClass('rounded-full', 'h-14', 'w-[72px]') // an ellipse, wider than it is high, not a rounded square
-    expect(tile.className).not.toMatch(/rounded-2xl/)
+    expect(tile).toHaveClass('rounded-full', 'h-14', 'w-14') // a circle: as wide as it is high
+    expect(tile.className).not.toMatch(/w-\[72px\]|rounded-2xl/) // not an ellipse, not a rounded square
   })
 
   it('draws the plain ticks of the pictures when they appear, and not the ones in a circle', async () => {

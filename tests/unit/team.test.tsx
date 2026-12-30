@@ -35,6 +35,7 @@ describe('Our team', () => {
     await show()
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Meet the team behind Taskflo.')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveClass('font-brand', 'font-normal', 'tracking-normal') // in the brand font (Gerdox), as the home page's headline is
     expect(document.title).toBe('Our team · Taskflo')
     const nav = within(screen.getByRole('navigation', { name: 'Main' }))
     expect(nav.getByRole('link', { name: 'Our team' })).toHaveAttribute('href', '/team')

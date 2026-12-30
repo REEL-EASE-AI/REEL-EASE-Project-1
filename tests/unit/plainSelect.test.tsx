@@ -34,6 +34,7 @@ describe('the plain drop-down', () => {
     render(<Month />)
     const select = screen.getByRole('combobox', { name: 'Month' })
     expect(select).toHaveClass('appearance-none', 'rounded-lg', 'border', 'border-line', 'bg-card', 'text-[14px]', 'font-normal', 'h-9')
+    expect(select).toHaveClass('dark:bg-[#161a23]') // the fill of the month and year boxes in the dark theme
     expect(select).not.toHaveClass('font-semibold')
     expect(select.parentElement).toHaveClass('flex-1') // placement goes on the wrapper
     expect(select.parentElement!.querySelector('svg')).toHaveAttribute('aria-hidden', 'true') // the arrow is only a picture

@@ -6,18 +6,21 @@ import { PixelSlash } from '../../src/features/landing/PixelSlash'
 let styles = ''
 let tailwind = ''
 let fontExists = false
+let otfGone = false
 beforeAll(async () => {
   const fs = await import(/* @vite-ignore */ 'node:' + 'fs')
   const here = (import.meta as unknown as { dirname: string }).dirname
   styles = (fs.readFileSync(`${here}/../../src/styles/index.css`, 'utf8') as string).replace(/\r\n/g, '\n')
   tailwind = (fs.readFileSync(`${here}/../../tailwind.config.js`, 'utf8') as string).replace(/\r\n/g, '\n')
-  fontExists = fs.existsSync(`${here}/../../src/assets/fonts/Gerdox-Regular.otf`) as boolean
+  fontExists = fs.existsSync(`${here}/../../src/assets/fonts/Gerdox-Regular.ttf`) as boolean
+  otfGone = !(fs.existsSync(`${here}/../../src/assets/fonts/Gerdox-Regular.otf`) as boolean)
 })
 
 describe('the brand font', () => {
-  it('is loaded from the font file kept in the project', () => {
+  it('is loaded from the TrueType file of the Brand Font folder, kept in the project', () => {
     expect(fontExists).toBe(true)
-    expect(styles).toMatch(/@font-face \{\s*font-family: 'Gerdox';\s*src: url\('\.\.\/assets\/fonts\/Gerdox-Regular\.otf'\) format\('opentype'\);/)
+    expect(otfGone).toBe(true) // one file, not two
+    expect(styles).toMatch(/@font-face \{\s*font-family: 'Gerdox';\s*src: url\('\.\.\/assets\/fonts\/Gerdox-Regular\.ttf'\) format\('truetype'\);/)
   })
 
   it('is the "brand" family, with the site font behind it for the characters it does not have', () => {

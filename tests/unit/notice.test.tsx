@@ -26,6 +26,14 @@ describe('messages to the person (warnings and notes)', () => {
 })
 
 describe('the ORA settings link', () => {
+  it('is a plain brand-blue button with white words, a size smaller, and no outlined box round it', () => {
+    render(<MemoryRouter><OraCard /></MemoryRouter>)
+    const link = screen.getByRole('link', { name: /settings/ })
+    expect(link).toHaveClass('bg-accent', 'text-white', 'text-[13px]')
+    expect(link.className).not.toMatch(/(^|\s)border(\s|$)|bg-card|border-line/) // no container of its own
+    expect(link.className).not.toContain('text-[14px]')
+  })
+
   it('slides its arrow along when the mouse is over the link, or it has the keyboard, and stays still for people who asked for less motion', () => {
     render(<MemoryRouter><OraCard /></MemoryRouter>)
     const link = screen.getByRole('link', { name: /settings/ })

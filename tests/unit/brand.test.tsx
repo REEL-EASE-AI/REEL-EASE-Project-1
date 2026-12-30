@@ -92,7 +92,7 @@ describe('the landing page', () => {
     expect(screen.getByRole('region', { name: `Ask ${FULL}` })).toBeInTheDocument()
     const body = document.body.textContent ?? ''
     expect(body).toContain('Taskflo is a notebook for your lists, tasks and schedule')
-    expect(body).toContain(`Tell ${FULL} what you need to do`)
+    expect(body).toContain(`Tell ${FULL} what to do`)
     expect(body).not.toContain('TaskFlow')
     cleanup()
   })

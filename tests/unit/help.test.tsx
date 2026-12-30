@@ -49,6 +49,16 @@ describe('the Help & Support panel', () => {
     expect(assistant.open).not.toHaveBeenCalled()
   })
 
+  it('is drawn on the page itself, not inside the glass top bar: fixed to the screen there, it would be fixed to the bar and have no height', async () => {
+    const user = userEvent.setup()
+    await user.click(await show())
+    expect(panel().parentElement).toBe(document.body)
+    expect(panel().closest('.glass')).toBeNull()
+    expect(panel()).toHaveClass('fixed', 'top-14', 'bottom-0') // from under the bar to the foot of the screen
+    await user.click(screen.getByRole('button', { name: 'Close help' }))
+    expect(screen.queryByRole('dialog', { name: 'Help & Support' })).not.toBeInTheDocument()
+  })
+
   it('has no connection status in its header: just the title and the close button', async () => {
     const user = userEvent.setup()
     await user.click(await show())
@@ -61,10 +71,11 @@ describe('the Help & Support panel', () => {
     const user = userEvent.setup()
     await user.click(await show())
     expect(within(panel()).queryByText(/docs|documentation|discord|community|contact support|supabase|status page/i)).not.toBeInTheDocument()
-    expect(within(panel()).queryByText(/no support desk yet|most problems clear up|reloading the page/i)).not.toBeInTheDocument() // no paragraph under "Still stuck?"
+    expect(within(panel()).queryByText(/no support desk yet|most problems clear up|reloading the page/i)).not.toBeInTheDocument() // no paragraph above or under the Email support bar
     expect(within(panel()).queryByRole('link', { name: 'Terms of Service' })).not.toBeInTheDocument() // no Terms button in the panel
-    // and "Still stuck?" sits right under the topics, not pushed to the bottom of the panel with a gap above it
-    expect(within(panel()).getByText('Still stuck?').parentElement!.className).not.toMatch(/mt-auto/)
+    // no "Still stuck?" heading over the Email support bar, and the bar sits right under the topics, not pushed to the bottom of the panel with a gap above it
+    expect(within(panel()).queryByText(/still stuck/i)).not.toBeInTheDocument()
+    expect(within(panel()).getByRole('button', { name: 'Email support' }).parentElement!.parentElement!.className).not.toMatch(/mt-auto/)
   })
 
   it('has no Reload page button, and while no support address is set Email support is there but greyed out, and goes nowhere', async () => {
@@ -88,7 +99,7 @@ describe('the Help & Support panel', () => {
     expect(mail).toHaveAttribute('target', '_blank')
     expect(mail).toHaveAttribute('rel', 'noopener noreferrer')
     expect(within(panel()).queryByRole('link', { name: 'Terms of Service' })).not.toBeInTheDocument()
-    expect(within(panel()).queryByText(/email the support team at|no support desk yet|most problems clear up/i)).not.toBeInTheDocument() // the bar is all there is under "Still stuck?"
+    expect(within(panel()).queryByText(/email the support team at|no support desk yet|most problems clear up/i)).not.toBeInTheDocument() // the bar is all there is under the topics
     expect(within(panel()).queryByRole('button', { name: /reload/i })).not.toBeInTheDocument()
   })
 

@@ -349,7 +349,7 @@ describe('the header of the public pages on the narrowest screens', () => {
     screenIs(false)
     render(<MemoryRouter><AuthProvider><SiteHeader /></AuthProvider></MemoryRouter>)
     const login = await screen.findByRole('link', { name: 'Log in' })
-    expect(login).toHaveClass('hidden', 'min-[340px]:inline')
+    expect(login).toHaveClass('hidden', 'xs:inline')
     expect(screen.getByRole('link', { name: 'Create account' })).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: 'Account' })).toHaveClass('whitespace-nowrap', 'gap-2', 'min-[360px]:gap-4')
   })

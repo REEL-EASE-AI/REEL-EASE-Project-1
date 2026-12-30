@@ -1,5 +1,6 @@
 import { MessageSquare } from '../ui/PixelIcons'
 import { useState, type FormEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { useLocation } from 'react-router-dom'
 import { useAuth } from '../../app/AuthProvider'
 import { useStore } from '../../app/DataProvider'
@@ -45,7 +46,8 @@ export function FeedbackButton({ compact }: { compact?: boolean }) {
         {compact ? <MessageSquare size={16} strokeWidth={1.5} aria-hidden="true" /> : 'Feedback'}
       </button>
 
-      {open && (
+      {/* On the page itself, not where the button is: that is the top bar's glass, and a card fixed to the screen from inside glass is fixed to the bar. The form goes with it, so its button still sends it. */}
+      {open && createPortal(
         <form onSubmit={(e) => void submit(e)} noValidate>
           <Dialog title="Send feedback" onClose={close}
             footer={thanks
@@ -69,7 +71,8 @@ export function FeedbackButton({ compact }: { compact?: boolean }) {
               </div>
             )}
           </Dialog>
-        </form>
+        </form>,
+        document.body,
       )}
     </>
   )

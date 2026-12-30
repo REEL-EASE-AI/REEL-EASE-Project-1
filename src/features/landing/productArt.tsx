@@ -219,7 +219,7 @@ function ShieldTick({ size }: { size: number }) {
   )
 }
 
-/** Only yours: a shield in an ellipse at the middle of two rings. */
+/** Only yours: a shield in a circle at the middle of two rings. */
 export function OnlyYoursArt() {
   return (
     <Stage grow>
@@ -228,7 +228,7 @@ export function OnlyYoursArt() {
           <span className="absolute inset-0 rounded-full border border-ink/[0.09]" />
           <span className="absolute inset-8 rounded-full border border-ink/[0.12]" />
           <span className="absolute inset-[60px] rounded-full bg-accent-soft transition-transform duration-500 ease-calm motion-safe:group-hover/card:scale-125" />
-          <span className="relative grid h-14 w-[72px] place-items-center rounded-full bg-accent shadow-glow transition-transform duration-300 ease-calm motion-safe:group-hover/card:scale-110"><ShieldTick size={26} /></span>
+          <span className="relative grid h-14 w-14 place-items-center rounded-full bg-accent shadow-glow transition-transform duration-300 ease-calm motion-safe:group-hover/card:scale-110"><ShieldTick size={26} /></span>
         </div>
       </div>
     </Stage>

@@ -12,8 +12,8 @@ import { SettingsCard } from './ui'
 const PHONE = '(max-width: 639px)'
 
 /**
- * The days you used Taskflo, mapped: a square for each day of the last year (the last six months on a phone), in blue. A day Taskflo was only opened is
- * the first shade; adding, completing and deleting tasks each make it darker (see `gradeOf`).
+ * The days you got things done, mapped: a square for each day of the last year (the last six months on a phone), in blue. The more tasks you completed
+ * on a day, the brighter it is, and 10 or more is the brightest (see `gradeOf`).
  */
 export function ActivityCard() {
   const phone = useMedia(PHONE)

@@ -1,11 +1,12 @@
 @import '@fontsource-variable/plus-jakarta-sans';
 @import '@fontsource-variable/jetbrains-mono';
 
-/* The brand font, Gerdox (a pixel font), for the headline on the home page (the "brand" font family in tailwind.config.js). This file is the demo
-   version: it has the letters A to Z, the space and the full stop, and nothing else, so anything else in a line set in it falls back to the next font. */
+/* The brand font, Gerdox (a pixel font), for the headline on the home page and the headings of the Blog and Team pages (the "brand" font family in tailwind.config.js). The file is
+   Gerdox-Regular.ttf from the Brand Font folder. It is the demo version: it has the letters A to Z (a small letter is drawn as the capital), the space and the full stop, and nothing
+   else, so anything else in a line set in it falls back to the next font. */
 @font-face {
   font-family: 'Gerdox';
-  src: url('../assets/fonts/Gerdox-Regular.otf') format('opentype');
+  src: url('../assets/fonts/Gerdox-Regular.ttf') format('truetype');
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -147,6 +148,14 @@
 @media (prefers-reduced-motion: no-preference) {
   .shield-tick { animation: shield-tick 3.6s step-end infinite both; animation-delay: calc(var(--i) * 110ms); }
 }
+
+/* The glitter on the squares of the corner pictures of the home page (PixelCorner). Near the pointer each square is lit in a colour of its own (its fill and how much of it show are set on
+   it as the pointer moves, and fade over 240ms), and every square twinkles on its own clock (the length and the start are set on it). The twinkle runs only while some square is lit, so a page
+   at rest repaints nothing, and it does not run at all for a person who asked their device for less motion (the squares are then lit, and still). */
+@keyframes pixel-glitter { 0%, 100% { opacity: 0.5; } 28% { opacity: 1; } 52% { opacity: 0.65; } 74% { opacity: 1; } }
+.pixel-glitter { transition: fill-opacity 240ms ease-out; animation: pixel-glitter 1.4s ease-in-out infinite; animation-play-state: paused; }
+[data-glow][data-on='1'] .pixel-glitter { animation-play-state: running; }
+@media (prefers-reduced-motion: reduce) { .pixel-glitter { animation: none; } }
 
 /* The plain ticks (a tick with no circle round it: the chosen row of a list, "Mark all as read", a ticked box in a picture) are drawn when they appear, one
    column of pixels after another from the left (13 steps: the width of the picture of a pixel icon). On the landing page a tick inside a block that has

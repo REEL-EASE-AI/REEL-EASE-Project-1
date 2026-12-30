@@ -1,4 +1,4 @@
-import { AlarmClock, CalendarDays, ChartNoAxesColumn, Check, CheckCheck, ListChecks, LogIn, Mail, Mic } from '../../components/ui/PixelIcons'
+import { AlarmClock, CalendarDays, ChartNoAxesColumn, Check, CheckCheck, ListChecks, LogIn, Mail } from '../../components/ui/PixelIcons'
 import type { LucideIcon } from 'lucide-react'
 import { ArrowUpRight } from '../../components/ui/DotArrows'
 import { useId, useRef, useState, type KeyboardEvent } from 'react'
@@ -9,11 +9,11 @@ import { supportEmail, supportLink } from '../../lib/support'
 import { CARD, MAIN, glow, reveal } from './styles'
 import { ProductivityArt, RemindersArt, ScheduleArt, SignInArt, TasksArt, UndoArt } from './productArt'
 
-/** A heading in two tones: the first line quiet, the second the one to read. A page with no other heading above it makes it its h1. */
+/** A heading in two tones: the first line quiet, the second the one to read. It is set in the brand font (Gerdox), a size smaller than the site font would be because the letters are wider. A page with no other heading above it makes it its h1. */
 export function Heading({ first, second, level = 2 }: { first: string; second: string; level?: 1 | 2 }) {
   const H = level === 1 ? 'h1' : 'h2'
   return (
-    <H className="text-[32px] font-medium leading-[1.15] tracking-[-0.01em] sm:text-[36px]">
+    <H className="font-brand text-[24px] font-normal leading-[1.2] tracking-normal sm:text-[28px]">
       <span className="block text-ink2">{first}</span>{' '}
       <span className="block">{second}</span>
     </H>
@@ -127,16 +127,12 @@ export function AskOra() {
 
 // ---------------------------------------------------------------------------------------------------------------------
 
-const SMALL: Array<{ id: string; Icon: LucideIcon; title: string; text: string }> = [
-  { id: 'say-ora', Icon: Mic, title: 'Say ORA', text: 'Call it by name once you turn that on, or dictate in the chat. Audio is never recorded.' },
-]
-
 /** How the person stays in charge: how they sign in, what ORA may do, and what they can stop or take away. */
 export function InControl() {
   return (
     <section aria-label="You stay in control" className="mx-auto max-w-[1200px] px-5 pb-24 sm:px-8">
       <div {...reveal(0)} className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-        <Heading first="You stay in control" second="of your account, your data and every change" />
+        <Heading first="You stay in control" second="of your account and data" />
       </div>
 
       <div className="mt-12 grid gap-4 lg:grid-cols-2">
@@ -151,15 +147,6 @@ export function InControl() {
           <p className="mt-3 text-[14px] leading-[22px] text-ink2">Taskflo AI (ORA) makes a change as soon as you ask, a deletion included. <strong className="font-medium text-ink">Say “undo” within 30 seconds</strong> and it puts everything back. After that it cannot be undone from the chat.</p>
           <UndoArt />
         </article>
-      </div>
-
-      <div className="mt-4 grid gap-4">
-        {SMALL.map(({ id, Icon, title, text }) => (
-          <article key={id} id={id} {...reveal(0)} className={CARD}>
-            <h3 className="flex items-center gap-2.5 text-[15px] font-medium"><Icon size={16} strokeWidth={1.5} className="text-ink2" aria-hidden="true" />{title}</h3>
-            <p className="mt-3 text-[14px] leading-[22px] text-ink2">{text}</p>
-          </article>
-        ))}
       </div>
     </section>
   )
@@ -177,7 +164,7 @@ export function Contact() {
     <section id="contact" aria-label="Contact" {...reveal(0)} className="mx-auto grid max-w-[1200px] scroll-mt-16 gap-8 px-5 pb-24 sm:px-8 lg:grid-cols-2 lg:items-end">
       <Heading first="A question, or an idea?" second="Write to the team." />
       <div>
-        <p className="max-w-[28rem] text-[15px] leading-6 text-ink2">Write to the team that builds Taskflo. It is a prototype with no support desk yet, so a reply can take a while.</p>
+        <p className="max-w-[28rem] text-[15px] leading-6 text-ink2">Taskflo is a prototype with no support desk yet, so a reply can take a while.</p>
         <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
           {to ? (
             <>

@@ -651,9 +651,38 @@ describe('Notifications', () => {
     pushLib.supported = true
   })
 
+  /** The page, with the Notifications card opened by its arrow (it starts shut). */
+  async function openNotifications() {
+    const me = await open()
+    await userEvent.click(await screen.findByRole('button', { name: 'Open Notifications' }))
+    return me
+  }
+
+  it('starts shut as its heading and an arrow at the top right, which opens it in full and shuts it again', async () => {
+    browser('granted')
+    const user = userEvent.setup()
+    await open()
+    const notifications = card('Notifications')
+    expect(notifications.getByRole('heading', { name: 'Notifications' })).toBeInTheDocument()
+    expect(notifications.queryByRole('switch')).not.toBeInTheDocument() // nothing of it is drawn while it is shut
+    const arrow = notifications.getByRole('button', { name: 'Open Notifications' })
+    expect(arrow).toHaveAttribute('aria-expanded', 'false')
+    expect(arrow.parentElement).toHaveClass('justify-between') // at the far end of the heading's line
+    expect(arrow.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+    await user.click(arrow)
+    expect(arrow).toHaveAttribute('aria-expanded', 'true')
+    expect(arrow).toHaveAccessibleName('Close Notifications')
+    expect(notifications.getAllByRole('switch')).toHaveLength(3)
+    expect(document.getElementById(arrow.getAttribute('aria-controls')!)).toContainElement(notifications.getAllByRole('switch')[0]!)
+    await user.click(arrow)
+    expect(arrow).toHaveAttribute('aria-expanded', 'false')
+    expect(notifications.queryByRole('switch')).not.toBeInTheDocument()
+    expect(card('Personal information').queryByRole('button', { name: /^(Open|Close) / })).not.toBeInTheDocument() // only this card has an arrow
+  })
+
   it('has the three switches in order, and nothing marked as not available', async () => {
     browser('granted')
-    await open()
+    await openNotifications()
     const notifications = card('Notifications')
     expect(notifications.getAllByRole('switch').map((s) => s.getAttribute('aria-label'))).toEqual(['Email notifications', 'Push notifications', 'Task reminders'])
     expect(notifications.queryByText(/not available/i)).not.toBeInTheDocument()
@@ -662,7 +691,7 @@ describe('Notifications', () => {
 
   it('cannot turn email on in demo mode, which has no server to send it, and says so', async () => {
     browser('granted')
-    await open()
+    await openNotifications()
     expect(screen.getByRole('switch', { name: 'Email notifications' })).toBeDisabled()
     expect(screen.getByRole('switch', { name: 'Email notifications' })).not.toBeChecked()
     expect(screen.getByRole('switch', { name: 'Email notifications' }).closest('span[title]')).toHaveAttribute('title', 'Emails are sent by the online version of Taskflo. Demo mode sends none.')
@@ -679,7 +708,7 @@ describe('Notifications', () => {
     it('turns email on when the server can send it, saves that with the account, and turns it off without asking the server', async () => {
       const user = userEvent.setup()
       const ready = online(true)
-      const me = await open()
+      const me = await openNotifications()
       await user.click(screen.getByRole('switch', { name: 'Email notifications' }))
       await waitFor(async () => expect((await stored(me.id)).preferences).toEqual({ emailNotify: true }))
       expect(ready).toHaveBeenCalledTimes(1)
@@ -693,7 +722,7 @@ describe('Notifications', () => {
       const user = userEvent.setup()
       online(true)
       vi.spyOn(backend.notify, 'pushKey').mockResolvedValue('server-key')
-      const me = await open()
+      const me = await openNotifications()
       await user.click(screen.getByRole('switch', { name: 'Push notifications' }))
       await waitFor(async () => expect((await stored(me.id)).browser_notifications).toBe(true))
       expect(pushLib.ensurePush).toHaveBeenCalledWith('server-key')
@@ -707,7 +736,7 @@ describe('Notifications', () => {
       online(true)
       vi.spyOn(backend.notify, 'pushKey').mockResolvedValue('server-key')
       pushLib.ensurePush.mockRejectedValue(new Error('push service error'))
-      const me = await open()
+      const me = await openNotifications()
       await user.click(screen.getByRole('switch', { name: 'Push notifications' }))
       expect(await screen.findByText('Reminders will show while Taskflo is open, but this browser would not set up notifications for when it is closed.')).toBeInTheDocument()
       expect((await stored(me.id)).browser_notifications).toBe(true) // they do show while the page is open, so it is on
@@ -717,7 +746,7 @@ describe('Notifications', () => {
       const user = userEvent.setup()
       online(true)
       const key = vi.spyOn(backend.notify, 'pushKey').mockResolvedValue(null)
-      const me = await open()
+      const me = await openNotifications()
       await user.click(screen.getByRole('switch', { name: 'Push notifications' }))
       await waitFor(async () => expect((await stored(me.id)).browser_notifications).toBe(true))
       expect(pushLib.ensurePush).not.toHaveBeenCalled()
@@ -736,7 +765,7 @@ describe('Notifications', () => {
       const ask = browser('granted')
       ;(backend as { mode: string }).mode = 'supabase'
       const key = vi.spyOn(backend.notify, 'pushKey').mockResolvedValue('server-key')
-      const me = await open()
+      const me = await openNotifications()
       await user.click(screen.getByRole('switch', { name: 'Push notifications' }))
       await waitFor(async () => expect((await stored(me.id)).browser_notifications).toBe(true))
       ask.mockClear(); key.mockClear()
@@ -749,7 +778,7 @@ describe('Notifications', () => {
     it('does not leave what the email switch said on the screen once another switch has worked', async () => {
       const user = userEvent.setup()
       online(false)
-      await open()
+      await openNotifications()
       await user.click(screen.getByRole('switch', { name: 'Email notifications' }))
       expect(await screen.findByText(/Email reminders are not set up on this server yet/)).toBeInTheDocument()
       await user.click(screen.getByRole('switch', { name: 'Task reminders' }))
@@ -762,7 +791,7 @@ describe('Notifications', () => {
     it('stays off, and says why, when the server cannot send email yet: it is never on for something that would not happen', async () => {
       const user = userEvent.setup()
       online(false)
-      const me = await open()
+      const me = await openNotifications()
       await user.click(screen.getByRole('switch', { name: 'Email notifications' }))
       expect(await screen.findByText('Email reminders are not set up on this server yet, so nothing would be sent. Nothing was changed.')).toBeInTheDocument()
       expect(screen.getByRole('switch', { name: 'Email notifications' })).not.toBeChecked()
@@ -773,7 +802,7 @@ describe('Notifications', () => {
   it('turns push notifications on only once the browser has allowed them, and off again', async () => {
     const user = userEvent.setup()
     const ask = browser('granted')
-    const me = await open()
+    const me = await openNotifications()
     await user.click(screen.getByRole('switch', { name: 'Push notifications' }))
     await waitFor(async () => expect((await stored(me.id)).browser_notifications).toBe(true))
     expect(ask).toHaveBeenCalledTimes(1)
@@ -784,7 +813,7 @@ describe('Notifications', () => {
   it('keeps task reminders on until they are turned off, with the account', async () => {
     const user = userEvent.setup()
     browser('granted')
-    const me = await open()
+    const me = await openNotifications()
     expect(screen.getByRole('switch', { name: 'Task reminders' })).toBeChecked()
     await user.click(screen.getByRole('switch', { name: 'Task reminders' }))
     await waitFor(async () => expect((await stored(me.id)).preferences).toEqual({ reminderNotify: false }))
@@ -794,7 +823,7 @@ describe('Notifications', () => {
   it('stays off, and says why, when the browser refuses', async () => {
     const user = userEvent.setup()
     browser('denied')
-    const me = await open()
+    const me = await openNotifications()
     await user.click(screen.getByRole('switch', { name: 'Push notifications' }))
     expect(await screen.findByText(/Permission was not granted/)).toBeInTheDocument()
     expect((await stored(me.id)).browser_notifications).toBe(false)
@@ -802,14 +831,14 @@ describe('Notifications', () => {
 
   it('cannot be turned on in a browser without notifications, and says so', async () => {
     vi.stubGlobal('Notification', undefined)
-    await open()
+    await openNotifications()
     expect(screen.getByRole('switch', { name: 'Push notifications' })).toBeDisabled()
     expect(screen.getByRole('switch', { name: 'Push notifications' }).closest('span[title]')).toHaveAttribute('title', 'This browser does not support notifications.')
   })
 
   it('has no switch for ORA notifications: ORA makes changes as soon as it is asked, so nothing waits to be called out', async () => {
     browser('granted')
-    await open()
+    await openNotifications()
     expect(screen.queryByRole('switch', { name: 'Taskflo AI (ORA) notifications' })).not.toBeInTheDocument()
     expect(screen.getAllByRole('switch').map((s) => s.getAttribute('aria-label') ?? s.textContent)).not.toContain('Taskflo AI (ORA) notifications')
   })

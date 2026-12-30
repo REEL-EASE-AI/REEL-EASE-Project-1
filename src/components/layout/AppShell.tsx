@@ -83,8 +83,8 @@ function Body() {
               'absolute inset-y-0 left-0 z-30 transition-[width,box-shadow] duration-200 ease-calm motion-reduce:transition-none',
               expanded ? 'w-[268px] shadow-float' : 'w-14',
             )}>
-            {/* Pure glass, like the top bar, held to the left edge: no fill of its own, open or shut, and what is behind it bends a little along its edge. */}
-            <LiquidGlass gentle className="glass-side flex h-full flex-col overflow-hidden">
+            {/* Pure glass, like the top bar, held to the left edge: no fill of its own, open or shut, and what is behind it bends along its edge like water. */}
+            <LiquidGlass className="glass-side flex h-full flex-col overflow-hidden">
               <div className="px-2 pb-4 pt-4">
                 <nav aria-label="Main" className="space-y-1">
                   {NAV.map((n) => (

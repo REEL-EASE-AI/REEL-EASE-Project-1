@@ -12,7 +12,7 @@ export function ProductivityPage() {
   const { tasks } = useStore()
   const { user } = useAuth()
   const log = useTaskLog(user?.id ?? '')
-  const [range, setRange] = useState<Range>('1m')
+  const [range, setRange] = useState<Range>('1w')
 
   const m = useMemo(() => {
     const done = tasks.filter((t) => t.is_completed).length

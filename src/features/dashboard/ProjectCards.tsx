@@ -7,6 +7,7 @@ import { Button } from '../../components/ui/Button'
 import { ConfirmDialog, Dialog } from '../../components/ui/Dialog'
 import { Field } from '../../components/ui/Field'
 import { Notice } from '../../components/ui/Notice'
+import { PixelBar } from '../../components/ui/PixelBar'
 import { useAction } from '../../hooks/useAction'
 import { cn } from '../../lib/cn'
 import { formatDay } from '../../lib/dates'
@@ -78,12 +79,7 @@ export function ProjectCards() {
                   </div>
                   <div className="relative mt-4">
                     <div className="flex justify-between text-[12px] opacity-90"><span>Progress</span><span className="tnum">{pct}%</span></div>
-                    <div className="mt-1.5 grid grid-cols-5 gap-1" aria-hidden="true">
-                      {[0, 1, 2, 3, 4].map((s) => {
-                        const fill = Math.min(1, Math.max(0, pct / 20 - s))
-                        return <span key={s} className="h-1 overflow-hidden rounded-full" style={{ background: skin.light ? 'rgba(20,22,31,0.2)' : 'rgba(255,255,255,0.35)' }}><span className="block h-full rounded-full" style={{ width: `${fill * 100}%`, background: skin.light ? INK : '#fff' }} /></span>
-                      })}
-                    </div>
+                    <div className="mt-1.5"><PixelBar percent={pct} color={skin.light ? INK : '#fff'} /></div>
                   </div>
                   <div className="relative mt-5 flex items-center justify-between text-[12px]">
                     <span className="tnum opacity-90">{mine.length - done} {mine.length - done === 1 ? 'Activity' : 'Activities'}</span>

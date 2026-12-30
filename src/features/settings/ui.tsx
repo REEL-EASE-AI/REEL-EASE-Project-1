@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
+import { ChevronDown } from '../../components/ui/DotArrows'
 import { Switch } from '../../components/ui/Switch'
 import { cn } from '../../lib/cn'
 
@@ -7,11 +8,25 @@ import { cn } from '../../lib/cn'
  * name on the left and the value or control on the right. A row whose control does not fit beside its name wraps under it.
  */
 
-export function SettingsCard({ title, label, children }: { title: string; label?: string; children: ReactNode }) {
+/**
+ * With `collapsible` the card starts shut, as just its heading, with an arrow at the top right that opens it in full and shuts it again.
+ * What is inside is not drawn while it is shut, so nothing in it can be reached by keyboard or read out.
+ */
+export function SettingsCard({ title, label, collapsible, children }: { title: string; label?: string; collapsible?: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(!collapsible)
+  const body = useId()
   return (
     <section aria-label={label ?? title} className="card p-5 sm:p-6">
-      <h2 className="text-[15px] font-semibold">{title}</h2>
-      {children}
+      {collapsible ? (
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-[15px] font-semibold">{title}</h2>
+          <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls={body} aria-label={`${open ? 'Close' : 'Open'} ${title}`}
+            className="-my-1.5 -mr-2 grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink3 transition-colors duration-150 ease-calm hover:bg-raised hover:text-ink">
+            <ChevronDown size={16} strokeWidth={1.5} aria-hidden="true" className={cn('transition-transform duration-200 ease-calm motion-reduce:transition-none', open && 'rotate-180')} />
+          </button>
+        </div>
+      ) : <h2 className="text-[15px] font-semibold">{title}</h2>}
+      {collapsible ? (open && <div id={body}>{children}</div>) : children}
     </section>
   )
 }

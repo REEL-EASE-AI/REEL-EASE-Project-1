@@ -1,9 +1,10 @@
 import { AlarmClock, Bell, CalendarDays, EllipsisVertical, History, ListChecks, Mic, MoreHorizontal, Pencil, Plus, Trash2, X } from '../../../components/ui/PixelIcons'
 import { ArrowUp, ChevronDown, ChevronLeft, ChevronRight } from '../../../components/ui/DotArrows'
+import { PixelBar } from '../../../components/ui/PixelBar'
 import { useMemo, useRef, useState } from 'react'
 import { cn } from '../../../lib/cn'
 import { addDays } from '../../../lib/dates'
-import { LineChart, LineLegend } from '../../productivity/LineChart'
+import { DRAW_TOTAL_MS, LineChart, LineLegend } from '../../productivity/LineChart'
 import { dayKey } from '../../tasks/taskLog'
 import { sampleDays } from '../productArt'
 import { useDemo, type Stage } from './engine'
@@ -276,7 +277,7 @@ function ListCard({ color, name, when }: { color: string; name: string; when: st
       <p className="relative pr-8 text-[16px] font-semibold leading-6">{name}</p>
       <MoreHorizontal size={18} strokeWidth={1.5} className="absolute right-4 top-4 text-white/90" />
       <div className="relative mt-2.5 flex justify-between text-[11px] opacity-90"><span>Progress</span><span className="tnum">40%</span></div>
-      <div className="relative mt-1 grid grid-cols-5 gap-1">{[0, 1, 2, 3, 4].map((i) => <span key={i} className={cn('h-1 rounded-full', i < 2 ? 'bg-white' : 'bg-white/35')} />)}</div>
+      <div className="relative mt-1.5"><PixelBar percent={40} color="#fff" /></div>
       <div className="relative mt-3 flex justify-between text-[11px] opacity-90"><span className="tnum">3 Activities</span><span className="flex items-center gap-1.5"><CalendarDays size={13} strokeWidth={1.5} />{when}</span></div>
     </div>
   )
@@ -468,9 +469,13 @@ export function OraScene({ play, still }: SceneProps) {
 // ---------------------------------------------------------------------------------------------------------------------
 // Productivity: the numbers and the lines.
 
-interface ProdState { grow: boolean; n: { c: number; r: number; o: number; v: number }; open: string | null }
-const PROD_START: ProdState = { grow: false, n: { c: 0, r: 0, o: 0, v: 0 }, open: null }
-const PROD_END: ProdState = { grow: true, n: { c: 4, r: 40, o: 6, v: 1 }, open: null }
+/** `grow`: the chart (its grid and day names) is there. `draw`: its lines come out, one after the other, once the chart is there. */
+interface ProdState { grow: boolean; draw: boolean; n: { c: number; r: number; o: number; v: number }; open: string | null }
+const PROD_START: ProdState = { grow: false, draw: false, n: { c: 0, r: 0, o: 0, v: 0 }, open: null }
+const PROD_END: ProdState = { grow: true, draw: true, n: { c: 4, r: 40, o: 6, v: 1 }, open: null }
+/** The chart is there this long before the first line starts, and the pointer waits this long after the last one ends. */
+const PROD_LEAD_MS = 250
+const PROD_AFTER_MS = 350
 
 /** The day the picture is set on: Thursday 24 December. Fourteen sample days end on it, with Tuesday and Wednesday given numbers to point at. */
 const PROD_NOW = new Date('2026-12-24T12:00:00Z')
@@ -486,10 +491,11 @@ export function ProductivityScene({ play, still }: SceneProps) {
   const { pointer, pulse } = useDemo(canvas, {
     reset: () => set(PROD_START),
     run: async (g) => {
-      await g.wait(300)
+      await g.wait(200)
       patch({ grow: true })
-      await Promise.all([count(g, 'c', 4), count(g, 'r', 40), count(g, 'o', 6), count(g, 'v', 1)])
-      await g.wait(500)
+      const counted = Promise.all([count(g, 'c', 4), count(g, 'r', 40), count(g, 'o', 6), count(g, 'v', 1)])
+      await g.wait(PROD_LEAD_MS); patch({ draw: true })
+      await Promise.all([counted, g.wait(DRAW_TOTAL_MS + PROD_AFTER_MS)])
       await g.move(`pt-${TUESDAY()}`); patch({ open: TUESDAY() })
       await g.wait(1900)
       await g.move(`pt-${WEDNESDAY()}`); patch({ open: WEDNESDAY() })
@@ -521,8 +527,8 @@ export function ProductivityScene({ play, still }: SceneProps) {
                 </span>
               </div>
               <LineLegend className="mt-2" />
-              <div className="pt-14" style={{ opacity: s.grow ? 1 : 0, transition: 'opacity 1100ms cubic-bezier(0.22, 1, 0.36, 1)' }}>
-                <LineChart days={days} label="Tasks added, completed and deleted each day, for sample days" height={compact ? 90 : 110} now={PROD_NOW} tour={{ open: s.open }} />
+              <div className="pt-14" style={{ opacity: s.grow ? 1 : 0, transition: s.grow ? 'opacity 700ms cubic-bezier(0.22, 1, 0.36, 1)' : 'opacity 450ms ease-out' }}>
+                <LineChart days={days} label="Tasks added, completed and deleted each day, for sample days" height={compact ? 90 : 110} now={PROD_NOW} tour={{ open: s.open }} draw={s.draw} />
               </div>
             </div>
           </div>

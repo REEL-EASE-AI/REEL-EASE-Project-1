@@ -28,7 +28,7 @@ describe('How it works', () => {
     show()
     expect(region().getAllByRole('tab').map((t) => t.textContent)).toEqual(['My Tasks', 'My Schedule', 'Taskflo AI (ORA)', 'Productivity'])
     expect(region().getByRole('tab', { selected: true })).toHaveTextContent('My Tasks')
-    expect(region().getByRole('heading', { level: 2 })).toHaveTextContent('One dashboard for the day lists, schedule and Taskflo AI (ORA)')
+    expect(region().getByRole('heading', { level: 2 })).toHaveTextContent('One dashboard for the day lists, schedule and AI')
   })
 
   it('changes the picture, and the sentence for screen readers, with the tab, by mouse and by arrow keys', async () => {
@@ -283,11 +283,11 @@ describe('the pictures, playing', () => {
     expect(tip()).toBeNull()
     await run(2_000)
     expect(screen.getByText('40%')).toBeInTheDocument()
-    await run(2_500) // the pointer is on Tuesday
+    await run(2_800) // the chart came in, its three lines came out one after the other (2.25 s, so the whole is under four seconds), and then the pointer is on Tuesday
     expect(tip()).toHaveTextContent('Tuesday')
     expect(tip()).toHaveTextContent('22')
     expect(tip()!.closest('li')!.getAttribute('aria-label')).toMatch(/^Tuesday.*: \d+ added, 4 completed, \d+ deleted$/)
-    await run(2_000) // and then Wednesday
+    await run(2_800) // and then Wednesday
     expect(tip()).toHaveTextContent('Wednesday')
     expect(tip()!.closest('li')!.getAttribute('aria-label')).toMatch(/^Wednesday.*: \d+ added, 3 completed, \d+ deleted$/)
   })

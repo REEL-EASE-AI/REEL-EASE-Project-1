@@ -47,7 +47,7 @@ export function NotificationsCard() {
   const setChoice = (patch: Partial<typeof prefs>) => void act.run(async () => { await saveSettings({ preferences: { ...settings.preferences, ...patch } }) })
 
   return (
-    <SettingsCard title="Notifications">
+    <SettingsCard title="Notifications" collapsible>
       <Lines>
         <ToggleLine label="Email notifications" checked={prefs.emailNotify} disabled={act.busy || mode === 'demo'} onChange={setEmail}
           why="Emails are sent by the online version of Taskflo. Demo mode sends none." />

@@ -255,7 +255,7 @@ describe('the Productivity page', () => {
     expect(strokes.map((p) => (p as SVGElement).style.stroke)).toEqual(['#b14bf4', 'rgb(var(--accent))', '#e5484d'])
     for (const p of strokes) expect(p.getAttribute('d')).toMatch(/^M[\d. ]+( C[\d. -]+)+$/) // a curve, not a polyline
     expect(paths.filter((p) => p.getAttribute('fill')?.startsWith('url(#'))).toHaveLength(1) // the fade under the completed line
-    expect(days()).toHaveLength(30) // the last 30 days to begin with
+    expect(days()).toHaveLength(7) // the last 7 days (1W) to begin with
     const dots = [...today().querySelectorAll('[data-dot]')]
     expect(dots.map((d) => d.getAttribute('data-dot'))).toEqual(['added', 'completed', 'deleted'])
     for (const d of dots) expect(d.className).toMatch(/(^| )opacity-100( |$)/) // today's end of each line is always marked
@@ -288,34 +288,40 @@ describe('the Productivity page', () => {
     expect(screen.queryByRole('heading', { name: /last 7 days|last 14 days|last 30 days/i })).not.toBeInTheDocument()
   })
 
-  it('has 1W, 2W and 1M, on 1M to begin with, and the lines follow the choice', async () => {
+  it('has 1W, 2W and 1M, on 1W to begin with, every time the page is opened, and the lines follow the choice', async () => {
     const { user } = await open()
     const radios = within(screen.getByRole('radiogroup', { name: 'Period' })).getAllByRole('radio')
     expect(radios.map((r) => r.textContent)).toEqual(['1W', '2W', '1M'])
-    expect(radios.map((r) => r.getAttribute('aria-checked'))).toEqual(['false', 'false', 'true'])
-    expect(screen.getByRole('list', { name: 'Tasks added, completed and deleted each day, for the last 30 days' })).toBeInTheDocument()
+    expect(radios.map((r) => r.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false'])
+    expect(screen.getByRole('list', { name: 'Tasks added, completed and deleted each day, for the last 7 days' })).toBeInTheDocument()
+    expect(days()).toHaveLength(7)
     await user.click(screen.getByRole('radio', { name: 'Last 14 days' }))
     expect(screen.getByRole('list', { name: 'Tasks added, completed and deleted each day, for the last 14 days' })).toBeInTheDocument()
     expect(days()).toHaveLength(14)
     expect(screen.getByRole('radio', { name: 'Last 14 days' })).toHaveAttribute('aria-checked', 'true')
-    await user.click(screen.getByRole('radio', { name: 'Last 7 days' }))
-    expect(days()).toHaveLength(7)
     await user.click(screen.getByRole('radio', { name: 'Last 30 days' }))
     expect(days()).toHaveLength(30)
+    await user.click(screen.getByRole('radio', { name: 'Last 7 days' }))
+    expect(days()).toHaveLength(7)
+    cleanup()
+    page() // opened again: 1W once more, not the choice made before
+    await screen.findByRole('heading', { name: 'Task in the last' }, { timeout: 4000 })
+    expect(screen.getByRole('radio', { name: 'Last 7 days' })).toHaveAttribute('aria-checked', 'true')
   })
 
   it('names the days under the lines, with today last and in bold, and says everything in full for a screen reader', async () => {
     const { user } = await open()
     const card = screen.getByRole('region', { name: 'Tasks over time' })
     const names = () => [...card.querySelectorAll('ul[aria-hidden="true"] > li')]
+    expect(names().map((li) => li.textContent)).toHaveLength(7)
+    for (const li of names()) expect(li.textContent).toMatch(/^[SMTWF]$/) // a week: the first letter of each day
+    expect(names().at(-1)).toHaveClass('font-semibold') // today
+    await user.click(screen.getByRole('radio', { name: 'Last 30 days' }))
     expect(names()).toHaveLength(30)
     expect(names().filter((li) => li.textContent?.trim())).toHaveLength(10) // every third day, counted back from today
     const last = names().at(-1)!
     expect(last).toHaveClass('font-semibold') // today
     expect(last.textContent).toMatch(/^\d{1,2}$/)
-    await user.click(screen.getByRole('radio', { name: 'Last 7 days' }))
-    expect(names().map((li) => li.textContent)).toHaveLength(7)
-    for (const li of names()) expect(li.textContent).toMatch(/^[SMTWF]$/) // a week: the first letter of each day
     expect(today()).toHaveAccessibleName(TODAY)
   })
 

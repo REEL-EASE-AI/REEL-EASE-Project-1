@@ -7,7 +7,9 @@ export default {
     extend: {
       // Shapes of screen, not only widths. `short`: a phone on its side, where the bars across the top and bottom would take most of the height.
       // `roomy`: wide enough and tall enough for the chat to be a window over the page; a phone on its side is wide, but not tall, so it fills the screen.
+      // `xs`: the width of a Fold's cover screen and up (340px). The `min-[340px]:` form generates nothing here because of the two raw screens below, so a width is named instead.
       screens: {
+        xs: '340px',
         short: { raw: '(max-height: 500px) and (orientation: landscape)' },
         roomy: { raw: '(min-width: 640px) and (min-height: 501px)' },
       },

@@ -36,7 +36,7 @@ export function HowItWorks() {
 
   return (
     <section id="how-it-works" aria-label="How it works" {...reveal(0)} className="mx-auto max-w-[1200px] scroll-mt-16 px-5 pb-24 sm:px-8">
-      <Heading first="One dashboard for the day" second="lists, schedule and Taskflo AI (ORA)" />
+      <Heading first="One dashboard for the day" second="lists, schedule and AI" />
       <div role="tablist" aria-label="Parts of the dashboard" className="mt-8 flex flex-wrap gap-2">
         {TABS.map((tab, i) => (
           <button key={tab.id} ref={(el) => { tabs.current[i] = el }} id={`${base}-tab-${tab.id}`} role="tab" type="button" aria-selected={i === at} aria-controls={`${base}-panel`}

@@ -16,7 +16,7 @@ export function TeamPage() {
           <div className="mx-auto max-w-[1200px] px-5 pb-14 pt-10 sm:px-8 sm:pt-14">
             <div className="flex flex-wrap items-start justify-between gap-x-10 gap-y-6">
               <div>
-                <h1 className="text-[42px] font-medium leading-[1.04] tracking-[-0.03em] sm:text-[54px] lg:text-[62px]">
+                <h1 className="font-brand text-[36px] font-normal leading-[1.1] tracking-normal sm:text-[48px] lg:text-[56px]">
                   <span className="block">Meet the team</span>{' '}
                   <span className="block text-accent">behind Taskflo.</span>
                 </h1>

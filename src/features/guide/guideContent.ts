@@ -81,7 +81,7 @@ export const GUIDE: DocumentContent = {
     {
       title: '6. Productivity',
       blocks: [
-        'Productivity counts your tasks that are done, open and overdue. Its chart has three smooth lines, for the tasks you added, completed and deleted each day: it shows the last 30 days to begin with, and you can choose 1W, 2W or 1M beside "Task in the last". A task you completed and later deleted still counts. Tap or point at a day to see its date and numbers. Your Settings page has an Activity map of your check-ins: a square for every day of the last year (the last six months on a phone), in blue, darker the more times you opened Taskflo that day. Opening Taskflo adds a visit to today, and coming back after half an hour or more away adds another. It counts from the day check-ins began, so earlier days are empty, and it does not depend on what you did in Taskflo.',
+        'Productivity counts your tasks that are done, open and overdue. Its chart has three smooth lines, for the tasks you added, completed and deleted each day: it shows the last 7 days to begin with, and you can choose 1W, 2W or 1M beside "Task in the last". A task you completed and later deleted still counts. Tap or point at a day to see its date and numbers. Your Settings page has an Activity map: a square for every day of the last year (the last six months on a phone), in blue, brighter the more tasks you completed that day. A day with none is plain, and 10 or more is the brightest.',
       ],
     },
     {
