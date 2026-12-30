@@ -95,7 +95,7 @@ describe('About us', () => {
     await user.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'About us' }))
     expect(await screen.findByRole('heading', { level: 1, name: /What Taskflo is about/ })).toBeInTheDocument()
     await user.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Taskflo home' }))
-    expect(await screen.findByRole('heading', { level: 1, name: /Write\/Say it/ })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: /Write \/ Say it/ })).toBeInTheDocument()
   })
 
   it('uses the brand as the rest of the site does, and says only what the app does', async () => {

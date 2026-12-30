@@ -5,6 +5,7 @@ import { ListChecks, ShieldCheck, Sparkles } from '../../components/ui/PixelIcon
 import { useAuth } from '../../app/AuthProvider'
 import { HowItWorks } from './HowItWorks'
 import { BriefingArt, DoneArt, OnlyYoursArt } from './productArt'
+import { PixelSlash } from './PixelSlash'
 import { SiteFooter, SiteHeader } from './SiteChrome'
 import { AskOra, Contact, InControl, ProductRow } from './sections'
 import { installScrollReveal } from '../../lib/scrollReveal'
@@ -27,8 +28,8 @@ export function LandingPage() {
 
       <main>
         <section className="mx-auto grid max-w-[1200px] gap-x-12 gap-y-8 px-[30px] pb-16 pt-10 sm:px-8 sm:pt-14 lg:grid-cols-2 lg:pt-[4.5rem]">
-          <h1 {...reveal(0)} className="pl-[0.7em] text-[40px] font-medium leading-[1.1] tracking-[-0.02em] sm:pl-0 sm:text-[48px] lg:col-start-1 lg:row-start-1 lg:text-[54px]">
-            <span className="relative block"><span aria-hidden="true" className="absolute right-[calc(100%_+_2.6px)] top-0 text-[1.08em] font-extrabold leading-[1.1] text-accent sm:relative sm:right-auto sm:top-[0.22em] sm:text-[1.4em] sm:leading-[0] xl:absolute xl:right-full xl:top-0 xl:leading-[1.1]">“</span>Write/Say it.</span>{' '}
+          <h1 {...reveal(0)} className="pl-[0.73em] font-brand text-[36px] font-normal leading-[1.1] tracking-normal sm:pl-0 sm:text-[42px] lg:col-start-1 lg:row-start-1 lg:text-[48px]">
+            <span className="relative block"><span aria-hidden="true" className="absolute right-[calc(100%_+_2.6px)] top-0 text-[1.08em] font-extrabold leading-[1.1] text-accent sm:relative sm:right-auto sm:top-[0.22em] sm:text-[1.4em] sm:leading-[0] xl:absolute xl:right-full xl:top-0 xl:leading-[1.1]">“</span>Write<PixelSlash />Say it.</span>{' '}
             <span className="block text-accent">Let ORA sort the day.<span aria-hidden="true" className="relative top-[0.22em] ml-1 text-[1.08em] font-extrabold leading-[0] sm:ml-0 sm:text-[1.4em]">”</span></span>
           </h1>
           <p {...reveal(1)} className="max-w-[28rem] text-justify text-[16px] leading-6 text-ink2 lg:col-start-2 lg:row-start-1 lg:pt-5">

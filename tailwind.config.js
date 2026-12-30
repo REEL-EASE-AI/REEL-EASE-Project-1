@@ -29,6 +29,7 @@ export default {
         sans: ['"Plus Jakarta Sans Variable"', 'system-ui', 'sans-serif'],
         serif: ['"Plus Jakarta Sans Variable"', 'system-ui', 'sans-serif'],
         mono: ['"JetBrains Mono Variable"', 'ui-monospace', 'monospace'],
+        brand: ['Gerdox', '"Plus Jakarta Sans Variable"', 'system-ui', 'sans-serif'],
       },
       borderRadius: { control: '12px', card: '18px', panel: '24px', frame: '28px' },
       boxShadow: {

@@ -1,6 +1,16 @@
 @import '@fontsource-variable/plus-jakarta-sans';
 @import '@fontsource-variable/jetbrains-mono';
 
+/* The brand font, Gerdox (a pixel font), for the headline on the home page (the "brand" font family in tailwind.config.js). This file is the demo
+   version: it has the letters A to Z, the space and the full stop, and nothing else, so anything else in a line set in it falls back to the next font. */
+@font-face {
+  font-family: 'Gerdox';
+  src: url('../assets/fonts/Gerdox-Regular.otf') format('opentype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

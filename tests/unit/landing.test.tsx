@@ -59,7 +59,7 @@ describe('landing page, introduction', () => {
     const [open, close] = [...h1.querySelectorAll('span[aria-hidden="true"]')] as HTMLElement[]
     expect(open).toHaveClass('absolute', 'right-[calc(100%_+_2.6px)]', 'text-[1.08em]') // 1.2 times the old 0.9em, hung outside the text, never in the line
     expect(close).toHaveClass('ml-1', 'sm:ml-0', 'text-[1.08em]')
-    expect(h1).toHaveClass('pl-[0.7em]', 'sm:pl-0') // on a phone the whole headline is moved right by the width of the opening quote, so the quote starts where the button under it starts
+    expect(h1).toHaveClass('pl-[0.73em]', 'sm:pl-0') // on a phone the whole headline is moved right by the width of the opening quote, so the quote starts where the button under it starts
   })
 
   it('keeps its size (16px) and is a tenth shorter (224 characters, from 247)', async () => {
@@ -206,12 +206,12 @@ describe('landing page', () => {
   it('puts the headline in heavy quote marks that screen readers skip', async () => {
     await show()
     const h1 = screen.getByRole('heading', { level: 1 })
-    const marks = Array.from(h1.querySelectorAll('[aria-hidden="true"]'))
+    const marks = Array.from(h1.querySelectorAll('span[aria-hidden="true"]'))
     expect(marks.map((m) => m.textContent)).toEqual(['“', '”'])
     expect(h1.textContent?.startsWith('“')).toBe(true)
     expect(h1.textContent?.endsWith('”')).toBe(true)
     expect(marks.every((m) => m.className.includes('font-extrabold') && m.className.includes('text-[1.4em]'))).toBe(true)
-    expect(screen.getByRole('heading', { level: 1, name: 'Write/Say it. Let ORA sort the day.' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Write / Say it. Let ORA sort the day.' })).toBeInTheDocument()
   })
 
   it('has all its sections: what is in it, the Ask ORA tabs, and the cards about staying in control', async () => {
