@@ -73,12 +73,17 @@ describe('the blog', () => {
     expect(formatDay('2026-12-19')).toBe('19 December 2026') // the day as written, whatever the visitor's time zone
   })
 
-  it('sets every heading of the blog in the brand font (Gerdox): the page title, the card titles, the article title and the headings inside an article', async () => {
+  it('sets the blog page title, the article title and the headings inside an article in the brand font (Gerdox), but the card titles in the list in the site font as they were', async () => {
     await show()
     const main = within(screen.getByRole('main'))
     const list = main.getAllByRole('heading')
     expect(list.length).toBe(1 + POSTS.length) // the title and one for each article
-    for (const h of list) expect(h).toHaveClass('font-brand', 'font-normal', 'tracking-normal')
+    const [title, ...cards] = list
+    expect(title).toHaveClass('font-brand', 'font-normal', 'tracking-normal')
+    for (const h of cards) {
+      expect(h).not.toHaveClass('font-brand') // a card's title is the site font; it turns to Gerdox only when the article is open
+      expect(h).toHaveClass('font-medium')
+    }
     cleanup()
     await show('/blog/act-first-undo-after')
     const post = within(screen.getByRole('main'))
