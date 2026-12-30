@@ -4,10 +4,6 @@ A personal to-do app with an AI assistant. Lists, tasks, a schedule and reminder
 
 Stack: React, TypeScript, Vite, Tailwind CSS, React Router, Supabase (Auth, PostgreSQL, Row Level Security, Edge Functions), Vitest, React Testing Library, Playwright. Hosting: Vercel.
 
-**Names.** The product is **Taskflo**. Its assistant is **Taskflo AI (ORA)**: that is how the app, the Terms and the Help panel write it wherever they talk about it. Only the smallest labels (the account menu entry, the chat picture, the wake word said aloud, the spoken sample) use the short form ORA. The strings live in `TWIN` (`src/features/ai-assistant/twin.tsx`: `name` is "ORA", `full` is "Taskflo AI (ORA)"). Browser storage keys and the package name still say "taskflow": they are identifiers, not text anyone reads, and renaming them would lose saved data.
-
-**Logo.** The supplied artwork, cut and scaled with nothing redrawn or recoloured: `src/assets/logo/` (`mark.png`, `taskflo-light.png`, `taskflo-dark.png`), shown by `src/components/ui/Logo.tsx`, which picks light or dark from the theme. The tab icons in `public/` (`favicon.ico`, `favicon-32.png`, `icon-192.png`, `apple-touch-icon.png`) are rendered from the same mark. To change the logo, replace those files, keep the two lockups the same size so that switching theme moves nothing, and update the proportions at the top of `Logo.tsx`.
-
 ## Where it stands
 
 The app runs against a live Supabase project: real accounts, data saved per person with row-level security, and the assistant through a server-side function. What has been checked against that project, and what is still to switch on:
@@ -25,44 +21,6 @@ The app runs against a live Supabase project: real accounts, data saved per pers
 | Offline | **Works.** With no network, the loading screen shows for 7 seconds and then a 404 page; the page reloads by itself when the network is back |
 | **Creating an account by email** | **Not finished yet.** It needs the two items below |
 
-**Still to switch on**
-
-1. **The emailed sign-up code.** Supabase's free plan will not edit the "Confirm signup" email unless a custom email sender is set. Set one (for example Resend with a verified domain), then put `{{ .Token }}` in that template, for example `Your Taskflo code is {{ .Token }}`.
-2. **The robot check.** Add a Cloudflare Turnstile widget, put its site key in `VITE_TURNSTILE_SITE_KEY` (locally and on the host) and its secret key in the function secret `TURNSTILE_SECRET_KEY`. Until then sign-up says the robot check is not set up and lets nobody through.
-3. **Feedback email.** Set the function secret `FEEDBACK_TO` to the support address. Resend's shared sender only delivers to the address the Resend account was made with, so either make that account with the support address and give it as `FEEDBACK_EMAIL_API_KEY`, or verify a domain at Resend. Until then messages wait in the `feedback` table, unsent, and are emailed the first run after it works.
-4. **For going public:** the site is on Vercel and Supabase's site URL and redirect list already point at it. Still to do: set `APP_URL` (reminder emails link to it) and verify a domain at Resend so reminder emails reach everyone.
-
-Features that depend on an outside provider are labelled in the UI and never claim success.
-
-## Run it on this computer
-
-```bash
-npm install
-npm run dev          # http://localhost:5173
-```
-
-Put your settings in `.env.local` in this folder. Git ignores it, so keys never leave the machine. Copy the names from `.env.example` and give them values:
-
-| Name | What it is | Where else it must be set |
-| --- | --- | --- |
-| `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | The project's address and its public key (Project settings, API). The anon key is public by design; row-level security protects the data | The host's environment variables |
-| `VITE_TURNSTILE_SITE_KEY` | The robot check's public site key | The host |
-| `VITE_SUPPORT_EMAIL` | The address the Help panel's "Email support" bar and the landing page's Contact section write to. Public, not a secret. Without it both are greyed out and say so | The host |
-| `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` | A model for Taskflo AI (ORA). Any one is enough. Used by the local dev server | Supabase function secrets, for the live project |
-| `FEEDBACK_TO` | Function secret (not a `.env.local` value). The plain address that each piece of feedback is emailed to. Nothing is emailed until it is set. `FEEDBACK_EMAIL_API_KEY` and `FEEDBACK_EMAIL_FROM` give feedback its own mail key and sender; without them it uses `EMAIL_API_KEY` and `EMAIL_FROM` | Supabase function secrets |
-| `SUPABASE_SERVICE_ROLE_KEY` | Only for `npm run seed`. Never put it in the browser, in Git, or behind a `VITE_` prefix | Nowhere |
-
-Anything not prefixed `VITE_` is never sent to the browser. A guard test (`tests/unit/secrets.test.ts`) fails if a key-shaped string appears in the code, or if a key variable is given the `VITE_` prefix. **Never paste a key into a chat, an issue or a commit.** If one has been, create a new one and revoke the old.
-
-| Command | What it does |
-| --- | --- |
-| `npm run dev` | Dev server. Restarts by itself when `.env.local` changes |
-| `npm run build` | Type-check, then build to `dist/` |
-| `npm run preview` | Serve the build |
-| `npm run typecheck` | `tsc --noEmit` |
-| `npm test` | Unit tests (Vitest, React Testing Library) |
-| `npm run test:e2e` | Playwright (run `npx playwright install` first) |
-| `npm run seed` | Creates a test account with a published password. **Use it on a throw-away project only, never on the live one** |
 
 ## Taskflo AI (ORA)
 
@@ -97,9 +55,6 @@ Everything here is off until the person turns it on, one device at a time (the c
 - **The voice** is female unless you choose male (Settings, ORA, Voice & responses). A browser does not say whether a voice is a woman's or a man's, so this is worked out from the voice's name, and the sound is never altered. Voices on this computer are preferred to online ones, because an online voice sends the text it speaks to its maker. Speed, pitch and volume are rotary knobs, kept on this device.
 - **Limits.** The browser must be able to speak and may stay silent until the page has had a click since it loaded; in a noisy room the recogniser may mishear; the loudness cannot go past 100%.
 
-### ORA settings
-
-Settings, ORA settings (`/app/settings/ora`) has three sections: Voice & listening, Personalize Voice, and Voice & responses. Choices about this computer (microphone, the voice, speed, volume, sound effects) are kept in that browser; choices about how ORA behaves (language, sensitivity, learning) follow the account in `user_settings.ora_settings`. A change is shown as saved only after storage confirms it; a failed save shows its reason and leaves the control as it was. Every control does something: what the app lacks is left out, not shown as a dead switch.
 
 ## Signing up, the Terms, and passwords
 
@@ -132,25 +87,6 @@ The Terms are part of the sign-up form only: logging in never shows them. That i
 
 If there is no network at all, whether on a refresh or while the page is open, the loading screen shows for 7 seconds and then a 404 page takes its place ("Try again" reloads the page). When the network comes back the page reloads by itself. A drop shorter than 7 seconds only shows the loading screen for its length. The browser's own "offline" report is believed at once (a dev server on this computer can answer with the Wi-Fi off), and otherwise a small probe is made twice before it is. The code is `src/lib/connection.ts`, `src/lib/offline.ts` and `public/sw.js`.
 
-## The pages
-
-- **Public:** `/` (landing, with a phone menu), `/about`, `/team`, `/blog` and `/blog/:slug`, `/terms`, `/privacy`, `/security`, `/guide`, `/login`, `/register`, `/reset-password`. Any other address is a 404 page, whose 0 is the assistant's mark: its eyes follow the mouse within four inches, as the assistant's button does. The footer carries the policies and the guide.
-- **In the app** (`/app`, signed in): the dashboard, `tasks` and `tasks/:listId`, `schedule`, `productivity`, `settings` and `settings/ora/:section`.
-- **Settings:** profile (picture, cover, name, username, email, phone confirmed by a 6-digit code), account (change password, log out, delete account), notifications, and ORA settings. The time zone is in the account menu (the picture in the top corner): it is saved with the account (`user_settings.preferences.timeZone`) and applies to "today", the schedule, due times, reminder times and the greeting. Light or dark is the switch at the foot of the sidebar.
-- **Feedback** (the button before the search box) stores up to 2,000 characters in `feedback` with the person's user id and the first two parts of the page they were on; the thank-you shows only after it is stored. A person cannot mark their own message as emailed: the table allows signed-in people to write only the message and the page. The `send-reminders` function claims each unsent message (`emailed_at`), emails it to `FEEDBACK_TO` with the sender's account address as the reply-to, and puts it back if the mail service is refusing for now. Feedback is never lost: the table always has it. The Privacy page says this.
-- **Task history** (the clock icon beside My Tasks): every task completed or deleted, newest first. Deleted tasks are kept on this device only (the last 200).
-- **Not built:** calendar sync (shown as "Not connected") and bookings of any kind (the assistant says it cannot book and gives next steps). Not shown, because not built: push to talk, listening in the background, choosing a microphone, voice authentication, two-factor sign-in, a list of active sessions.
-
-## Tests
-
-```bash
-npm run typecheck
-npm test            # Vitest + React Testing Library
-npm run test:e2e    # Playwright (npx playwright install first)
-```
-
-The unit tests and the Playwright journeys never talk to the real project: the Supabase variables are blanked for them in `vite.config.ts`. What only a real project can show (that two people cannot see each other's rows, the functions, the schedule) has been checked against the live project with throw-away accounts that were deleted afterwards. To check isolation yourself: sign in as two users, copy a task id from one, and try `select`, `update` and `delete` on it from the other session; RLS returns zero rows.
-
 ## Project layout
 
 ```
@@ -172,9 +108,3 @@ scripts/        seed-test-account.mjs
 public/         icons, _redirects, sw.js (offline shell and reminder notifications)
 tests/          unit/ and e2e/
 ```
-
-## Submission checklist
-
-- Production URL: https://taskflo-blush.vercel.app
-- GitHub repository: https://github.com/REEL-EASE-AI/REEL-EASE-Project-1
-- Test account: sign up on the live site once the two items under *Still to switch on* are done.
