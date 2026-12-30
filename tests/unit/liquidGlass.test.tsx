@@ -210,12 +210,8 @@ describe('the glass in the stylesheet', () => {
     expect(flat).toContain('inset 0 -1px 0 rgb(255 255 255 / 0.17)')
   })
 
-  it('has a panel look for the dark tab bar: a firmer tint and only a little frosting, with the corners set by the bar itself', () => {
-    const rule = styles.slice(styles.indexOf('.dark .glass-panel {'), styles.indexOf('}', styles.indexOf('.dark .glass-panel {')))
-    expect(rule).toContain('background-color: rgb(var(--card) / 0.4)')
-    expect(rule).toContain('backdrop-filter: blur(4px) saturate(1.3)')
-    expect(rule).not.toContain('border-radius') // the shape is the caller's
-    expect(styles.indexOf('.dark .glass-panel {')).toBeGreaterThan(styles.indexOf('.dark .glass {')) // later, so it wins over the dark glass
+  it('has no separate look for the dark tab bar any more: it is the same glass as the sidebar, in both themes', () => {
+    expect(styles).not.toContain('.glass-panel')
   })
 
   it('lets the page colour go in the dark theme, on every screen, so the night picture behind the phone pages and the desktop dashboard shows (the colour under it is the same dark)', () => {

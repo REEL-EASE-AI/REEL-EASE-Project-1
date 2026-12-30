@@ -168,6 +168,21 @@ describe('pull down to refresh with a rubber band', () => {
     expect(pull(200).defaultPrevented).toBe(true)
   })
 
+  it('is not stopped by a dialog that is in the page but shut (the assistant’s chat is kept there, hidden)', () => {
+    touch('touchend', 0)
+    const shut = document.createElement('section')
+    shut.setAttribute('role', 'dialog')
+    shut.style.display = 'none'
+    const hidden = document.createElement('section')
+    hidden.setAttribute('role', 'dialog')
+    hidden.setAttribute('hidden', '')
+    document.body.append(shut, hidden)
+    expect(pull(200).defaultPrevented).toBe(true)
+    touch('touchend', 0)
+    shut.style.display = 'block' // opened: now it is in the way
+    expect(pull(200).defaultPrevented).toBe(false)
+  })
+
   it('lets go of the pull when a second finger comes down', () => {
     pull(150)
     touch('touchmove', 260, document.body, 100, 2)

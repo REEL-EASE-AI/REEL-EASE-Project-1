@@ -45,9 +45,20 @@ function scrolledDown(doc: Document): boolean {
   return top > 0
 }
 
+/** Whether a dialog is on the screen now. The app keeps some shut ones in the page (the assistant's chat), and those do not count. */
+function dialogOpen(doc: Document): boolean {
+  for (const el of doc.querySelectorAll('[role="dialog"], [aria-modal="true"]')) {
+    const cs = getComputedStyle(el)
+    if (cs.display === 'none' || cs.visibility === 'hidden') continue
+    if (el.closest('[hidden], [aria-hidden="true"]')) continue
+    return true
+  }
+  return false
+}
+
 /** Whether a touch that starts on `from` may not begin a pull. */
 function blocked(from: EventTarget | null, doc: Document): boolean {
-  if (doc.querySelector('[role="dialog"], [aria-modal="true"]')) return true
+  if (dialogOpen(doc)) return true
   if ((window.visualViewport?.scale ?? 1) > 1.01) return true
   if (scrolledDown(doc)) return true
   let el = from instanceof Element ? from : null

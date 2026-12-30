@@ -148,12 +148,13 @@ describe('the phone’s picture', () => {
     show()
     const pic = within(picture())
     for (const name of ['Home', 'Tasks', 'Schedule', 'Progress']) expect(pic.queryByText(name)).not.toBeInTheDocument() // icons only, as on the phone itself
-    const bar = picture().querySelector('.glass-panel.grid-cols-4') as HTMLElement
+    const bar = picture().querySelector('.glass.grid-cols-4') as HTMLElement
     expect(bar).not.toBeNull()
     expect(bar.closest('.glass')).not.toBeNull()
     const places = [...bar.children] as HTMLElement[]
     expect(places).toHaveLength(4)
     expect(places.every((p) => p.querySelector('svg') && !p.textContent)).toBe(true)
+    for (const p of places) expect(p.firstElementChild).toHaveClass('rounded-full', 'bg-[rgb(var(--accent)/0.3)]', 'dark:bg-[rgb(255_255_255/0.3)]') // each icon in its round container, as on the phone itself
     expect(places[1]).toHaveClass('text-accent') // the page that is open
     expect(places[2]).toHaveClass('text-ink2')
     expect(pic.queryByText('Feedback')).not.toBeInTheDocument() // the desktop bar is not on a phone

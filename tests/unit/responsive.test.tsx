@@ -296,12 +296,26 @@ describe('the tab bar on a phone while a page is scrolled', () => {
     const pane = tabs().firstElementChild as HTMLElement
     expect(tabs()).toHaveClass('pointer-events-none') // the gap round the pane belongs to the page behind it
     expect(pane).toHaveClass('glass', 'pointer-events-auto', 'rounded-full') // a pill
-    expect(pane).toHaveClass('glass-panel') // the same pill in the dark theme, with a firmer tint and less glass
+    expect(pane).not.toHaveClass('glass-panel') // the same glass as the sidebar in both themes: no firmer dark tint, no less glass
     expect(pane).toHaveClass('mx-auto', 'w-[calc(100%/1.584)]') // 1.2, then 1.1, then 1.2 times narrower than the screen (1.584), in the middle: the icons are that much closer
     expect(pane.className).not.toMatch(/dark:rounded/) // and its curves do not change with the theme
     expect([...pane.querySelectorAll('a')].map((a) => a.getAttribute('aria-label'))).toEqual(['Home', 'Tasks', 'Schedule', 'Progress']) // the names are for screen readers only
     expect([...pane.querySelectorAll('a')].map((a) => a.textContent)).toEqual(['', '', '', '']) // no words under the icons
     for (const a of pane.querySelectorAll('a')) expect(a).toHaveClass('h-[46.7px]') // 1.2 times lower than the 56px it was
+  })
+
+  it('puts each icon in a round container, white in the dark theme and the brand blue in the light one, both 70% see-through', async () => {
+    await openAt('/app')
+    await waitFor(() => expect(screen.getByText('the dashboard')).toBeInTheDocument())
+    const links = [...(tabs().firstElementChild as HTMLElement).querySelectorAll('a')]
+    expect(links).toHaveLength(4)
+    for (const a of links) {
+      const box = a.firstElementChild as HTMLElement
+      expect(box).toHaveClass('rounded-full', 'h-9', 'w-9')
+      expect(box).toHaveClass('bg-[rgb(var(--accent)/0.3)]') // the brand blue at 30%: 70% see-through
+      expect(box).toHaveClass('dark:bg-[rgb(255_255_255/0.3)]') // white at 30%: 70% see-through
+      expect(box.querySelector('svg')).not.toBeNull()
+    }
   })
 
   it('has white icons in the dark theme, except the page you are on, which keeps the accent colour', async () => {

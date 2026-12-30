@@ -16,7 +16,6 @@ import { ThemeToggle } from '../ui/ThemeToggle'
 import { usePushSync } from '../../features/reminders/usePushSync'
 import { useReminderNotifier } from '../../features/reminders/useReminderNotifier'
 import { useScrolling } from '../../hooks/useScrolling'
-import { useTheme } from '../../hooks/useTheme'
 
 const NAV = [
   { to: '/app', label: 'Dashboard', short: 'Home', icon: DashboardIcon, end: true },
@@ -32,7 +31,6 @@ const row = (active: boolean) => cn(
 
 function Body() {
   const { loading, loadError, reload, settings } = useStore()
-  const { resolved } = useTheme()
   const zone = normalisePreferences(settings.preferences).timeZone // pages start afresh when the time zone changes, so none is left on the old one
   const isDashboard = !!useMatch({ path: '/app', end: true })
   useLoadingHold(loading && !loadError) // the one loading screen stays up while the data comes in
@@ -125,15 +123,19 @@ function Body() {
         </div>
       </div>
 
-      {/* Mobile tab bar: a pane of glass floating above the page (the page behind it shows through and bends at its edges). In the dark theme it is the same pill, with a firmer tint and less glass. The space round it takes no touches. */}
+      {/* Mobile tab bar: the same glass as the sidebar, as a pill floating above the page (the page behind it shows through and bends at its edges like water), with each icon in a round container: white in the dark theme and the brand blue in the light one, both 70% see-through. The space round it takes no touches. */}
       <nav aria-label="Main" data-away={scrolling || undefined} className={cn('pointer-events-none fixed inset-x-0 bottom-0 z-30 px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] transition-transform duration-200 ease-calm motion-reduce:transition-none lg:hidden', scrolling && 'translate-y-full')}>
-        <LiquidGlass gentle={resolved === 'dark'} className="glass-panel pointer-events-auto mx-auto grid w-[calc(100%/1.584)] grid-cols-4 rounded-full px-1">
+        <LiquidGlass className="pointer-events-auto mx-auto grid w-[calc(100%/1.584)] grid-cols-4 rounded-full px-1">
           {NAV.map((n) => (
             <NavLink key={n.to} to={n.to} end={n.end}
               aria-label={n.short}
               className={({ isActive }) => cn('flex h-[46.7px] items-center justify-center transition-colors duration-150 ease-calm short:h-10', isActive ? 'text-accent' : 'text-ink2')}>
-              {/* Icons only, 1.2 times lower than the bar was with its names under them. In the dark theme the icons are white (the page you are on keeps the accent colour). */}
-              {({ isActive }) => <n.icon size={20} strokeWidth={1.75} aria-hidden="true" className={cn(!isActive && 'dark:text-white')} />}
+              {/* Icons only, 1.2 times lower than the bar was with its names under them, each in a round container (70% see-through: 30% of the colour). In the dark theme the icons are white (the page you are on keeps the accent colour). */}
+              {({ isActive }) => (
+                <span className="grid h-9 w-9 place-items-center rounded-full bg-[rgb(var(--accent)/0.3)] dark:bg-[rgb(255_255_255/0.3)] short:h-8 short:w-8">
+                  <n.icon size={20} strokeWidth={1.75} aria-hidden="true" className={cn(!isActive && 'dark:text-white')} />
+                </span>
+              )}
             </NavLink>
           ))}
         </LiquidGlass>
