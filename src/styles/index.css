@@ -108,6 +108,15 @@
 .rail-handle { position: absolute; top: 0; right: 0; width: 12px; cursor: grab; pointer-events: auto; touch-action: none; }
 .rail-handle::after { content: ''; position: absolute; top: 0; bottom: 0; right: 0; width: 4px; border-radius: 9999px; background: rgb(var(--ink) / 0.35); transition: background-color 150ms; }
 .rail-handle:hover::after { background: rgb(var(--ink) / 0.55); }
+/* Pull down to refresh (lib/pullToRefresh.ts): the browser's own pull to refresh and bounce are off while it is on, and the round mark shows in the gap above the stretched page. */
+html.ptr-on { overscroll-behavior-y: contain; }
+.ptr-badge { position: fixed; top: 0; left: 50%; z-index: 120; display: grid; width: 32px; height: 32px; margin-left: -16px; place-items: center; border: 1px solid rgb(var(--ink) / 0.12); border-radius: 9999px; background: rgb(var(--card)); color: rgb(var(--accent)); opacity: 0; pointer-events: none; }
+.ptr-arrow { display: grid; transition: transform 180ms ease, opacity 120ms ease; }
+.ptr-ready .ptr-arrow { transform: rotate(180deg); }
+.ptr-ring { position: absolute; inset: 7px; border: 2px solid rgb(var(--ink) / 0.15); border-top-color: rgb(var(--accent)); border-radius: 9999px; opacity: 0; animation: ptr-spin 800ms linear infinite; }
+.ptr-loading .ptr-arrow { opacity: 0; }
+.ptr-loading .ptr-ring { opacity: 1; }
+@keyframes ptr-spin { to { transform: rotate(360deg); } }
 .rail-held .rail-handle { cursor: grabbing; }
 .rail-held .rail-handle::after { background: rgb(var(--ink) / 0.7); }
 /* On every screen, phone or desktop, the bar is only there while the page is being scrolled (the script marks it rail-active, and takes

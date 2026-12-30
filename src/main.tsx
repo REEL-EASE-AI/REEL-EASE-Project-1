@@ -8,12 +8,16 @@ import { boot, openedByRefresh } from './lib/boot'
 import { watchNetwork } from './lib/connection'
 import { hold, release } from './lib/loading'
 import { openedOffline, registerOfflineShell, untilNetwork } from './lib/offline'
+import { installPullToRefresh } from './lib/pullToRefresh'
 import { installThinScroll } from './lib/thinScroll'
 
 try { applyTheme(readTheme()) } catch { /* ignore */ }
 
 // The thin scroll bar, for every scrolling area and the page itself.
 installThinScroll()
+
+// Pulling the page down from the top, on a touch screen, stretches it like a rubber band and loads it again (see lib/pullToRefresh.ts).
+installPullToRefresh()
 
 // Keeps a copy of the app, so that a refresh with no network still opens it (built app only).
 registerOfflineShell()
